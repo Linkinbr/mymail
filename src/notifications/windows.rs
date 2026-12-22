@@ -1013,8 +1013,8 @@ fn register_portable() -> Result<(), String> {
 
 /// The icon file for a portable copy's toasts, in the user's local app data.
 fn portable_icon() -> Option<std::path::PathBuf> {
-    let directory =
-        std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("flectar-mail");
+    let directory = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+        .join(flectar_mail_core::config::APP_DIRECTORY);
     let icon = directory.join("notification-icon.png");
     let current = std::fs::read(&icon).is_ok_and(|written| written == PORTABLE_ICON);
     if !current {

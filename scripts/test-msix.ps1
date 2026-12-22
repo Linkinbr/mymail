@@ -112,8 +112,8 @@ try {
     $installed | Format-List Name, PackageFullName, Architecture, Version, InstallLocation
 
     $packageData = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)"
-    $database = Join-Path $packageData 'LocalCache\Roaming\flectar-mail\flectar-mail.db'
-    $unpackagedData = Join-Path $env:APPDATA 'flectar-mail'
+    $database = Join-Path $packageData 'LocalCache\Roaming\mymail\flectar-mail.db'
+    $unpackagedData = Join-Path $env:APPDATA 'mymail'
     $hadUnpackagedData = Test-Path $unpackagedData
 
     $processId = [PackagedApp]::Start("$($installed.PackageFamilyName)!FlectarMail")

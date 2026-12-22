@@ -258,8 +258,8 @@ def run_once(
         root = Path(temporary)
         data_home = root / "data-home"
         cache_home = root / "cache-home"
-        copy_profile(profile_data, data_home / "flectar-mail")
-        copy_profile(profile_cache, cache_home / "flectar-mail")
+        copy_profile(profile_data, data_home / "mymail")
+        copy_profile(profile_cache, cache_home / "mymail")
 
         environment = os.environ.copy()
         environment.update(

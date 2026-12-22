@@ -377,7 +377,7 @@ def maximized_scale_change(process, lines, output):
 
 def profile_dirs():
     """The desktop profile: data under %APPDATA%, caches under %LOCALAPPDATA%."""
-    return [Path(os.environ[name]) / "flectar-mail" for name in ("APPDATA", "LOCALAPPDATA")]
+    return [Path(os.environ[name]) / "mymail" for name in ("APPDATA", "LOCALAPPDATA")]
 
 
 def remove(paths):

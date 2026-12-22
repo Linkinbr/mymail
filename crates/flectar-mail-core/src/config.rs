@@ -1,5 +1,11 @@
 use std::path::PathBuf;
 
+/// The folder this build keeps in the system's data and cache directories.
+/// It differs from the official app's `flectar-mail`, so both can be on one
+/// computer: the single-instance lock, the agents' endpoint and the keyring
+/// service all follow the data folder.
+pub const APP_DIRECTORY: &str = "mymail";
+
 #[derive(Debug, Clone)]
 pub struct Paths {
     /// Durable application state. Databases, raw mail, drafts, queues, and
@@ -27,8 +33,8 @@ impl Paths {
             )
         })?;
         Ok(Self::new(
-            data_root.join("flectar-mail"),
-            cache_root.join("flectar-mail"),
+            data_root.join(APP_DIRECTORY),
+            cache_root.join(APP_DIRECTORY),
         ))
     }
 
@@ -151,6 +157,14 @@ impl Paths {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_dirs_stay_apart_from_the_official_app() {
+        let paths = Paths::default_dirs().unwrap();
+        for directory in [&paths.data_dir, &paths.cache_dir] {
+            assert!(directory.ends_with("mymail"), "{}", directory.display());
+        }
+    }
 
     #[test]
     fn platform_paths_separate_durable_and_reconstructable_state() {
