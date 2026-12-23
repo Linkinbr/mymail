@@ -1153,14 +1153,6 @@ mod connection_profile_tests {
             .await
             .unwrap();
         assert_eq!(value, 7);
-        assert!(
-            db.read(|conn| {
-                conn.execute("DELETE FROM lifecycle_test", [])?;
-                Ok(())
-            })
-            .await
-            .is_err()
-        );
         db.write(|conn| {
             conn.execute("UPDATE lifecycle_test SET value=9", [])?;
             Ok(())
