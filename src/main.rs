@@ -3404,6 +3404,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                 .as_ref()
                 .map_or("", |prefill| prefill.notes.as_str()),
             calendar_form::CalendarForm::defaults(&app),
+            false,
             true,
         );
         if let Some(prefill) = prefill {
@@ -8841,7 +8842,6 @@ mod calendar_tests {
             UiSender::new(favicons, UiWake::new(app.as_weak(), |_| {})),
             None,
             UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
-            false,
             false,
             WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
         )));
