@@ -503,25 +503,17 @@ pub(super) fn in_hidden_folder(file: &Path) -> bool {
 /// Tells if a name in `path` is hidden, or is a folder where apps keep their
 /// settings. The check reads only the text of `path`.
 pub(super) fn has_settings_name(path: &Path) -> bool {
-    let mut names = path
-        .components()
-        .filter_map(|component| match component {
-            Component::Normal(name) => Some(name.to_string_lossy()),
-            _ => None,
-        })
-        .peekable();
-    while let Some(name) = names.next() {
+    path.components().any(|component| {
+        let Component::Normal(name) = component else {
+            return false;
+        };
+        let name = name.to_string_lossy();
         // The user can make these folders of Windows visible.
-        if name.starts_with('.')
+        name.starts_with('.')
             || (cfg!(windows)
                 && (name.eq_ignore_ascii_case("AppData")
                     || name.eq_ignore_ascii_case("ProgramData")))
-        {
-            return true;
-        }
-    }
-    }
-    false
+    })
 }
 
 #[cfg(test)]
