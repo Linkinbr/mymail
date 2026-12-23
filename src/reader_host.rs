@@ -356,10 +356,6 @@ impl ReaderRef {
         self.global()
     }
 
-    /// The OpenPGP message the reader shows over itself.
-    pub(crate) fn preferences(&self) -> AccountMailPreferences<'_> {
-        self.global()
-    }
 }
 
 /// What a module keeps for each reader, such as the message whose card a

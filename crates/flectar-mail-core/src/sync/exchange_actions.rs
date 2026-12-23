@@ -397,7 +397,7 @@ pub(crate) async fn submit(
             bcc.push(lower);
         }
     }
-    let mime = crate::mail_security::without_bcc_for_delivery(raw)?;
+    let mime = crate::mime::without_bcc_for_delivery(raw);
     let client = crate::sync::exchange::connect(ctx, config).await?;
     match client.send_message(&mime, &bcc, before).await? {
         Ok(()) => Ok(Submitted::Accepted),

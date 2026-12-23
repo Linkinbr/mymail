@@ -3,7 +3,6 @@ import { AppIcon } from "app-icon.slint";
 import { AppTheme } from "design-system.slint";
 import { PopupMenuSpace } from "components/popup-menu.slint";
 import { EmailReader, MailAttachments } from "models.slint";
-import { AccountMailPreferences, OpenPgpReader } from "components/account-mail-preferences.slint";
 import { BoundReadingPane, ReaderUi } from "reader-ui.slint";
 import { ActionTooltipLayer } from "components/tooltip-bubble.slint";
 import { ConfirmationDialog } from "components/confirmation-dialog.slint";
@@ -86,7 +85,7 @@ export component ReaderWindow inherits Window {
             if event.text == Key.Escape && !EmailReader.find-open && !ReaderUi.has_selection
                 && !EmailReader.caret-mode && !ReaderUi.rendering_info_open && !root.trash-delete-open
                 && !MovePickerUi.open && !WhenUi.open && Unsubscribe.stage == "" && BlockSender.stage == ""
-                && !MailAttachments.open && !AccountMailPreferences.reader-open {
+                && !MailAttachments.open {
                 root.request-close();
                 return accept;
             }
@@ -190,11 +189,6 @@ export component ReaderWindow inherits Window {
     }
 
     AttachmentPreviewDialog {
-        width: parent.width;
-        height: parent.height;
-    }
-
-    OpenPgpReader {
         width: parent.width;
         height: parent.height;
     }

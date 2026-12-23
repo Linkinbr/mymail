@@ -1,8 +1,7 @@
-//! Native account signature and OpenPGP controls.
+//! Native account signature and sender controls.
 use super::*;
 use flectar_mail_core::{
     Core,
-    mail_security::{MailSecurity, OpenedMessage},
     models::{
         AccountConfig, AccountSettings, AutomaticCopies, MessageFormat, SenderIdentity,
         SenderIdentitySource, Settings, Signature, SignatureDefaults,
@@ -20,7 +19,7 @@ thread_local! {
 }
 
 /// Async work is owned by a profile/account generation. A removed account or
-/// replaced core must never receive a late settings or decrypted-content result.
+/// replaced core must never receive a late settings result.
 #[derive(Clone)]
 struct UiWork {
     runtime: tokio::runtime::Handle,
@@ -393,7 +392,6 @@ pub(super) fn register(
     runtime: &tokio::runtime::Handle,
 ) {
     let ui = app.global::<AccountMailPreferences>();
-    ui.set_desktop_supported(!cfg!(mobile));
     let tasks = UiWork {
         runtime: runtime.clone(),
         generation: Rc::new(Cell::new(0)),
@@ -479,7 +477,6 @@ pub(super) fn register(
                             ui.set_account_id(id);
                             ui.set_account_label(config.email.clone().into());
                             ui.set_status("".into());
-                            ui.set_key_inventory("".into());
                             project(&app, &settings, config.id);
                             clear_sender_form(&ui);
                             ui.set_sender_identity_query("".into());
@@ -498,18 +495,6 @@ pub(super) fn register(
                                 &replies_runtime,
                                 replies_core,
                                 config,
-                            );
-                            let p = &config.settings.security;
-                            ui.set_fingerprint(p.signing_fingerprint.clone().into());
-                            ui.set_sign(p.sign_by_default);
-                            ui.set_encrypt(p.require_encryption);
-                            ui.set_recipient_keys(
-                                p.recipient_keys
-                                    .iter()
-                                    .map(|(e, k)| format!("{e}={k}"))
-                                    .collect::<Vec<_>>()
-                                    .join("\n")
-                                    .into(),
                             );
                         }
                     }
@@ -1025,422 +1010,6 @@ pub(super) fn register(
             |app, result| status(&app, result, "Signature defaults saved."),
         );
     });
-    let weak = app.as_weak();
-    let state_security = state.clone();
-    let work = tasks.clone();
-    ui.on_save_security(move || {
-        let Some(app) = weak.upgrade() else { return };
-        let Some(core) = core(&state_security) else {
-            return;
-        };
-        let ui = app.global::<AccountMailPreferences>();
-        if ui.get_busy() {
-            return;
-        }
-        let mut policy = MailSecurity {
-            signing_fingerprint: ui.get_fingerprint().to_string(),
-            sign_by_default: ui.get_sign(),
-            require_encryption: ui.get_encrypt(),
-            ..Default::default()
-        };
-        for line in ui
-            .get_recipient_keys()
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-        {
-            let Some((email, key)) = line.split_once('=') else {
-                ui.set_status("Use one email=full-fingerprint per line.".into());
-                return;
-            };
-            if policy
-                .recipient_keys
-                .insert(email.trim().to_lowercase(), key.trim().to_owned())
-                .is_some()
-            {
-                ui.set_status("Remove duplicate recipient addresses.".into());
-                return;
-            }
-        }
-        let id = i64::from(ui.get_account_id());
-        work.spawn(
-            &app,
-            true,
-            async move {
-                core.set_mail_security(id, policy)
-                    .await
-                    .map_err(|e| e.to_string())
-            },
-            |app, result| status(&app, result, "OpenPGP settings saved."),
-        );
-    });
-    register_keys_and_reader(app, state, &tasks);
-}
-
-fn show_message(
-    ui: &AccountMailPreferences<'_>,
-    message: OpenedMessage,
-    memory: &Arc<std::sync::Mutex<Vec<u8>>>,
-) {
-    *memory.lock().unwrap() = message.mime;
-    ui.set_reader_text(message.text.into());
-    ui.set_reader_status(message.status.into());
-    ui.set_reader_open(true);
-}
-fn register_keys_and_reader(app: &AppWindow, state: &Rc<RefCell<InboxState>>, tasks: &UiWork) {
-    let memory = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
-    let reader_generation = Rc::new(Cell::new(0_u64));
-    let ui = app.global::<AccountMailPreferences>();
-    let weak = app.as_weak();
-    let work = tasks.clone();
-    let opened = memory.clone();
-    let generation = reader_generation.clone();
-    ui.on_key_action(move |action| {
-        let Some(app) = weak.upgrade() else { return };
-        let ui = app.global::<AccountMailPreferences>();
-        if ui.get_busy() || ui.get_account_id() < 0 { return; }
-        let key = ui.get_fingerprint().to_string();
-        let email = ui.get_account_label().to_string();
-        let opened = opened.clone();
-        let generation = generation.clone();
-        let expected = generation.get();
-        work.spawn(&app, true, async move { key_action(action.as_str(), &key, &email).await }, move |app, result| {
-            let ui = app.global::<AccountMailPreferences>();
-            match result {
-                Ok(KeyResult::Generated(key)) => { ui.set_fingerprint(key.into()); ui.set_status("Key created. Back up your private key and revocation certificate in GnuPG, then save OpenPGP settings.".into()); }
-                Ok(KeyResult::Inventory(text)) => {
-                    ui.set_key_inventory(text.into());
-                    ui.set_status("Keys loaded. Verify fingerprints before trusting recipient keys.".into());
-                }
-                Ok(KeyResult::Message(message)) if generation.get() == expected => show_message(&ui, message, &opened),
-                Ok(KeyResult::Message(_)) => {},
-                Ok(KeyResult::Done(text)) => ui.set_status(text.into()),
-                Err(e) => ui.set_status(e.into()),
-            }
-        });
-    });
-    let weak = app.as_weak();
-    let work = tasks.clone();
-    let state = state.clone();
-    let opened = memory.clone();
-    let generation = reader_generation.clone();
-    ui.on_read_message(move || {
-        let Some(app) = weak.upgrade() else { return };
-        let Some(core) = core(&state) else { return };
-        let Some((selected_id, target)) = ({
-            let state = state.borrow();
-            state
-                .selected_id
-                .and_then(|id| state.messages.iter().find(|m| m.id == id))
-                .and_then(|m| crate::mail::MailTarget::of(m).map(|target| (m.id, target)))
-        }) else {
-            return;
-        };
-        let ui = app.global::<AccountMailPreferences>();
-        if ui.get_busy() {
-            return;
-        }
-        ui.set_reader_text("".into());
-        ui.set_reader_status("Opening OpenPGP message…".into());
-        ui.set_reader_open(true);
-        *opened.lock().unwrap() = Vec::new();
-        let opened = opened.clone();
-        let state = state.clone();
-        let generation = generation.clone();
-        let expected = generation.get();
-        work.spawn(
-            &app,
-            true,
-            async move {
-                // A conversation opens its newest message; a single message's
-                // row, that message.
-                let message_id = match target {
-                    crate::mail::MailTarget::Message { id, .. } => id,
-                    crate::mail::MailTarget::Thread(thread_id) => {
-                        core.get_latest_thread_body(thread_id)
-                            .await
-                            .map_err(|e| e.to_string())?
-                            .id
-                    }
-                };
-                core.open_openpgp_message(message_id)
-                    .await
-                    .map_err(|e| e.to_string())
-            },
-            move |app, result| {
-                if generation.get() != expected || state.borrow().selected_id != Some(selected_id) {
-                    return;
-                }
-                match result {
-                    Ok(message) => {
-                        show_message(&app.global::<AccountMailPreferences>(), message, &opened)
-                    }
-                    Err(e) => app
-                        .global::<AccountMailPreferences>()
-                        .set_reader_status(e.into()),
-                }
-            },
-        );
-    });
-    let memory_close = memory.clone();
-    let weak = app.as_weak();
-    let generation = reader_generation.clone();
-    ui.on_close_reader(move || {
-        generation.set(generation.get().wrapping_add(1));
-        *memory_close.lock().unwrap() = Vec::new();
-        if let Some(app) = weak.upgrade() {
-            let ui = app.global::<AccountMailPreferences>();
-            ui.set_reader_open(false);
-            ui.set_reader_text("".into());
-            ui.set_reader_status("".into());
-        }
-    });
-    let weak = app.as_weak();
-    let work = tasks.clone();
-    ui.on_export_message(move || {
-        let Some(app) = weak.upgrade() else { return };
-        if app.global::<AccountMailPreferences>().get_busy() {
-            return;
-        }
-        let data = memory.lock().unwrap().clone();
-        if data.is_empty() {
-            return;
-        }
-        let generation = reader_generation.clone();
-        let expected = generation.get();
-        work.spawn(&app, true, export_message(data), move |app, result| {
-            if generation.get() == expected
-                && let Err(e) = result
-            {
-                app.global::<AccountMailPreferences>()
-                    .set_reader_status(e.into());
-            }
-        });
-    });
-}
-
-// Mobile keeps the shared UI result interface, but key actions return an
-// unsupported-platform error until a native OpenPGP backend is available.
-#[cfg_attr(mobile, allow(dead_code))]
-enum KeyResult {
-    Generated(String),
-    Inventory(String),
-    Message(OpenedMessage),
-    Done(String),
-}
-#[cfg(desktop)]
-async fn key_action(action: &str, fingerprint: &str, email: &str) -> Result<KeyResult, String> {
-    let gpg = flectar_mail_core::mail_security::Gpg::default();
-    match action {
-        "generate" => gpg
-            .generate_key(email)
-            .await
-            .map(KeyResult::Generated)
-            .map_err(|e| e.to_string()),
-        "list" => {
-            let secret = gpg.list_keys(true).await.map_err(|e| e.to_string())?;
-            let public = gpg.list_keys(false).await.map_err(|e| e.to_string())?;
-            let display = |listing: &str| {
-                listing
-                    .lines()
-                    .filter_map(|line| {
-                        let f: Vec<_> = line.split(':').collect();
-                        match f.first().copied()? {
-                            "pub" => Some("Public key".to_owned()),
-                            "sec" => Some("Private key".to_owned()),
-                            "fpr" => f.get(9).map(|s| format!("  {s}")),
-                            "uid" => f.get(9).map(|s| {
-                                format!("  {}", flectar_mail_core::mail_security::decode_colon(s))
-                            }),
-                            _ => None,
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            };
-            Ok(KeyResult::Inventory(format!(
-                "{}\n\n{}",
-                display(&secret),
-                display(&public)
-            )))
-        }
-        "import" | "open" => {
-            let Some(file) = rfd::AsyncFileDialog::new()
-                .set_title(if action == "import" {
-                    "Import OpenPGP key"
-                } else {
-                    "Open OpenPGP message"
-                })
-                .pick_file()
-                .await
-            else {
-                return Ok(KeyResult::Done("Cancelled.".into()));
-            };
-            let limit = if action == "import" {
-                1024 * 1024
-            } else {
-                100 * 1024 * 1024
-            };
-            let input = tokio::fs::File::open(file.path())
-                .await
-                .map_err(|e| e.to_string())?;
-            use tokio::io::AsyncReadExt;
-            let mut data = Vec::new();
-            input
-                .take(limit + 1)
-                .read_to_end(&mut data)
-                .await
-                .map_err(|e| e.to_string())?;
-            if data.len() as u64 > limit {
-                return Err("File exceeds the size limit.".into());
-            }
-            if action == "import" {
-                gpg.import_key(&data).await.map_err(|e| e.to_string())?;
-                Ok(KeyResult::Done(
-                    "Key imported. Verify its fingerprint before trusting it.".into(),
-                ))
-            } else {
-                gpg.open_message(&data, None)
-                    .await
-                    .map(KeyResult::Message)
-                    .map_err(|e| e.to_string())
-            }
-        }
-        "export" => {
-            let data = gpg
-                .export_public_key(fingerprint)
-                .await
-                .map_err(|e| e.to_string())?;
-            if let Some(file) = rfd::AsyncFileDialog::new()
-                .set_file_name("public-key.asc")
-                .save_file()
-                .await
-            {
-                file.write(&data).await.map_err(|e| e.to_string())?;
-                Ok(KeyResult::Done("Public key exported.".into()))
-            } else {
-                Ok(KeyResult::Done("Cancelled.".into()))
-            }
-        }
-        _ => Err("Unknown key action.".into()),
-    }
-}
-#[cfg(mobile)]
-async fn key_action(_: &str, _: &str, _: &str) -> Result<KeyResult, String> {
-    Err("OpenPGP requires desktop GnuPG.".into())
-}
-/// The OpenPGP message a conversation's window shows over its reader (#254),
-/// which the window decrypts and verifies on its own.
-#[cfg(desktop)]
-pub(super) fn attach_reader(
-    reader: &ReaderRef,
-    state: &Rc<RefCell<InboxState>>,
-    runtime: &tokio::runtime::Handle,
-) {
-    let memory = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
-    let generation = Rc::new(Cell::new(0_u64));
-    let ui = reader.preferences();
-    {
-        let host = reader.host();
-        let (state, runtime) = (state.clone(), runtime.clone());
-        let (memory, generation) = (memory.clone(), generation.clone());
-        ui.on_read_message(move || {
-            let Some(reader) = host.upgrade() else { return };
-            let Some(core) = core(&state) else { return };
-            let Some(row) = crate::reader_host::row(&state, reader.key()) else {
-                return;
-            };
-            let Some(target) = crate::mail::MailTarget::of(&row) else {
-                return;
-            };
-            let ui = reader.preferences();
-            ui.set_reader_text("".into());
-            ui.set_reader_status("Opening OpenPGP message…".into());
-            ui.set_reader_open(true);
-            *memory.lock().unwrap() = Vec::new();
-            generation.set(generation.get().wrapping_add(1));
-            let expected = generation.get();
-            let task = runtime.spawn(async move {
-                // A conversation opens its newest message; a single
-                // message's row, that message.
-                let message_id = match target {
-                    crate::mail::MailTarget::Message { id, .. } => id,
-                    crate::mail::MailTarget::Thread(thread_id) => {
-                        core.get_latest_thread_body(thread_id)
-                            .await
-                            .map_err(|e| e.to_string())?
-                            .id
-                    }
-                };
-                core.open_openpgp_message(message_id)
-                    .await
-                    .map_err(|e| e.to_string())
-            });
-            let (host, memory, generation) = (host.clone(), memory.clone(), generation.clone());
-            let _ = slint::spawn_local(async move {
-                let result = task.await.unwrap_or_else(|e| Err(e.to_string()));
-                let Some(reader) = host.upgrade() else { return };
-                if generation.get() != expected {
-                    return;
-                }
-                let ui = reader.preferences();
-                match result {
-                    Ok(message) => show_message(&ui, message, &memory),
-                    Err(e) => ui.set_reader_status(e.into()),
-                }
-            });
-        });
-    }
-    {
-        let host = reader.host();
-        let (memory, generation) = (memory.clone(), generation.clone());
-        ui.on_close_reader(move || {
-            generation.set(generation.get().wrapping_add(1));
-            *memory.lock().unwrap() = Vec::new();
-            if let Some(reader) = host.upgrade() {
-                let ui = reader.preferences();
-                ui.set_reader_open(false);
-                ui.set_reader_text("".into());
-                ui.set_reader_status("".into());
-            }
-        });
-    }
-    let host = reader.host();
-    let runtime = runtime.clone();
-    ui.on_export_message(move || {
-        let data = memory.lock().unwrap().clone();
-        if data.is_empty() {
-            return;
-        }
-        let expected = generation.get();
-        let generation = generation.clone();
-        let host = host.clone();
-        let task = runtime.spawn(export_message(data));
-        let _ = slint::spawn_local(async move {
-            let result = task.await.unwrap_or_else(|e| Err(e.to_string()));
-            if let (Err(e), Some(reader)) = (result, host.upgrade())
-                && generation.get() == expected
-            {
-                reader.preferences().set_reader_status(e.into());
-            }
-        });
-    });
-}
-
-#[cfg(desktop)]
-async fn export_message(data: Vec<u8>) -> Result<(), String> {
-    if let Some(file) = rfd::AsyncFileDialog::new()
-        .set_title("Save decrypted message (contains private content)")
-        .set_file_name("decrypted-message.eml")
-        .save_file()
-        .await
-    {
-        file.write(&data).await.map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-#[cfg(mobile)]
-async fn export_message(_: Vec<u8>) -> Result<(), String> {
-    Err("Message export is unavailable on this platform.".into())
 }
 
 /// The verified identities a composer may send from. A reply to an address
@@ -1496,18 +1065,6 @@ pub(super) fn sender_index(
         })
         .or_else(|| identities.iter().position(|identity| identity.is_primary))
         .unwrap_or(0)
-}
-
-/// How the account protects its messages end to end, for the composer to
-/// show and word in the interface's language: "encrypted-signed",
-/// "encrypted", "signed", or "" when it does neither.
-pub(super) fn security_state(policy: &MailSecurity) -> &'static str {
-    match (policy.require_encryption, policy.sign_by_default) {
-        (true, true) => "encrypted-signed",
-        (true, false) => "encrypted",
-        (false, true) => "signed",
-        (false, false) => "",
-    }
 }
 
 pub(super) fn remove_managed_signature(body: &str, managed: Option<&str>) -> Result<String, ()> {

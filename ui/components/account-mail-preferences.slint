@@ -36,14 +36,8 @@ export global AccountMailPreferences {
     in-out property <string> signature-text;
     in-out property <int> new-index: 0;
     in-out property <int> reply-index: 0;
-    in-out property <string> fingerprint;
-    in-out property <bool> sign: false;
-    in-out property <bool> encrypt: false;
-    in-out property <string> recipient-keys;
-    in-out property <string> key-inventory;
     in-out property <string> status;
     in-out property <bool> busy: false;
-    in-out property <bool> desktop-supported: true;
     in-out property <[SenderIdentityChoice]> sender-identities;
     in-out property <[string]> sender-identity-names;
     in-out property <int> default-sender-index: 0;
@@ -91,16 +85,11 @@ export global AccountMailPreferences {
     callback edit-sender-identity(string);
     callback remove-sender-identity(string);
     callback clear-sender-form;
-    callback save-security;
-    callback key-action(string);
     callback composer-reset;
     callback composer-account-changed(int);
     callback composer-signature(int);
     in-out property <[string]> composer-signature-names;
     in-out property <int> composer-signature-index: 0;
-    // How the account protects its messages end to end:
-    // "encrypted-signed", "encrypted", "signed", or "" for neither.
-    in-out property <string> composer-security;
     in-out property <bool> composer-preferences-ready: false;
     in-out property <[SenderIdentityChoice]> composer-sender-identities;
     in-out property <[string]> composer-sender-names;
@@ -127,9 +116,6 @@ export global AccountMailPreferences {
     in property <int> sender-identity-count;
     in property <int> sender-identity-match-count;
     callback sender-identity-search(string);
-    callback read-message;
-    callback export-message;
-    callback close-reader;
 
     // Automatic replies (#239), as the account's server keeps them. Some
     // servers can't send them, which the unsupported text explains.
@@ -159,9 +145,6 @@ export global AccountMailPreferences {
     in property <string> auto-reply-status;
     callback save-auto-reply();
     callback context-changed;
-    in-out property <bool> reader-open: false;
-    in-out property <string> reader-status;
-    in-out property <string> reader-text;
 }
 
 // Cc and Bcc addresses, each named beside its field (#252).
@@ -215,7 +198,7 @@ component ActionButton inherits HorizontalLayout {
 }
 
 // A part of an account's mail settings, shown in the account's card under
-// its tab: "signatures", "composing", "openpgp" or "replies". Nothing for any
+// its tab: "signatures", "composing" or "replies". Nothing for any
 // other value, such as the card's own settings under General.
 export component AccountMailSection inherits VerticalLayout {
     in property <string> section;
@@ -568,74 +551,11 @@ export component AccountMailSection inherits VerticalLayout {
             }
         }
     }
-    if root.loaded && root.section == "openpgp" : VerticalLayout {
-        spacing: 10px;
-        Inset {
-            VerticalLayout {
-                spacing: 10px;
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("OpenPGP protects message bodies and attachments. Digital signatures let recipients check who signed a message."); color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap; }
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: AccountMailPreferences.desktop-supported ? @tr("Uses installed GnuPG 2.x and its secure key storage. Passphrases are entered in GnuPG's unlock dialog.") : @tr("OpenPGP is unavailable on this mobile build. Protected accounts cannot send without a supported encryption engine."); color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap; }
-                ActionButton { compact: root.compact; text: @tr("Create a new key"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("generate"); } }
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("New keys expire in two years. GnuPG asks you to protect the private key with a passphrase."); color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap; }
-                LineEdit { text <=> AccountMailPreferences.fingerprint; input-label: @tr("Your full OpenPGP fingerprint"); placeholder-text: @tr("Your full OpenPGP key fingerprint"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; }
-            }
-        }
-        SettingsSwitchRow {
-            title: @tr("Digitally sign messages"); description: @tr("Proves possession of your private key; does not encrypt the message.");
-            compact: root.compact; checked <=> AccountMailPreferences.sign; enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; toggled(value) => { AccountMailPreferences.sign = value; }
-            title-color: root.title-color; description-color: root.description-color;
-        }
-        SettingsSwitchRow {
-            title: @tr("Require encryption"); description: @tr("Blocks sending unless every recipient has a verified, usable key.");
-            compact: root.compact; checked <=> AccountMailPreferences.encrypt; enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; toggled(value) => { AccountMailPreferences.encrypt = value; }
-            title-color: root.title-color; description-color: root.description-color;
-        }
-        Inset {
-            VerticalLayout {
-                spacing: 10px;
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("Verified recipient keys"); color: root.title-color; font-weight: 600; }
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("Compare fingerprints with recipients through a separate trusted channel, then enter one email=fingerprint per line. Importing a key alone does not verify it."); color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap; }
-                TextEdit { height: 130px; text <=> AccountMailPreferences.recipient-keys; placeholder-text: @tr("person@example.org=FULL_FINGERPRINT"); enabled: !AccountMailPreferences.busy; }
-                ActionButton { compact: root.compact; text: @tr("Save OpenPGP settings"); primary: true; enabled: !AccountMailPreferences.busy; clicked => { AccountMailPreferences.save-security(); } }
-                if !root.compact : HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Button { min-width: max(64px, self.content-width); text: @tr("Import key"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("import"); } }
-                    Button { min-width: max(64px, self.content-width); text: @tr("Export public key"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("export"); } }
-                    Button { min-width: max(64px, self.content-width); text: @tr("Show keys"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("list"); } }
-                }
-                if root.compact : VerticalLayout {
-                    spacing: 8px;
-                    Button { height: max(LayoutMetrics.touch-target, self.label-height); wrap-label: true; text: @tr("Import key"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("import"); } }
-                    Button { height: max(LayoutMetrics.touch-target, self.label-height); wrap-label: true; text: @tr("Export public key"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("export"); } }
-                    Button { height: max(LayoutMetrics.touch-target, self.label-height); wrap-label: true; text: @tr("Show keys"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("list"); } }
-                }
-                ActionButton { compact: root.compact; text: @tr("Open message file (.eml)"); enabled: !AccountMailPreferences.busy && AccountMailPreferences.desktop-supported; clicked => { AccountMailPreferences.key-action("open"); } }
-                if AccountMailPreferences.key-inventory != "" : TextEdit { height: 150px; read-only: true; text: AccountMailPreferences.key-inventory; }
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("Manage expiry, revocation and private-key backups in GnuPG. Only public keys are exported here."); color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap; }
-                Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("Subjects and addresses remain visible. Protected drafts stay on this device. Existing server drafts are not retroactively protected. S/MIME certificates are not supported."); color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap; }
-            }
-        }
-    }
     if root.loaded && root.section != "" && (AccountMailPreferences.busy || AccountMailPreferences.status != "") : Inset {
         Text {
             min-height: self.preferred-height; vertical-stretch: 0;
             text: AccountMailPreferences.busy ? @tr("Working…") : AccountMailPreferences.status;
             color: root.description-color; font-size: TypeScale.caption; wrap: word-wrap;
         }
-    }
-}
-
-export component OpenPgpReader inherits Rectangle {
-    visible: AccountMailPreferences.reader-open;
-    background: AppTheme.surface;
-    VerticalBox {
-        padding: 24px; spacing: 12px;
-        Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("OpenPGP message"); color: AppTheme.heading; font-size: TypeScale.subtitle; font-weight: 700; }
-        Text { min-height: self.preferred-height; vertical-stretch: 0; text: AccountMailPreferences.reader-status; color: AppTheme.secondary; wrap: word-wrap; }
-        TextEdit { vertical-stretch: 1; read-only: true; flat: true; text: AccountMailPreferences.reader-text; }
-        Text { min-height: self.preferred-height; vertical-stretch: 0; text: @tr("Decrypted content is shown as text, without remote content. It is not added to search or saved to the mail database."); color: AppTheme.secondary; wrap: word-wrap; }
-        Button { text: @tr("Export decrypted message"); enabled: AccountMailPreferences.reader-text != ""; clicked => { AccountMailPreferences.export-message(); } }
-        Button { text: @tr("Close"); clicked => { AccountMailPreferences.close-reader(); AccountMailPreferences.reader-open = false; AccountMailPreferences.reader-text = ""; AccountMailPreferences.reader-status = ""; } }
     }
 }

@@ -709,7 +709,6 @@ fn copy_preferences(from: &AccountMailPreferences<'_>, to: &AccountMailPreferenc
     to.set_composer_sender_email(from.get_composer_sender_email());
     to.set_composer_signature_names(from.get_composer_signature_names());
     to.set_composer_signature_index(from.get_composer_signature_index());
-    to.set_composer_security(from.get_composer_security());
     to.set_composer_preferences_ready(from.get_composer_preferences_ready());
 }
 
@@ -4433,7 +4432,6 @@ impl ComposeSession {
         preferences.set_composer_sender_index(0);
         preferences.set_composer_sender_email("".into());
         preferences.set_composer_sender_picker_open(false);
-        preferences.set_composer_security("".into());
         preferences.set_composer_preferences_ready(false);
     }
 
@@ -4464,7 +4462,6 @@ impl ComposeSession {
         preferences.set_composer_signature_names(ModelRc::default());
         preferences.set_composer_sender_identities(ModelRc::default());
         preferences.set_composer_sender_names(ModelRc::default());
-        preferences.set_composer_security("".into());
         let Some(core) = composers
             .state
             .borrow()
@@ -4571,9 +4568,6 @@ impl ComposeSession {
         preferences.set_composer_signature_names(ModelRc::new(VecModel::from(names)));
         *self.signatures.borrow_mut() = signatures.clone();
         self.signature_separator.set(config.settings.signature_separator);
-        preferences.set_composer_security(
-            account_mail_preferences::security_state(&config.settings.security).into(),
-        );
         // A draft, and a message edited as new, have whatever signature they
         // had.
         if matches!(ui.get_mode().as_str(), "draft" | "edit_as_new") {

@@ -685,7 +685,7 @@ async fn send_message(
         recipients = recipients.len(),
         "smtp send_raw: connecting to relay",
     );
-    let message = crate::mail_security::without_bcc_for_delivery(raw)?;
+    let message = crate::mime::without_bcc_for_delivery(raw);
     let mut connection = connect(cfg, auth, Arc::clone(&gate)).await?;
     submit(cfg, &mut connection, &envelope, &message, &gate).await?;
     // The message is accepted; a failed QUIT changes nothing about that.

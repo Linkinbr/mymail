@@ -364,8 +364,8 @@ export component SettingsDialog inherits Rectangle {
     // A work Outlook account to add a shared mailbox to as soon as its card
     // shows, as the sidebar's Add shared mailbox asks.
     in-out property <int> add-shared-account: -1;
-    // The tab the open card shows: General, Signatures, Composing, OpenPGP
-    // or Automatic replies. Cards are built again when the accounts change,
+    // The tab the open card shows: General, Signatures, Composing or
+    // Automatic replies. Cards are built again when the accounts change,
     // so it's kept here, and a card opens on General.
     private property <int> account-tab: 0;
     changed open-account => { root.account-tab = 0; }
@@ -3402,7 +3402,7 @@ export component SettingsDialog inherits Rectangle {
                                             width: min(self.preferred-width, parent.width - self.x - 16px);
                                             height: self.preferred-height;
                                             row-height: root.compact ? LayoutMetrics.touch-target : 36px;
-                                            labels: [@tr("General"), @tr("Signatures"), @tr("Composing"), @tr("OpenPGP"), @tr("Automatic replies")];
+                                            labels: [@tr("General"), @tr("Signatures"), @tr("Composing"), @tr("Automatic replies")];
                                             current: root.account-tab;
                                             chosen(index) => { root.account-tab = index; }
                                         }
@@ -3414,8 +3414,7 @@ export component SettingsDialog inherits Rectangle {
                                             height: self.preferred-height;
                                             section: !drop-target.mail-settings-shown ? ""
                                                 : root.account-tab == 1 ? "signatures"
-                                                : root.account-tab == 2 ? "composing"
-                                                : root.account-tab == 3 ? "openpgp" : "replies";
+                                                : root.account-tab == 2 ? "composing" : "replies";
                                             compact: root.compact;
                                             loaded: drop-target.mail-settings-loaded;
                                             title-color: root.body-text;

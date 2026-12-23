@@ -37,9 +37,6 @@ Requires:       libxkbcommon-x11.so.0()(64bit)
 Requires:       hicolor-icon-theme
 Requires:       xdg-utils
 Recommends:     gnome-keyring
-# Fedora and Enterprise Linux name GnuPG gnupg2, openSUSE gpg2.
-Recommends:     (gnupg2 or gpg2)
-Recommends:     pinentry
 Recommends:     xdg-desktop-portal
 
 %description

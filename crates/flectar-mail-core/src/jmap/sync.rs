@@ -3525,7 +3525,6 @@ async fn persist_remote_draft(
 
 async fn build_draft_message(
     ctx: &SyncCtx,
-    config: &AccountConfig,
     c: &ConnectedClient,
     draft_id: i64,
 ) -> Result<(String, Vec<u8>)> {
@@ -3659,17 +3658,7 @@ async fn build_draft_message(
         receipt_to: &receipt_to,
         importance,
     };
-    let security_recipients = outgoing
-        .to
-        .iter()
-        .chain(outgoing.cc)
-        .chain(outgoing.bcc)
-        .cloned()
-        .collect();
     let (message_id, raw) = crate::mime::build_message_owned(outgoing)?;
-    let raw =
-        crate::mail_security::protect_draft(&ctx.db, config.id, draft_id, raw, security_recipients)
-            .await?;
     if raw.len() > max_upload {
         return Err(CoreError::Jmap(format!(
             "message exceeds the server or local upload limit of {} MiB",
@@ -3703,7 +3692,7 @@ async fn save_draft_action(
         .as_i64()
         .or(action.message_id)
         .ok_or_else(|| CoreError::Jmap("draft save has no draftId".into()))?;
-    let (message_id, raw) = build_draft_message(ctx, config, c, draft_id).await?;
+    let (message_id, raw) = build_draft_message(ctx, c, draft_id).await?;
     let asks_receipt = !ctx
         .db
         .read(move |conn| repo::messages::receipt_to(conn, draft_id))

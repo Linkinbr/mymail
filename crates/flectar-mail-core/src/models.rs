@@ -565,8 +565,6 @@ pub struct AccountSettings {
     /// storage and network.
     #[serde(default)]
     pub download: DownloadPolicy,
-    #[serde(default)]
-    pub security: crate::mail_security::MailSecurity,
     pub connection: MailConnectionSettings,
     /// The sender identity Flectar should preselect for new messages. The
     /// authenticated account address remains the account/login identity.
@@ -690,7 +688,6 @@ impl AccountSettings {
         Self {
             mail_history: default_mail_history(),
             download: DownloadPolicy::default(),
-            security: Default::default(),
             connection,
             default_sender_email: None,
             sent_copy_policy: SentCopyPolicy::Auto,

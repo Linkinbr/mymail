@@ -4999,6 +4999,24 @@ pub fn without_bcc(raw: &[u8]) -> Vec<u8> {
     kept
 }
 
+/// `raw` as it goes to the mail server, which gets the recipients apart from
+/// the message: without its Bcc field, or as it is when it has none.
+pub(crate) fn without_bcc_for_delivery(raw: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    let has_bcc = raw
+        .split(|byte| *byte == b'\n')
+        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
+        .take_while(|line| !line.is_empty())
+        .any(|line| {
+            line.get(..4)
+                .is_some_and(|name| name.eq_ignore_ascii_case(b"bcc:"))
+        });
+    if has_bcc {
+        std::borrow::Cow::Owned(without_bcc(raw))
+    } else {
+        std::borrow::Cow::Borrowed(raw)
+    }
+}
+
 /// Build a raw RFC 5322 message. Returns (message_id, raw_bytes).
 /// What a read receipt reports (RFC 8098 section 3).
 pub struct ReadReceipt<'a> {
@@ -7067,6 +7085,19 @@ mod tests {
         assert!(
             message_part(format!("Subject: x\r\n\r\n{}", "a".repeat(998)).as_bytes()).is_some()
         );
+    }
+
+    #[test]
+    fn delivery_borrows_mail_without_bcc_and_strips_it_when_present() {
+        let plain = b"From: a@example.org\r\nSubject: x\r\n\r\nBcc: body text stays\r\n";
+        assert!(matches!(
+            without_bcc_for_delivery(plain),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        let hidden = b"From: a@example.org\r\nBcc: hidden@example.org,\r\n another@example.org\r\nSubject: x\r\n\r\nBcc: body text stays\r\n";
+        let stripped = without_bcc_for_delivery(hidden);
+        assert!(matches!(&stripped, std::borrow::Cow::Owned(_)));
+        assert_eq!(&stripped[..], &plain[..]);
     }
 
     #[test]

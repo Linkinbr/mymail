@@ -35,7 +35,6 @@ pub mod link_safety;
 pub mod links;
 mod mail_files;
 pub mod mail_import;
-pub mod mail_security;
 pub mod mailto;
 mod mark_all_read;
 mod mbox;
@@ -7858,9 +7857,6 @@ impl Core {
                     repo::threads::recompute(&tx, tid)?;
                 }
                 repo::search::index_message(&tx, draft_id)?;
-                let security = repo::accounts::get_config(&tx, args.account_id)?.ok_or_else(|| CoreError::NotFound("account".into()))?.settings.security;
-                // Protected drafts stay local until explicit Send. Even incomplete
-                // recipient lists must never cause a plaintext server upload.
                 let uploads_drafts = match mail_protocol {
                     MailProtocol::Gmail | MailProtocol::Jmap => true,
                     MailProtocol::Imap
@@ -7868,7 +7864,7 @@ impl Core {
                     | MailProtocol::Local
                     | MailProtocol::Exchange => false,
                 };
-                let sync_remote_account = if !security.enabled() && uploads_drafts {
+                let sync_remote_account = if uploads_drafts {
                     tx.execute(
                         "UPDATE pending_actions SET state='cancelled',finished_at=?2
                          WHERE message_id=?1 AND kind='save_draft' AND state='pending'",
@@ -8280,7 +8276,7 @@ impl Core {
                 .await?;
             self.unhold_send(action).await?;
         }
-        let (policy, sender, recipients, protocol) = self
+        let protocol = self
             .db
             .read(move |conn| {
                 let detail = repo::messages::detail(conn, draft_id)?;
@@ -8289,14 +8285,6 @@ impl Core {
                 if !config.sends_mail() {
                     return Err(receive_only_error(&config));
                 }
-                let bcc: String = conn.query_row(
-                    "SELECT bcc_json FROM messages WHERE id=?1 AND is_draft=1",
-                    [draft_id],
-                    |r| r.get(0),
-                )?;
-                let mut recipients = detail.to;
-                recipients.extend(detail.cc);
-                recipients.extend(serde_json::from_str::<Vec<Address>>(&bcc)?);
                 let sender = detail.from.email;
                 if repo::sender_identities::get_verified(conn, detail.account_id, &sender)?
                     .is_none()
@@ -8305,21 +8293,13 @@ impl Core {
                         "{sender} is not an authorized sender identity for this account"
                     )));
                 }
-                Ok((
-                    config.settings.security,
-                    sender,
-                    recipients,
-                    config.mail_protocol,
-                ))
+                Ok(config.mail_protocol)
             })
-            .await?;
-        crate::mail_security::Gpg::default()
-            .preflight(&policy, &sender, &recipients)
             .await?;
         // A JMAP server that holds scheduled mail sends it even with every
         // device off, from the account's Scheduled mailbox.
         let server_hold = match (protocol, args.send_at) {
-            (MailProtocol::Jmap, Some(send_at)) if !policy.enabled() => {
+            (MailProtocol::Jmap, Some(send_at)) => {
                 self.db
                     .read(move |conn| server_holds(conn, draft_id, send_at))
                     .await?
@@ -8354,7 +8334,6 @@ impl Core {
                 )?;
                 let mut payload = serde_json::json!({
                     "draftId": draft_id,
-                    "mailSecurity": policy,
                     "scheduled": scheduled,
                 });
                 if let Some(email) = &held_email {

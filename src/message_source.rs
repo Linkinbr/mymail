@@ -1,6 +1,6 @@
 //! Message source (#253): the open message as it arrived, every header field
 //! included, as mail clients show a message's source. A conversation shows
-//! its newest message, as the OpenPGP reader opens it.
+//! its newest message.
 
 use super::*;
 use crate::mail::MailTarget;

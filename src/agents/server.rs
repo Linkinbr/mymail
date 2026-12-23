@@ -1047,9 +1047,7 @@ fn render_message(
         (
             None,
             Some(
-                "This message is end-to-end encrypted, so its text is withheld. The user can \
-                 open it in Flectar Mail."
-                    .to_owned(),
+                "This message is end-to-end encrypted, so its text is withheld.".to_owned(),
             ),
             0,
         )

@@ -126,8 +126,6 @@ export component ComposerFromRow inherits Rectangle {
     // "No signature" first, then the account's signatures.
     in property <[string]> signature-names: [];
     in property <int> signature-index: 0;
-    // "encrypted-signed", "encrypted", "signed", or "" for neither.
-    in property <string> security: "";
     in property <color> background-color;
     in property <color> frame-border-color;
     in property <color> hover-color;
@@ -157,7 +155,6 @@ export component ComposerFromRow inherits Rectangle {
         ? @tr("No signature") : root.signature-names[root.signature-index];
     private property <length> signature-width: root.compact ? 44px
         : min(190px, signature-probe.preferred-width + 54px);
-    private property <length> security-width: root.security == "" ? 0px : root.compact ? 44px : 32px;
 
     // The menu's rows: the accounts, then the addresses.
     private property <int> highlighted-index: 0;
@@ -209,7 +206,7 @@ export component ComposerFromRow inherits Rectangle {
     trigger := Rectangle {
         x: from-label-text.x + from-label-text.width + 4px;
         y: (parent.height - self.height) / 2;
-        width: max(0px, min(460px, parent.width - self.x - 20px - root.signature-width - root.security-width));
+        width: max(0px, min(460px, parent.width - self.x - 20px - root.signature-width));
         height: root.compact ? 44px : 32px;
         border-radius: LayoutMetrics.corner-base * 0.7;
         border-width: 1px;
@@ -275,7 +272,7 @@ export component ComposerFromRow inherits Rectangle {
     }
 
     signature-trigger := Rectangle {
-        x: parent.width - 12px - root.security-width - self.width;
+        x: parent.width - 12px - self.width;
         y: (parent.height - self.height) / 2;
         width: root.signature-width;
         height: root.compact ? 44px : 32px;
@@ -348,22 +345,6 @@ export component ComposerFromRow inherits Rectangle {
                 mouse-cursor: root.signature-names.length > 0 ? pointer : default;
             }
         }
-    }
-
-    // OpenPGP protection, shown only while the account signs or encrypts.
-    if root.security != "" : IconButton {
-        x: parent.width - 12px - self.width;
-        y: (parent.height - self.height) / 2;
-        width: root.security-width;
-        height: root.compact ? 44px : 32px;
-        interactive: false;
-        icon: root.security == "signed"
-            ? @image-url("../icons/lucide/outline/shield.svg")
-            : @image-url("../icons/lucide/outline/lock.svg");
-        icon-color: root.secondary-color;
-        tooltip-text: root.security == "encrypted-signed" ? @tr("OpenPGP: encrypted and digitally signed")
-            : root.security == "encrypted" ? @tr("OpenPGP: encrypted")
-            : @tr("OpenPGP: digitally signed, not encrypted");
     }
 
     account-name-probe := Text { visible: false; text: "Ag"; font-size: TypeScale.secondary; font-weight: 600; }

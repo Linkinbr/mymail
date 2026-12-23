@@ -4013,12 +4013,7 @@ struct PreparedDraft {
     provider_draft_id: Option<String>,
 }
 
-async fn prepare_draft(
-    ctx: &SyncCtx,
-    config: &AccountConfig,
-    api: &GmailApi,
-    draft_id: i64,
-) -> Result<PreparedDraft> {
+async fn prepare_draft(ctx: &SyncCtx, api: &GmailApi, draft_id: i64) -> Result<PreparedDraft> {
     let (
         detail,
         bcc,
@@ -4191,17 +4186,7 @@ async fn prepare_draft(
         receipt_to: &receipt_to,
         importance,
     };
-    let security_recipients = outgoing
-        .to
-        .iter()
-        .chain(outgoing.cc)
-        .chain(outgoing.bcc)
-        .cloned()
-        .collect();
     let (message_id, raw) = crate::mime::build_message_owned(outgoing)?;
-    let raw =
-        crate::mail_security::protect_draft(&ctx.db, config.id, draft_id, raw, security_recipients)
-            .await?;
     let bare_message_id = message_id.trim_matches(['<', '>']).to_owned();
     if stored_message_id.as_deref() != Some(bare_message_id.as_str()) {
         let stable_id = bare_message_id.clone();
@@ -4234,7 +4219,7 @@ async fn save_remote_draft(
         drop_agent_save(ctx, draft_id).await?;
         return Ok(());
     }
-    let prepared = prepare_draft(ctx, config, api, draft_id).await?;
+    let prepared = prepare_draft(ctx, api, draft_id).await?;
     let value = match api
         .upsert_draft(
             prepared.provider_draft_id.as_deref(),
@@ -4468,7 +4453,7 @@ async fn send_remote_draft(
     api: &GmailApi,
     draft_id: i64,
 ) -> Result<()> {
-    let prepared = prepare_draft(ctx, config, api, draft_id).await?;
+    let prepared = prepare_draft(ctx, api, draft_id).await?;
     if let Some(sent) = api.find_sent_by_message_id(&prepared.message_id).await? {
         return finalize_sent_draft(ctx, config, draft_id, sent, &prepared.message_id).await;
     }

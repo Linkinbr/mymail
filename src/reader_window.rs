@@ -756,7 +756,6 @@ fn connect(windows: &Rc<Windows>, app: &AppWindow, reader: &Rc<WindowReader>) {
     );
     crate::move_picker::attach(&host, &windows.state, &windows.runtime);
     crate::when_picker::attach_reader(&host, &windows.state, &windows.runtime);
-    crate::account_mail_preferences::attach_reader(&host, &windows.state, &windows.runtime);
 
     window.on_message_action(move |action| act(id, &action));
     window.on_compose_message_action(move |action| compose(id, &action));

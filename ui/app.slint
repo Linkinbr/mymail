@@ -4,7 +4,6 @@ import { CalendarEditorForm } from "components/calendar-editor-extras.slint";
 export { CalendarDescription } from "components/calendar-description.slint";
 export { CalendarEditorCalendars, CalendarEditorProblem, CalendarEditorTarget, CalendarEditorTimes } from "dialogs/calendar-event-dialog.slint";
 export { DateGridDay, DateStep, DateTimeFields } from "components/date-time-fields.slint";
-import { OpenPgpReader } from "components/account-mail-preferences.slint";
 import { MailAttachments } from "models.slint";
 import { ReaderUi } from "reader-ui.slint";
 import { AttachmentPreviewDialog } from "dialogs/attachment-preview-dialog.slint";
@@ -3606,13 +3605,6 @@ export component AppWindow inherits Window {
         width: root.content-width;
         height: root.content-height;
         compact: root.compact-layout;
-    }
-
-    // Below the tab strip and inside the safe area, like the dialogs.
-    OpenPgpReader {
-        x: root.content-x; y: root.content-y;
-        width: root.content-width;
-        height: root.content-height;
     }
 
     // Keep the startup shell movable while its input is blocked.

@@ -1278,12 +1278,10 @@ pub(crate) struct Outgoing {
     pub raw: Vec<u8>,
     pub from: String,
     pub recipients: Vec<String>,
-    /// Whom mail security encrypts for.
-    pub security_recipients: Vec<Address>,
     attachment_count: usize,
 }
 
-/// Build a draft's message as it goes out, before its mail security.
+/// Build a draft's message as it goes out.
 pub(crate) async fn build_outgoing(
     db: &crate::db::Db,
     paths: &crate::config::Paths,
@@ -1401,13 +1399,6 @@ pub(crate) async fn build_outgoing(
         importance,
     };
     let attachment_count = out.attachments.len();
-    let security_recipients = out
-        .to
-        .iter()
-        .chain(out.cc)
-        .chain(out.bcc)
-        .cloned()
-        .collect();
     let (message_id, raw) = crate::mime::build_message_owned(out)?;
     let recipients = detail
         .to
@@ -1421,7 +1412,6 @@ pub(crate) async fn build_outgoing(
         raw,
         from: from.email,
         recipients,
-        security_recipients,
         attachment_count,
     })
 }
@@ -1456,15 +1446,11 @@ async fn send_action(
         raw,
         from,
         recipients,
-        security_recipients,
         attachment_count,
     } = build_outgoing(&ctx.db, &ctx.paths, account_id, draft_id).await?;
-    let raw =
-        crate::mail_security::protect_draft(&ctx.db, config.id, draft_id, raw, security_recipients)
-            .await?;
-    // Persist the exact protected MIME before SMTP. It gives retries a stable
+    // Persist the exact MIME before SMTP. It gives retries a stable
     // Message-ID and lets Sent filing run independently after delivery without
-    // retaining composer attachments or rebuilding encrypted content.
+    // retaining composer attachments.
     let msg_id_bare = msg_id.trim_matches(['<', '>']).to_string();
     let raw_path = crate::mail_files::write(
         &ctx.paths,
