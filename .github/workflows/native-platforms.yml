@@ -3,26 +3,26 @@ name: Native platform artifacts
 on:
   workflow_dispatch:
     inputs:
+      include_windows:
+        description: Build the Windows x64 installer
+        type: boolean
+        default: true
       include_linux:
         description: Build Linux packages
         type: boolean
-        default: true
-      include_windows:
-        description: Build Windows packages
-        type: boolean
-        default: true
-      run_quality:
-        description: Run the full quality suite (disable only for manual packaging checks)
-        type: boolean
-        default: true
+        default: false
       include_android:
         description: Build the signed Android APK
         type: boolean
-        default: true
+        default: false
       include_ios:
         description: Build the unsigned iOS app
         type: boolean
-        default: true
+        default: false
+      run_quality:
+        description: Run the full quality suite
+        type: boolean
+        default: false
   # A pull request builds packages only when it changes how they are built:
   # these are the files the Linux packaging jobs below read. App and
   # dependency changes get packaged by the nightly run on main instead, and
@@ -689,11 +689,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x64
-            runner: windows-2025
-          - arch: arm64
-            runner: windows-11-arm
+        # Dispatched runs build x64 alone; releases carry Arm64 too.
+        include: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '[{"arch":"x64","runner":"windows-2025"},{"arch":"arm64","runner":"windows-11-arm"}]'
+          || '[{"arch":"x64","runner":"windows-2025"}]') }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -727,8 +727,9 @@ jobs:
           FLECTAR_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.FLECTAR_GOOGLE_DESKTOP_CLIENT_ID }}
           FLECTAR_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.FLECTAR_GOOGLE_DESKTOP_CLIENT_SECRET }}
           FLECTAR_MICROSOFT_DESKTOP_CLIENT_ID: ${{ secrets.FLECTAR_MICROSOFT_DESKTOP_CLIENT_ID }}
-          # Release files tell of newer releases; stores update the app themselves.
-          FLECTAR_UPDATE_CHECKS: github
+          # Release files tell of newer releases. A dispatched build doesn't: it
+          # may differ from the releases, which would then replace it.
+          FLECTAR_UPDATE_CHECKS: ${{ github.event_name == 'push' && 'github' || '' }}
         run: |
           mkdir -p target
           if cargo build --locked --release --no-default-features --features remote-content --bin flectar-mail 2>&1 | tee target/windows-build.log; then
@@ -814,6 +815,7 @@ jobs:
           if (Test-Path "$destination/flectar-mail.exe") { throw 'Uninstall left the executable behind' }
 
       - name: Build Microsoft Store package
+        if: github.event_name == 'push'
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
@@ -823,6 +825,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Store packaging failed" }
 
       - name: Install, start and remove the Store package
+        if: github.event_name == 'push'
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
@@ -831,6 +834,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Store package test failed" }
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'push'
         with:
           name: msix-${{ matrix.arch }}
           path: target/msix/flectar-mail-${{ matrix.arch }}.msix
@@ -846,6 +850,7 @@ jobs:
 
   microsoft-store:
     needs: [metadata, windows]
+    if: github.event_name == 'push'
     name: Microsoft Store bundle
     runs-on: windows-2025
     steps:
