@@ -1357,7 +1357,6 @@ mod warm_start_tests {
                 None,
                 crate::UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
                 false,
-                false,
                 WarmStartCacheWriter::spawn(runtime.handle(), cache.path().join("warm.json")),
             );
             app.set_emails(state.email_rows.clone().into());

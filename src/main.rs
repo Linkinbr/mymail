@@ -3404,7 +3404,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                 .as_ref()
                 .map_or("", |prefill| prefill.notes.as_str()),
             calendar_form::CalendarForm::defaults(&app),
-            false,
             true,
         );
         if let Some(prefill) = prefill {

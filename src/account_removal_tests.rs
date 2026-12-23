@@ -93,7 +93,6 @@ fn account_removal_clears_deleted_models_and_preserves_surviving_selection() {
             None,
             UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
             false,
-            false,
             WarmStartCacheWriter::spawn(
                 runtime.handle(),
                 dir.path().join(format!("warm-{removed}.json")),

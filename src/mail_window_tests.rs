@@ -113,7 +113,6 @@ fn a_refresh_leaves_the_label_picker_the_labels_it_found() {
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
         false,
-        false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
     state.core = Some(core.clone());
@@ -190,7 +189,6 @@ fn new_mail_opens_a_long_oldest_first_list_where_it_is() {
         UiSender::new(favicons, UiWake::new(app.as_weak(), |_| {})),
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
-        false,
         false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
@@ -282,7 +280,6 @@ fn much_new_mail_keeps_the_open_conversation() {
         UiSender::new(favicons, UiWake::new(app.as_weak(), |_| {})),
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
-        false,
         false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
@@ -498,7 +495,6 @@ fn a_conversation_before_a_list_opened_further_down_returns_to_its_place() {
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
         false,
-        false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
     state.core = Some(core.clone());
@@ -607,7 +603,6 @@ fn new_mail_leaves_a_list_at_its_top_as_long_as_it_was_scrolled() {
         UiSender::new(favicons, UiWake::new(app.as_weak(), |_| {})),
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
-        false,
         false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );

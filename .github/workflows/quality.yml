@@ -215,8 +215,6 @@ jobs:
         run: cargo clippy -p flectar-mail --no-default-features --locked -- -D warnings
       - name: Lint the Flatpak application profile
         run: cargo clippy -p flectar-mail --no-default-features --features remote-content,flatpak --locked -- -D warnings
-      - name: Lint the CPU-only renderer build
-        run: cargo clippy -p flectar-mail --no-default-features --features remote-content --locked -- -D warnings
 
   platforms:
     if: github.event_name != 'schedule'

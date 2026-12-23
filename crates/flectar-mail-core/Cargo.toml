@@ -8,7 +8,7 @@ homepage = "https://flectar.com"
 publish = false
 
 [dependencies]
-tokio = { workspace = true, features = ["process"] }
+tokio.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
@@ -58,7 +58,7 @@ md-5 = "0.11"
 hmac = "0.13"
 
 # CalDAV (HTTP + multistatus XML); rustls keeps the no-native-TLS property
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "form", "json", "socks", "stream", "gzip"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "form", "json", "stream", "gzip"] }
 quick-xml = { version = "0.42", features = ["encoding"] }
 async-trait = "0.1"
 

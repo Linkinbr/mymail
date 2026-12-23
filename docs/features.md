@@ -294,23 +294,23 @@ looks up its servers. It asks the address's domain for its own configuration
 file, over HTTPS first and then over plain HTTP, and otherwise looks the domain
 up in the public provider database at autoconfig.thunderbird.net. When neither
 knows the domain, it asks your device's DNS which server takes the domain's
-mail, and looks up the provider of that server the same way. Only the domain
-is sent, never the whole address. Servers it finds fill in the form
-as long as you haven't changed them, and the form says where they came from.
-Settings that came over plain HTTP or through DNS could have been changed on
-the way, so **Connect account** waits until you check the server names and tick
-**I checked these servers and trust them**. Your other accounts on the same domain, and
-Gmail's servers for a Gmail address, fill in the form without a lookup.
+mail, and looks up the provider of that server the same way. Only the domain is
+sent, never the whole address. Servers it finds fill in the form as long as you
+haven't changed them, and the form says where they came from. Settings that came
+over plain HTTP or through DNS could have been changed on the way, so **Connect
+account** waits until you check the server names and tick **I checked these
+servers and trust them**. Your other accounts on the same domain, and Gmail's
+servers for a Gmail address, fill in the form without a lookup.
 
 Adding a CalDAV calendar or connecting CardDAV contacts to one of these accounts
 fills in the server address the same way. The provider's configuration file
 comes first, then the domain's CalDAV or CardDAV records in DNS (RFC 6764), and
 then the domain's own `/.well-known/caldav` or `/.well-known/carddav` address
-over HTTPS. Only servers that use TLS are filled in. A DNS record that points to a server outside the
-address's domain could have been forged, so **Connect** waits until you tick
-**I checked this server and trust it**. Google and Microsoft accounts reach
-their own calendars through their sign-in, and Google accounts their contacts
-as well, so their dialogs stay empty.
+over HTTPS. Only servers that use TLS are filled in. A DNS record that points to
+a server outside the address's domain could have been forged, so **Connect**
+waits until you tick **I checked this server and trust it**. Google and
+Microsoft accounts reach their own calendars through their sign-in, and Google
+accounts their contacts as well, so their dialogs stay empty.
 
 ## Editing an account
 
@@ -535,29 +535,28 @@ may not until you open the app again after closing it in the app switcher.
 Settings → Notifications says when iOS isn't checking. Archiving or deleting
 from a notification asks you to unlock the device first.
 
-The app icon shows how many unread messages are in the Inbox, counting the
-same mail as notifications: Important mail, or every message with **All new
-mail**. The number stays until the mail is read, here or on another device;
-turn it off with **Unread count on the app icon** in Settings → Notifications.
-iOS shows it on the Home Screen icon when badges are
-allowed for Flectar Mail in its notification settings, Windows on the taskbar
-button, and Linux on docks that show counts, such as KDE Plasma's, Ubuntu Dock
-and Dash to Dock, elementary OS's and Plank. With **Show tray icon** on, the
-tray icon shows the count too on Windows and Linux, so it stays in sight while
-the window is closed. Pointing at the tray icon shows the number
-as well, except in GNOME, whose top bar has no tooltips.
+The app icon shows how many unread messages are in the Inbox, counting the same
+mail as notifications: Important mail, or every message with **All new mail**.
+The number stays until the mail is read, here or on another device; turn it off
+with **Unread count on the app icon** in Settings → Notifications. iOS shows it
+on the Home Screen icon when badges are allowed for Flectar Mail in its
+notification settings, Windows on the taskbar button, and Linux on docks that
+show counts, such as KDE Plasma's, Ubuntu Dock and Dash to Dock, elementary OS's
+and Plank. With **Show tray icon** on, the tray icon shows the count too on
+Windows and Linux, so it stays in sight while the window is closed. Pointing at
+the tray icon shows the number as well, except in GNOME, whose top bar has no
+tooltips.
 
 ## Event reminders
 
-Flectar Mail reminds you of events before they start, on Windows,
-Android and iOS even when it isn't running and on Linux while it is, with a
-notification that says when the event is and where. **Join** opens the event's
-online meeting, when it has one, **Snooze** shows the reminder again a few
-minutes later, and **Dismiss** takes it away. Click the reminder to see the
-event in the calendar. A reminder goes away by itself once the event ends, is
-moved, cancelled or deleted, or you decline it.
-When Flectar Mail starts after a reminder was due, it still shows it until the
-event ends.
+Flectar Mail reminds you of events before they start, on Windows, Android and
+iOS even when it isn't running and on Linux while it is, with a notification
+that says when the event is and where. **Join** opens the event's online
+meeting, when it has one, **Snooze** shows the reminder again a few minutes
+later, and **Dismiss** takes it away. Click the reminder to see the event in the
+calendar. A reminder goes away by itself once the event ends, is moved,
+cancelled or deleted, or you decline it. When Flectar Mail starts after a
+reminder was due, it still shows it until the event ends.
 
 Events from Google, Microsoft and CalDAV calendars remind you when their
 calendar says, so the reminders you set in their own apps work here too. In
@@ -660,10 +659,10 @@ address** or **Copy name and email address**, and click the sender to see whom
 the message went to, where every address can be selected and copied too.
 
 Turn on **Reduce motion** in Settings → General → Appearance, or leave it on
-System to follow Animation effects on Windows, Reduce motion on iOS,
-the desktop's reduced motion setting on Linux, or Remove animations on Android.
-Panels, rows and dialogs then appear at once
-instead of sliding or growing, and only fades remain.
+System to follow Animation effects on Windows, Reduce motion on iOS, the
+desktop's reduced motion setting on Linux, or Remove animations on Android.
+Panels, rows and dialogs then appear at once instead of sliding or growing, and
+only fades remain.
 
 **Interface text size**, in the same place, makes the text in menus, lists and
 settings smaller or larger, from 90% to 150% of your device's text size. Message
@@ -684,9 +683,9 @@ account beside the time.
 
 Flectar Mail replaces the system title bar with window controls in the toolbar
 by default; turn off **Frameless window** in Settings → General → Appearance to
-bring the system title bar back. Each platform keeps its own behavior:
-Windows keeps Snap Layouts and the system menu, and Linux follows the button order and title-bar actions configured for GNOME or
-KDE.
+bring the system title bar back. Each platform keeps its own behavior: Windows
+keeps Snap Layouts and the system menu, and Linux follows the button order and
+title-bar actions configured for GNOME or KDE.
 
 The window opens at the size it had when you last closed it, and maximized
 again if it was. Windows also puts it back where it was, as long as
@@ -787,10 +786,10 @@ Attachments that are PDFs, images or text open in a preview.
 
 Outlook sometimes sends a message's files packed in one `winmail.dat`
 attachment. Opening the message unpacks it, up to 16 MB in all, and lists the
-files inside in its place with their own names and types, so they open,
-preview and forward like any other. A larger one says
-**Open to see the files inside** until you open it, and one with no files
-inside, such as one that only carries formatting, stays a file.
+files inside in its place with their own names and types, so they open, preview
+and forward like any other. A larger one says **Open to see the files inside**
+until you open it, and one with no files inside, such as one that only carries
+formatting, stays a file.
 
 An Outlook message saved as a `.msg` file and attached to mail opens as the
 message it is. Opening the mail reads it, within the same 16 MB, and shows the
@@ -919,8 +918,9 @@ Text pasted from web pages, documents and other messages keeps the formatting
 the composer has: bold and the other marks, links, lists, quotes, headings,
 colors and highlights. Its usual font, size and color give way to the message's,
 as do backgrounds that only belonged to the page. Copying and pasting within a
-message keeps its formatting exactly. Ctrl+Shift+V or **Paste as plain text** in the editor menu, pastes the text alone, in the
-style of the text around it. On phones, text pastes as plain text.
+message keeps its formatting exactly. Ctrl+Shift+V or **Paste as plain text** in
+the editor menu, pastes the text alone, in the style of the text around it. On
+phones, text pastes as plain text.
 
 **Insert image** in the toolbar puts pictures in the text at the cursor, and
 pasting a screenshot or a picture copied from another app does the same on the
@@ -1014,13 +1014,14 @@ one asks once to send it as it is.
 **Large files** go by link. In Settings → General → Composing, turn on a Gmail
 account's Google Drive or a Microsoft account's OneDrive, which asks the account
 to let the app reach the files it makes there. A Google app of your own needs
-the Google Drive API turned on in its Cloud project first. Files too large for a message go up as they're added, as do
-files shared with **Share files by link** beside **Attach files**, into a Mail
-attachments folder, and the message carries a block listing them above the
-signature, with their sizes and until when their links work, 30 days unless
-that's changed, or less where the server limits links. Google Drive links, and
-OneDrive ones without Microsoft 365, last until the file is deleted. Sending waits for the uploads, removing a file before sending takes its
-upload back, and a draft keeps its links.
+the Google Drive API turned on in its Cloud project first. Files too large for a
+message go up as they're added, as do files shared with **Share files by link**
+beside **Attach files**, into a Mail attachments folder, and the message carries
+a block listing them above the signature, with their sizes and until when their
+links work, 30 days unless that's changed, or less where the server limits
+links. Google Drive links, and OneDrive ones without Microsoft 365, last until
+the file is deleted. Sending waits for the uploads, removing a file before
+sending takes its upload back, and a draft keeps its links.
 
 ## Spell check
 
@@ -1038,31 +1039,31 @@ in Settings → General → Composing, which also says when there's nothing to
 check with.
 
 On Windows and Linux, the **Spelling** submenu also chooses your languages.
-Flectar Mail starts with the display language you chose in Settings, if any,
-and the languages your system is set to, and a word passes when any of the
-chosen languages has it, so mail in two languages needs no switching. On iOS it
-checks in the same display language and your preferred languages, from Settings
-under General, Language & Region, the same way. On Android, the spell checker chosen in Android's
-settings checks, usually the keyboard's, in the language set there.
+Flectar Mail starts with the display language you chose in Settings, if any, and
+the languages your system is set to, and a word passes when any of the chosen
+languages has it, so mail in two languages needs no switching. On iOS it checks
+in the same display language and your preferred languages, from Settings under
+General, Language & Region, the same way. On Android, the spell checker chosen
+in Android's settings checks, usually the keyboard's, in the language set there.
 
 Words you add go where the system keeps them, so other apps share them. On
-Windows that's the list in Windows Settings. On Linux it's the lists GNOME apps use, in
-`~/.config/enchant/<language>.dic`, and the Flatpak keeps its own. On iOS the
-system learns the word. On Android, **Add to dictionary** opens Android's own
-dialog for the personal dictionary, as its text fields do. Windows checks the
-languages added in Windows Settings, under Time & language. On Linux, most
-distributions package dictionaries as `hunspell-` and the language. In the
+Windows that's the list in Windows Settings. On Linux it's the lists GNOME apps
+use, in `~/.config/enchant/<language>.dic`, and the Flatpak keeps its own. On
+iOS the system learns the word. On Android, **Add to dictionary** opens
+Android's own dialog for the personal dictionary, as its text fields do. Windows
+checks the languages added in Windows Settings, under Time & language. On Linux,
+most distributions package dictionaries as `hunspell-` and the language. In the
 Flatpak, English comes with the runtime, and other languages come with the
 translations Flatpak installs for the languages your system uses.
 
 Checking keeps no dictionary in memory, and nothing is set up until you write.
-Windows checks in a system process, and Android in the spell
-checker's own process, usually the keyboard's. On Linux, the first time a
-dictionary is used, a short-lived Flectar Mail process indexes its words into
-the app's cache, and each check reads them from that file and lets go when it's
-done. Closing the last message lets go of the rest, except where the system
-keeps its spell checker in the app that has used it: on iOS about 3 MiB for English and 4 MiB with
-Spanish too in the iOS Simulator, until the app quits.
+Windows checks in a system process, and Android in the spell checker's own
+process, usually the keyboard's. On Linux, the first time a dictionary is used,
+a short-lived Flectar Mail process indexes its words into the app's cache, and
+each check reads them from that file and lets go when it's done. Closing the
+last message lets go of the rest, except where the system keeps its spell
+checker in the app that has used it: on iOS about 3 MiB for English and 4 MiB
+with Spanish too in the iOS Simulator, until the app quits.
 
 ## Undo
 
@@ -1540,10 +1541,11 @@ has been imported there, since mail kept only on a phone is easily lost.
 
 ## Storage and backups
 
-Settings → Storage shows how much space mail, attachments, and databases use on the device. From the same page, you can export verified database
-snapshots or transfer connected-account setup and preferences through a backup.
-Passwords and OAuth tokens stay in the system keyring, so a restored device asks
-you to sign in again.
+Settings → Storage shows how much space mail, attachments, and databases use on
+the device. From the same page, you can export verified database snapshots or
+transfer connected-account setup and preferences through a backup. Passwords and
+OAuth tokens stay in the system keyring, so a restored device asks you to sign
+in again.
 
 POP3 accounts download mail to this device and leave it on the server unless
 you choose otherwise: each account can remove mail from the server after 7, 14,

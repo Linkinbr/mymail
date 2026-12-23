@@ -1875,7 +1875,7 @@ mod tests {
         std::os::unix::fs::symlink(&file, paths.data_dir.join("alias")).unwrap();
         std::os::unix::fs::symlink(&paths.data_dir, paths.data_dir.join("cycle")).unwrap();
         let scan = scan_storage(&paths, &AtomicU64::new(0), 0).unwrap();
-        assert_eq!(scan.bytes, [11, 0, 0, 0, 0]);
+        assert_eq!(scan.bytes, [11, 0, 0, 0]);
         assert_eq!(scan.unreadable_entries, 0);
     }
 
@@ -1913,13 +1913,13 @@ mod tests {
                 .all(|row| row.fraction == 0.0 && row.offset == 0.0)
         );
         let scan = StorageScan {
-            bytes: [1, 0, 999, 0, 0],
+            bytes: [1, 0, 999, 0],
             unreadable_entries: 0,
         };
         let rows = storage_rows(&scan);
         assert!((rows[0].fraction - 0.001).abs() < 0.000001);
         assert!((rows[2].offset - 0.001).abs() < 0.000001);
-        assert!((rows[4].offset - 1.0).abs() < 0.000001);
+        assert!((rows[3].offset - 1.0).abs() < 0.000001);
     }
 
     #[test]

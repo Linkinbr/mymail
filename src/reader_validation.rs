@@ -47,7 +47,6 @@ fn automatic_selection_hydrates_and_reader_controls_are_responsive_and_keyboard_
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
         false,
-        false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
     state.messages = mail::fixture_messages();
@@ -72,7 +71,6 @@ fn automatic_selection_hydrates_and_reader_controls_are_responsive_and_keyboard_
     register_renderer_input_callbacks(
         &ReaderRef::main(&app),
         &renderer,
-        false,
         ExternalUrlOpener::new(move |url| {
             recorded_urls.lock().unwrap().push(url.to_owned());
             Err("test host unavailable".into())
@@ -957,7 +955,6 @@ impl SoftwareReader {
             None,
             UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
             false,
-            false,
             WarmStartCacheWriter::spawn(runtime.handle(), cache.path().join("warm.json")),
         );
         state.messages = messages;
@@ -969,7 +966,6 @@ impl SoftwareReader {
         register_renderer_input_callbacks(
             &ReaderRef::main(&app),
             &renderer,
-            false,
             ExternalUrlOpener::new(|_| Err("test host unavailable".into())),
         );
         Self {

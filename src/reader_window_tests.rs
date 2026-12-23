@@ -102,7 +102,6 @@ fn conversations_open_in_windows_of_their_own_and_close_once_they_leave() {
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
         false,
-        false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
     state.core = Some(core.clone());
