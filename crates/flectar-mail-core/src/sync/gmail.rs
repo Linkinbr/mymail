@@ -2906,11 +2906,7 @@ async fn store_resources(
             if settings.auto_labels_enabled {
                 for &thread_id in &outcome.touched_threads {
                     if repo::threads::get_summary(&tx, thread_id)?.is_some() {
-                        crate::route::route_thread_deterministic(
-                            &tx,
-                            settings.ai_categorize,
-                            thread_id,
-                        )?;
+                        crate::route::route_thread(&tx, thread_id)?;
                     }
                 }
             }

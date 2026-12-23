@@ -99,17 +99,6 @@ mod tests {
                 reply_id: None,
             },
         );
-        s.ai_automation_rules.push(crate::models::AiAutomationRule {
-            id: "invoice".into(),
-            name: "Invoices".into(),
-            source_prompt: "For vendor invoices, move to Important".into(),
-            instruction: "It is a vendor invoice".into(),
-            enabled: true,
-            actions: vec![crate::models::AiAutomationAction {
-                kind: "route_to".into(),
-                value: "important".into(),
-            }],
-        });
         s.mail_profiles.push(crate::models::MailProfile {
             id: "work".into(),
             name: "Work".into(),
@@ -144,7 +133,6 @@ mod tests {
         assert_eq!(back.custom_theme.light_primary, "#006B7A");
         assert_eq!(back.signature_list.len(), 1);
         assert_eq!(back.signature_list[0].html, "<b>Dean</b>");
-        assert_eq!(back.ai_automation_rules, s.ai_automation_rules);
         assert_eq!(back.mail_profiles, s.mail_profiles);
         assert_eq!(back.active_mail_profile.as_deref(), Some("work"));
         assert!(!back.spelling_enabled);
@@ -198,12 +186,10 @@ mod tests {
         assert_eq!(s.sync_interval_minutes, 5);
         assert!(s.auto_advance);
         assert!(s.auto_labels_enabled);
-        assert!(s.ai_automation_rules.is_empty());
         assert!(s.mail_profiles.is_empty());
         assert!(s.active_mail_profile.is_none());
         assert!(!s.show_account_badges);
         assert!(s.download_directory.is_empty());
-        assert!(!s.ai.ready());
     }
 
     #[test]

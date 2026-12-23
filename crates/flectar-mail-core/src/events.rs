@@ -114,31 +114,6 @@ pub enum CoreEvent {
         account_id: i64,
         at: i64,
     },
-    /// RAG "ask" retrieved its source messages (emitted before the answer
-    /// streams, so the UI can show sources immediately).
-    AskCitations {
-        request_id: String,
-        citations: Vec<crate::models::AskCitation>,
-    },
-    /// One incremental chunk of the streamed "ask" answer.
-    AskDelta {
-        request_id: String,
-        delta: String,
-    },
-    /// One incremental chunk of the model's reasoning (shown clipped in the UI).
-    AskReasoning {
-        request_id: String,
-        delta: String,
-    },
-    /// The streamed "ask" answer finished.
-    AskDone {
-        request_id: String,
-    },
-    /// One incremental raw JSON chunk of a structured thread summary.
-    AiSummaryDelta {
-        thread_id: i64,
-        delta: String,
-    },
     /// Calendar data changed (CalDAV pull or local mutation synced).
     CalendarUpdated {
         account_id: i64,

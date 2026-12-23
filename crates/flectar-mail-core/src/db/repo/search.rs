@@ -411,117 +411,14 @@ fn structured_thread_ids(conn: &Connection, q: &ParsedQuery, cap: i64) -> Result
     Ok(ids)
 }
 
-/// Lexical branch at message granularity: message ids ranked by bm25 + recency
-/// (or recency alone when operators-only), best first, capped. Mirrors
-/// `structured_thread_ids` but returns individual messages so RAG/agentic
-/// callers can retrieve and cite specific emails.
-fn structured_message_ids(conn: &Connection, q: &ParsedQuery, cap: i64) -> Result<Vec<i64>> {
-    let mut where_clauses: Vec<String> = Vec::new();
-    let mut bind: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
-
-    let (cte, fts_join) = if q.fts.is_empty() {
-        ("", "")
-    } else {
-        bind.push(Box::new(q.fts.clone()));
-        (
-            "WITH f AS MATERIALIZED (
-                SELECT rowid AS mid, bm25(messages_fts, 4.0, 2.0, 2.0, 1.0) AS fts_rank
-                FROM messages_fts WHERE messages_fts MATCH ?1
-                ORDER BY fts_rank LIMIT 2000)",
-            "JOIN f ON f.mid = m.id",
-        )
-    };
-
-    append_operator_clauses(q, &mut where_clauses, &mut bind);
-
-    if where_clauses.is_empty() && q.fts.is_empty() {
-        return Ok(Vec::new());
-    }
-    append_account_clauses(q, &mut where_clauses, &mut bind);
-
-    let rank_expr = if q.fts.is_empty() {
-        "0.0"
-    } else {
-        "f.fts_rank"
-    };
-    let where_sql = if where_clauses.is_empty() {
-        String::new()
-    } else {
-        format!("AND {}", where_clauses.join(" AND "))
-    };
-
-    let sql = format!(
-        "{cte}
-         SELECT m.id
-         FROM messages m {fts_join}
-         WHERE m.thread_id IS NOT NULL {where_sql}
-         ORDER BY {rank_expr} ASC, m.date DESC
-         LIMIT {cap}"
-    );
-
-    let mut stmt = conn.prepare_cached(&sql)?;
-    let params_ref: Vec<&dyn rusqlite::types::ToSql> = bind.iter().map(|b| b.as_ref()).collect();
-    let ids = stmt
-        .query_map(params_ref.as_slice(), |r| r.get::<_, i64>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(ids)
-}
-
-/// The subset of `ids` (input order preserved) whose messages satisfy the
-/// query's operator filters. Used to constrain semantic vector hits by
-/// from:/to:/is:/etc. before fusing.
-fn allowed_message_ids(conn: &Connection, q: &ParsedQuery, ids: &[i64]) -> Result<Vec<i64>> {
-    let allowed = allowed_message_threads(conn, q, ids)?;
-    Ok(ids
-        .iter()
-        .copied()
-        .filter(|id| allowed.contains_key(id))
-        .collect())
-}
-
-/// Message-level hybrid retrieval for RAG / agentic tools: fuse operator-aware
-/// lexical (bm25) ids with the operator-filtered semantic hits via RRF, best
-/// first, capped at `limit`. `vec_hits` are (message_id, score) from the vector
-/// index; pass an empty slice for lexical-only.
-pub fn message_hits(
-    conn: &Connection,
-    q: &ParsedQuery,
-    vec_hits: &[(i64, f32)],
-    limit: i64,
-) -> Result<Vec<i64>> {
-    let lexical = structured_message_ids(conn, q, candidate_cap(limit) as i64)?;
-
-    let sem_ids: Vec<i64> = vec_hits.iter().map(|(id, _)| *id).collect();
-    let allowed: std::collections::HashSet<i64> = allowed_message_ids(conn, q, &sem_ids)?
-        .into_iter()
-        .collect();
-    let semantic: Vec<i64> = sem_ids
-        .into_iter()
-        .filter(|id| allowed.contains(id))
-        .collect();
-
-    let lists: Vec<Vec<i64>> = [lexical, semantic]
-        .into_iter()
-        .filter(|l| !l.is_empty())
-        .collect();
-    let fused = rrf(&lists);
-    Ok(fused
-        .into_iter()
-        .take(limit.max(1) as usize)
-        .map(|(id, _)| id)
-        .collect())
-}
-
-/// How many candidate thread ids each branch feeds into fusion for a given
-/// result `limit`.
-pub fn candidate_cap(limit: i64) -> usize {
+/// How many candidate thread ids are ranked for a given result `limit`.
+fn candidate_cap(limit: i64) -> usize {
     (limit.max(1) as usize * 4).clamp(50, 400)
 }
 
-/// Lexical candidates for `hybrid`'s fusion: bm25-ranked thread ids, retrying
-/// relaxed (OR) when the all-terms query finds nothing. Split out so callers
-/// can run it concurrently with query embedding.
-pub fn lexical_thread_ids(conn: &Connection, q: &ParsedQuery, cap: usize) -> Result<Vec<i64>> {
+/// Bm25-ranked thread ids, retrying relaxed (OR) when the all-terms query
+/// finds nothing.
+fn lexical_thread_ids(conn: &Connection, q: &ParsedQuery, cap: usize) -> Result<Vec<i64>> {
     let ids = structured_thread_ids(conn, q, cap as i64)?;
     if !ids.is_empty() || q.fts.is_empty() || q.fts_or == q.fts {
         return Ok(ids);
@@ -531,91 +428,14 @@ pub fn lexical_thread_ids(conn: &Connection, q: &ParsedQuery, cap: usize) -> Res
     structured_thread_ids(conn, &relaxed, cap as i64)
 }
 
-/// For a set of candidate message ids, return message_id -> thread_id for those
-/// that satisfy the query's operator filters. Ids are trusted (from our own
-/// vector index), so they are inlined rather than bound.
-fn allowed_message_threads(
-    conn: &Connection,
-    q: &ParsedQuery,
-    ids: &[i64],
-) -> Result<HashMap<i64, i64>> {
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let mut where_clauses: Vec<String> = Vec::new();
-    let mut bind: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
-    append_operator_clauses(q, &mut where_clauses, &mut bind);
-    append_account_clauses(q, &mut where_clauses, &mut bind);
-
-    let id_list = ids
-        .iter()
-        .map(|i| i.to_string())
-        .collect::<Vec<_>>()
-        .join(",");
-    let where_sql = if where_clauses.is_empty() {
-        String::new()
-    } else {
-        format!("AND {}", where_clauses.join(" AND "))
-    };
-    let sql = format!(
-        "SELECT m.id, m.thread_id FROM messages m
-         WHERE m.thread_id IS NOT NULL AND m.id IN ({id_list}) {where_sql}"
-    );
-    let mut stmt = conn.prepare(&sql)?;
-    let params_ref: Vec<&dyn rusqlite::types::ToSql> = bind.iter().map(|b| b.as_ref()).collect();
-    let mut map = HashMap::new();
-    let rows = stmt.query_map(params_ref.as_slice(), |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
-    })?;
-    for row in rows {
-        let (mid, tid) = row?;
-        map.insert(mid, tid);
-    }
-    Ok(map)
-}
-
-/// Semantic branch: fold message-level vector hits (already score-sorted) into
-/// an operator-filtered, best-first, de-duplicated thread-id list.
-fn vector_thread_ids(
-    conn: &Connection,
-    q: &ParsedQuery,
-    vec_hits: &[(i64, f32)],
-    cap: usize,
-) -> Result<Vec<i64>> {
-    if vec_hits.is_empty() {
-        return Ok(Vec::new());
-    }
-    let ids: Vec<i64> = vec_hits.iter().map(|(id, _)| *id).collect();
-    let allowed = allowed_message_threads(conn, q, &ids)?;
-
-    let mut seen = std::collections::HashSet::new();
-    let mut threads = Vec::new();
-    for (mid, _score) in vec_hits {
-        if let Some(&tid) = allowed.get(mid)
-            && seen.insert(tid)
-        {
-            threads.push(tid);
-            if threads.len() >= cap {
-                break;
-            }
-        }
-    }
-    Ok(threads)
-}
-
-/// Reciprocal Rank Fusion. Scale-free, so it merges bm25 and cosine rankings
-/// without normalizing their incomparable score ranges.
-fn rrf(lists: &[Vec<i64>]) -> Vec<(i64, f32)> {
+/// A score for each id from its place in the ranking, on the reciprocal rank
+/// scale the personal boosts are weighed on.
+fn rank_scores(ids: &[i64]) -> Vec<(i64, f32)> {
     const K: f32 = 60.0;
-    let mut score: HashMap<i64, f32> = HashMap::new();
-    for list in lists {
-        for (rank, id) in list.iter().enumerate() {
-            *score.entry(*id).or_insert(0.0) += 1.0 / (K + rank as f32 + 1.0);
-        }
-    }
-    let mut fused: Vec<(i64, f32)> = score.into_iter().collect();
-    fused.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    fused
+    ids.iter()
+        .enumerate()
+        .map(|(rank, id)| (*id, 1.0 / (K + rank as f32 + 1.0)))
+        .collect()
 }
 
 /// How strongly a sender matches the query's free-text terms, in [0, 1].
@@ -646,10 +466,10 @@ fn sender_match(terms: &[String], name: &str, addr: &str) -> f32 {
     total / terms.len() as f32
 }
 
-/// Add per-thread sender-match, sender-affinity and recency bonuses to fused
-/// RRF scores, so mail *from* someone matching the query, from people the user
+/// Add per-thread sender-match, sender-affinity and recency bonuses to the
+/// rank scores, so mail *from* someone matching the query, from people the user
 /// actually corresponds with, and fresher threads outrank equally-matching
-/// noise. Bonus weights live on the RRF scale - a single-list top rank scores
+/// noise. Bonus weights live on the reciprocal rank scale - the top rank scores
 /// 1/61 ≈ 0.016 - with sender-match the strongest: a full name/address match
 /// (query "be" → sender "Bé Dọn Dẹp") beats a top-ranked body-only hit.
 fn apply_personal_boosts(
@@ -1042,41 +862,14 @@ fn message_page(
     })
 }
 
-/// Hybrid search: fuse the lexical (bm25) and semantic (vector KNN) branches
-/// with RRF, preserving operator filters, and hydrate to thread summaries.
-/// `vec_hits` are (message_id, score) from the in-memory index, score-sorted;
-/// pass an empty slice to fall back to lexical-only ranking.
-pub fn hybrid(
-    conn: &Connection,
-    q: &ParsedQuery,
-    vec_hits: &[(i64, f32)],
-    limit: i64,
-) -> Result<Vec<ThreadSummary>> {
+/// The threads that match a query, best first: ranked by bm25, with boosts
+/// for the people the user writes with and for recent mail.
+pub fn ranked(conn: &Connection, q: &ParsedQuery, limit: i64) -> Result<Vec<ThreadSummary>> {
     let lexical = lexical_thread_ids(conn, q, candidate_cap(limit))?;
-    fuse(conn, q, lexical, vec_hits, limit)
-}
+    let mut scored = rank_scores(&lexical);
+    apply_personal_boosts(conn, q, &mut scored, chrono::Utc::now().timestamp_millis())?;
 
-/// Second half of `hybrid`: filter the semantic hits, fuse both candidate
-/// lists with RRF + personal boosts, and hydrate the top threads. Takes
-/// pre-computed lexical ids so the caller can overlap their query with the
-/// (CPU-bound) query embedding.
-pub fn fuse(
-    conn: &Connection,
-    q: &ParsedQuery,
-    lexical: Vec<i64>,
-    vec_hits: &[(i64, f32)],
-    limit: i64,
-) -> Result<Vec<ThreadSummary>> {
-    let semantic = vector_thread_ids(conn, q, vec_hits, candidate_cap(limit))?;
-
-    let lists: Vec<Vec<i64>> = [lexical, semantic]
-        .into_iter()
-        .filter(|l| !l.is_empty())
-        .collect();
-    let mut fused = rrf(&lists);
-    apply_personal_boosts(conn, q, &mut fused, chrono::Utc::now().timestamp_millis())?;
-
-    let top: Vec<i64> = fused
+    let top: Vec<i64> = scored
         .into_iter()
         .take(limit.max(1) as usize)
         .map(|(id, _)| id)

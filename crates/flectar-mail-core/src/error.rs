@@ -84,8 +84,6 @@ pub enum CoreError {
         /// The server's own words.
         detail: String,
     },
-    #[error("AI is not configured")]
-    AiNotConfigured,
     #[error("{0}")]
     Translation(crate::translate::TranslationError),
     #[error("{0}")]
@@ -119,7 +117,6 @@ impl CoreError {
             CoreError::NotFound(_) => "not_found",
             CoreError::Offline => "offline",
             CoreError::RateLimited { .. } => "rate_limited",
-            CoreError::AiNotConfigured => "ai_not_configured",
             CoreError::Translation(_) => "translation",
             CoreError::Other(_) => "other",
         }

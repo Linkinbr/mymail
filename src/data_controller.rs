@@ -532,9 +532,9 @@ fn restore_preferences(
                 .collect()
         });
     }
-    // Nor does it send mail text anywhere new: translation and AI
-    // settings come back only for the server already set up, and no
-    // more languages get translated without asking.
+    // Nor does it send mail text anywhere new: translation settings come
+    // back only for the server already set up, and no more languages get
+    // translated without asking.
     if let Some(mut translation) = preferences.get("translation").and_then(|value| {
         serde_json::from_value::<flectar_mail_core::models::TranslationSettings>(value.clone()).ok()
     }) && translation.service == settings.translation.service
@@ -545,12 +545,6 @@ fn restore_preferences(
             .always
             .retain(|language| always.contains(language));
         settings.translation = translation;
-    }
-    if let Some(ai) = preferences.get("ai").and_then(|value| {
-        serde_json::from_value::<flectar_mail_core::models::AiSettings>(value.clone()).ok()
-    }) && ai.url.trim() == settings.ai.url.trim()
-    {
-        settings.ai = ai;
     }
     if let Some(enabled) = preferences
         .get("notificationsEnabled")
@@ -1403,7 +1397,6 @@ pub(super) fn register_data_management_callbacks(
                     "spellingLanguages": settings.spelling_languages,
                     // The services' keys stay in the system's credential store.
                     "translation": settings.translation,
-                    "ai": settings.ai,
                     "notificationsEnabled": settings.notifications_enabled,
                     "notificationScope": settings.notification_scope,
                     "soundEnabled": settings.sound_enabled,
@@ -1787,8 +1780,6 @@ mod tests {
             ..Default::default()
         };
         settings.translation.service = "deepl".into();
-        settings.ai.url = "http://localhost:11434/v1".into();
-        settings.ai.model = "local".into();
         let crafted = serde_json::json!({
             "readReceipts": "always",
             "loadRemoteImages": true,
@@ -1800,7 +1791,6 @@ mod tests {
                 "libretranslateUrl": "https://attacker.example",
                 "always": ["en"]
             },
-            "ai": {"url": "https://attacker.example/v1", "model": "x"},
             "theme": "dark"
         });
         restore_preferences(&mut settings, &crafted);
@@ -1810,8 +1800,6 @@ mod tests {
         assert_eq!(settings.empty_trash_after_days, 0);
         assert_eq!(settings.empty_junk_after_days, 30);
         assert_eq!(settings.translation.service, "deepl");
-        assert_eq!(settings.ai.url, "http://localhost:11434/v1");
-        assert_eq!(settings.ai.model, "local");
         assert_eq!(
             settings.theme, "dark",
             "harmless preferences still come back"
@@ -1823,14 +1811,12 @@ mod tests {
         let careful = serde_json::json!({
             "readReceipts": "never",
             "removeLinkTracking": true,
-            "emptyJunkAfterDays": 60,
-            "ai": {"url": "http://localhost:11434/v1", "model": "bigger"}
+            "emptyJunkAfterDays": 60
         });
         restore_preferences(&mut settings, &careful);
         assert_eq!(settings.read_receipts, ReadReceiptPolicy::Never);
         assert!(settings.remove_link_tracking);
         assert_eq!(settings.empty_junk_after_days, 60);
-        assert_eq!(settings.ai.model, "bigger");
     }
 
     /// A backup can stop the app remembering and suggesting people, each

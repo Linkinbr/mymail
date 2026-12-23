@@ -10,7 +10,7 @@ use flectar_mail_core::Core;
 use flectar_mail_core::error::CoreError;
 use flectar_mail_core::models::TranslationSettings;
 use flectar_mail_core::translate::{
-    DEEPL, LIBRETRANSLATE, LanguageChoice, MODEL, MessageTranslation, ReaderLanguages,
+    DEEPL, LIBRETRANSLATE, LanguageChoice, MessageTranslation, ReaderLanguages,
     TranslationError,
 };
 use slint::SharedString;
@@ -18,7 +18,7 @@ use slint::SharedString;
 pub(crate) mod names;
 
 /// The services in Settings' order, after None.
-const SERVICES: [&str; 3] = [DEEPL, LIBRETRANSLATE, MODEL];
+const SERVICES: [&str; 2] = [DEEPL, LIBRETRANSLATE];
 
 /// What the bar knows of the open message.
 #[derive(Default)]
@@ -418,14 +418,9 @@ fn choose(reader: &ReaderRef, choice: &str) {
 
 // ---- The composer ---------------------------------------------------------
 
-/// A translation service is set up, so the composer offers to translate: a
-/// model needs the AI server set up too.
+/// A translation service is set up, so the composer offers to translate.
 pub(super) fn ready() -> bool {
-    SETTINGS.with_borrow(|settings| match settings.service.as_str() {
-        "" => false,
-        flectar_mail_core::translate::MODEL => crate::ai_features::ready(),
-        _ => true,
-    })
+    SETTINGS.with_borrow(|settings| SERVICES.contains(&settings.service.as_str()))
 }
 
 /// The composer's Translate dialog's choices: the service's languages by name,

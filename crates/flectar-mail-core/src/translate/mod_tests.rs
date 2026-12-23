@@ -60,13 +60,13 @@ fn always_and_never_decide_per_language() {
     let languages = english_reader();
     let always = TranslationSettings {
         always: vec!["de".into()],
-        ..set_up(MODEL)
+        ..set_up(DEEPL)
     };
     assert!(offer_for(Some("de"), &always, &languages).automatic);
     assert!(!offer_for(Some("fr"), &always, &languages).automatic);
     let never = TranslationSettings {
         never: vec!["de".into()],
-        ..set_up(MODEL)
+        ..set_up(DEEPL)
     };
     let offer = offer_for(Some("de"), &never, &languages);
     assert!(!offer.offer && !offer.automatic);
@@ -74,7 +74,7 @@ fn always_and_never_decide_per_language() {
     // Norwegian's codes count as one language.
     let norwegian = TranslationSettings {
         never: vec!["no".into()],
-        ..set_up(MODEL)
+        ..set_up(DEEPL)
     };
     assert!(!offer_for(Some("nb"), &norwegian, &languages).offer);
 }
@@ -103,11 +103,6 @@ fn each_service_gets_its_own_code_for_a_language() {
         url: "https://lt.example".into(),
         key: String::new(),
     };
-    let model = Service::Model {
-        url: "http://localhost:11434/v1".into(),
-        model: "m".into(),
-        key: String::new(),
-    };
     for (wanted, deepl_code, libre_code) in [
         ("en", "en-US", "en"),
         ("en-GB", "en-GB", "en"),
@@ -124,7 +119,6 @@ fn each_service_gets_its_own_code_for_a_language() {
         assert_eq!(service_target(&deepl, wanted, &[]), deepl_code, "{wanted}");
         assert_eq!(service_target(&libre, wanted, &[]), libre_code, "{wanted}");
     }
-    assert_eq!(service_target(&model, "pt-BR", &[]), "pt-BR");
     // The service's own list wins: a variant it has, else the language.
     let targets = [
         Target {
@@ -176,52 +170,52 @@ async fn core_with_message(
     (core, message_id)
 }
 
-/// A model server that writes back every text in upper case.
-async fn shouting_model() -> (
+/// A LibreTranslate server that writes back every text in upper case.
+async fn shouting_server() -> (
     String,
     Arc<std::sync::Mutex<Vec<crate::translate::test_server::Request>>>,
 ) {
-    server(|_, request| {
-        let body = request.json();
-        let user: Value =
-            serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
-        let texts: Vec<Value> = user["texts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|item| json!({ "id": item["id"], "text": shout(item["text"].as_str().unwrap()) }))
-            .collect();
-        ok(json!({ "choices": [{ "message": { "content": json!({ "texts": texts }).to_string() } }] }))
+    server(|_, request| match request.target.as_str() {
+        "/languages" => ok(json!([
+            { "code": "en", "name": "English" },
+            { "code": "de", "name": "German" },
+        ])),
+        "/translate" => {
+            let body = request.json();
+            let texts: Vec<Value> = body["q"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|text| json!(text.as_str().unwrap().to_uppercase()))
+                .collect();
+            ok(json!({
+                "translatedText": texts,
+                "detectedLanguage": { "language": "de", "confidence": 90 },
+            }))
+        }
+        _ => ok(json!({})),
     })
     .await
 }
 
-/// Upper case outside tags, as a translation that keeps them.
-fn shout(text: &str) -> String {
-    let mut out = String::new();
-    let mut tag = false;
-    for c in text.chars() {
-        tag = (tag || c == '<') && c != '>';
-        if tag || c == '>' {
-            out.push(c);
-        } else {
-            out.extend(c.to_uppercase());
-        }
-    }
-    out
+/// How many texts' translations a server was asked for.
+fn asked(requests: &std::sync::Mutex<Vec<crate::translate::test_server::Request>>) -> usize {
+    requests
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|request| request.target == "/translate")
+        .count()
 }
 
-/// Translation by the AI server at `url`, which the app's AI features share.
-async fn use_model(core: &Core, url: &str) {
-    core.set_ai_settings(crate::models::AiSettings {
-        url: url.into(),
-        model: "small".into(),
-        ..Default::default()
+/// Translation by the server at `url`.
+async fn use_server(core: &Core, url: &str) {
+    core.set_translation_settings(TranslationSettings {
+        libretranslate_url: url.into(),
+        ..set_up(LIBRETRANSLATE)
     })
     .await
     .unwrap();
-    core.set_translation_settings(set_up(MODEL)).await.unwrap();
-    core.set_ai_key("token".into()).await.unwrap();
 }
 
 #[tokio::test]
@@ -231,8 +225,8 @@ async fn a_message_is_translated_once_and_then_kept() {
         "<html><head><title>x</title></head><body><p>{GERMAN} <a href=\"https://example.com/\">Bericht</a></p><img src=\"cid:logo\" alt=\"Unser Logo\"></body></html>"
     );
     let (core, message_id) = core_with_message(&directory, Some(GERMAN), Some(&html)).await;
-    let (url, requests) = shouting_model().await;
-    use_model(&core, &url).await;
+    let (url, requests) = shouting_server().await;
+    use_server(&core, &url).await;
 
     let offer = core
         .translation_offer(message_id, english_reader())
@@ -253,18 +247,10 @@ async fn a_message_is_translated_once_and_then_kept() {
     );
     assert!(out.contains("alt=\"UNSER LOGO\""), "{out}");
     assert_eq!(translation.source.as_deref(), Some("de"));
-    assert_eq!(translation.target, "en-US");
+    assert_eq!(translation.target, "en");
     assert!(!translation.right_to_left);
-    let asked = requests.lock().unwrap().len();
-    assert!(asked > 0);
-    // The prompt names the language in English.
-    let first = requests.lock().unwrap()[0].json();
-    assert!(
-        first["messages"][0]["content"]
-            .as_str()
-            .unwrap()
-            .contains("into American English")
-    );
+    let first = asked(&requests);
+    assert!(first > 0);
 
     // Opened again, it comes from the device.
     let again = core
@@ -272,7 +258,7 @@ async fn a_message_is_translated_once_and_then_kept() {
         .await
         .unwrap();
     assert_eq!(again.html.as_deref(), Some(out.as_str()));
-    assert_eq!(requests.lock().unwrap().len(), asked);
+    assert_eq!(asked(&requests), first);
 
     // It goes with its message.
     core.db
@@ -301,8 +287,8 @@ async fn a_text_message_is_translated_as_text() {
     let directory = tempfile::tempdir().unwrap();
     let text = format!("{GERMAN}\n\n> Alte Nachricht\n-- \nAnna");
     let (core, message_id) = core_with_message(&directory, Some(&text), None).await;
-    let (url, _) = shouting_model().await;
-    use_model(&core, &url).await;
+    let (url, _) = shouting_server().await;
+    use_server(&core, &url).await;
     let translation = core
         .translate_message(message_id, english_reader())
         .await
@@ -318,8 +304,8 @@ async fn a_text_message_is_translated_as_text() {
 async fn mail_in_the_target_language_isn_t_sent() {
     let directory = tempfile::tempdir().unwrap();
     let (core, message_id) = core_with_message(&directory, Some(ENGLISH), None).await;
-    let (url, requests) = shouting_model().await;
-    use_model(&core, &url).await;
+    let (url, requests) = shouting_server().await;
+    use_server(&core, &url).await;
     let error = core
         .translate_message(message_id, english_reader())
         .await
@@ -328,7 +314,7 @@ async fn mail_in_the_target_language_isn_t_sent() {
         error,
         CoreError::Translation(TranslationError::SameLanguage)
     ));
-    assert!(requests.lock().unwrap().is_empty());
+    assert_eq!(asked(&requests), 0);
 
     // A German document forwarded under an English note is still German.
     let forwarded = format!(
@@ -336,7 +322,7 @@ async fn mail_in_the_target_language_isn_t_sent() {
     );
     let other = tempfile::tempdir().unwrap();
     let (core, message_id) = core_with_message(&other, Some(&forwarded), None).await;
-    use_model(&core, &url).await;
+    use_server(&core, &url).await;
     assert!(
         core.translate_message(message_id, english_reader())
             .await
@@ -353,19 +339,7 @@ async fn without_a_service_nothing_is_offered_or_sent() {
         .await
         .unwrap();
     assert!(!offer.offer);
-    // A model needs the AI server's model as well as its address.
-    core.set_ai_settings(crate::models::AiSettings {
-        url: "http://localhost:1/v1".into(),
-        ..Default::default()
-    })
-    .await
-    .unwrap();
-    for settings in [
-        set_up(""),
-        set_up(DEEPL),
-        set_up(LIBRETRANSLATE),
-        set_up(MODEL),
-    ] {
+    for settings in [set_up(""), set_up(DEEPL), set_up(LIBRETRANSLATE)] {
         core.set_translation_settings(settings).await.unwrap();
         let error = core
             .translate_message(message_id, english_reader())
@@ -407,7 +381,7 @@ async fn languages_go_on_one_list_at_most_and_keys_are_kept_per_service() {
     core.set_translation_key(DEEPL.into(), " key:fx ".into())
         .await
         .unwrap();
-    core.set_translation_key(MODEL.into(), "token".into())
+    core.set_translation_key(LIBRETRANSLATE.into(), "token".into())
         .await
         .unwrap();
     assert!(core.translation_key_saved(DEEPL.into()).await.unwrap());
@@ -415,7 +389,11 @@ async fn languages_go_on_one_list_at_most_and_keys_are_kept_per_service() {
         .await
         .unwrap();
     assert!(!core.translation_key_saved(DEEPL.into()).await.unwrap());
-    assert!(core.translation_key_saved(MODEL.into()).await.unwrap());
+    assert!(
+        core.translation_key_saved(LIBRETRANSLATE.into())
+            .await
+            .unwrap()
+    );
     assert!(
         core.set_translation_key("other".into(), "x".into())
             .await

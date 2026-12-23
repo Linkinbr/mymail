@@ -556,7 +556,6 @@ const ALL_SLOTS: [Slot; 12] = [
     Slot::OAuthClientId,
     Slot::OAuthClientSecret,
     Slot::OAuthBundle,
-    Slot::AiApiKey,
     Slot::AccountCaldavPassword,
     Slot::CarddavPassword,
     Slot::DeviceSync,

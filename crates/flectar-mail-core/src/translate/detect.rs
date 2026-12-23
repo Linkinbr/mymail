@@ -331,11 +331,6 @@ fn sample(text: &str) -> Option<String> {
     ))
 }
 
-/// A whatlang language as a BCP 47 primary language subtag.
-pub(crate) fn tag_of(lang: whatlang::Lang) -> Option<&'static str> {
-    tag(lang.code())
-}
-
 /// whatlang's ISO 639-3 code as a BCP 47 primary language subtag: the
 /// two-letter code where there is one (RFC 5646 section 2.2.1).
 fn tag(code: &str) -> Option<&'static str> {

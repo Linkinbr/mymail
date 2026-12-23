@@ -258,22 +258,21 @@ async fn hundred_k_messages_stay_instant() {
     let op_ms = t0.elapsed().as_millis();
     let _ = hits2;
 
-    // 7. Full hybrid pipeline (lexical + OR fallback + RRF + personal boosts
-    //    + hydration) - the path the search screen hits per keystroke.
+    // 7. Full ranked search (lexical + OR fallback + personal boosts +
+    //    hydration) - the path the search screen hits per keystroke.
     let t0 = Instant::now();
     let hits3 = db
         .read(|conn| {
             let q = flectar_mail_core::search::parse("quarterly numbers");
-            let lex = repo::search::lexical_thread_ids(conn, &q, repo::search::candidate_cap(60))?;
-            repo::search::fuse(conn, &q, lex, &[], 60)
+            repo::search::ranked(conn, &q, 60)
         })
         .await
         .unwrap();
-    let hybrid_ms = t0.elapsed().as_millis();
+    let ranked_ms = t0.elapsed().as_millis();
     assert!(!hits3.is_empty());
 
     eprintln!(
-        "perf: inbox page {list_ms}ms · inbox count {count_ms}ms · live badges {badge_ms}ms · deep page {deep_ms}ms · fts {search_ms}ms · chronological fts {chronological_ms}ms · fts+operator {op_ms}ms · hybrid {hybrid_ms}ms"
+        "perf: inbox page {list_ms}ms · inbox count {count_ms}ms · live badges {badge_ms}ms · deep page {deep_ms}ms · fts {search_ms}ms · chronological fts {chronological_ms}ms · fts+operator {op_ms}ms · ranked {ranked_ms}ms"
     );
     assert!(list_ms < 50, "inbox page took {list_ms}ms (budget 50ms)");
     assert!(
@@ -292,7 +291,7 @@ async fn hundred_k_messages_stay_instant() {
     );
     assert!(op_ms < 150, "operator search took {op_ms}ms (budget 150ms)");
     assert!(
-        hybrid_ms < 150,
-        "hybrid search took {hybrid_ms}ms (budget 150ms)"
+        ranked_ms < 150,
+        "ranked search took {ranked_ms}ms (budget 150ms)"
     );
 }

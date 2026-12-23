@@ -2405,69 +2405,6 @@ pub fn max_uid_in_folder(conn: &Connection, folder_id: i64) -> Result<i64> {
     )?)
 }
 
-/// The text of message body `b` as it was written, with `written_bodies` `w`
-/// joined to it (#257).
-const WRITTEN_TEXT: &str = "CASE WHEN w.message_id IS NULL THEN b.text_body ELSE w.text_body END";
-
-/// The user's own sent messages with bodies, newest first - the corpus for
-/// learning their writing voice. `(id, subject, text_body)`.
-pub fn list_sent_bodies(
-    conn: &Connection,
-    account_id: Option<i64>,
-    limit: i64,
-) -> Result<Vec<(i64, String, String)>> {
-    let (acc_sql, bind): (&str, Vec<Box<dyn rusqlite::types::ToSql>>) = match account_id {
-        Some(id) => ("AND m.account_id = ?2", vec![Box::new(limit), Box::new(id)]),
-        None => ("", vec![Box::new(limit)]),
-    };
-    // What the user wrote, without the messages a forward of theirs carried
-    // (#257).
-    let sql = format!(
-        "SELECT m.id, m.subject, {WRITTEN_TEXT}
-         FROM messages m
-         JOIN folders f ON f.id = m.folder_id AND f.role = 'sent'
-         JOIN message_bodies b ON b.message_id = m.id
-         LEFT JOIN written_bodies w ON w.message_id = m.id
-         WHERE m.is_draft = 0 AND {WRITTEN_TEXT} <> '' {acc_sql}
-         ORDER BY m.date DESC LIMIT ?1"
-    );
-    let mut stmt = conn.prepare(&sql)?;
-    let params_ref: Vec<&dyn rusqlite::types::ToSql> = bind.iter().map(|b| b.as_ref()).collect();
-    let rows = stmt
-        .query_map(params_ref.as_slice(), |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(rows)
-}
-
-/// Of `ids`, return those that are the user's own sent (non-draft) messages,
-/// preserving the input order. Used to keep only self-authored few-shot hits.
-pub fn filter_sent(conn: &Connection, ids: &[i64]) -> Result<Vec<i64>> {
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let id_list = ids
-        .iter()
-        .map(|i| i.to_string())
-        .collect::<Vec<_>>()
-        .join(",");
-    let sql = format!(
-        "SELECT m.id FROM messages m
-         JOIN folders f ON f.id = m.folder_id AND f.role = 'sent'
-         WHERE m.is_draft = 0 AND m.id IN ({id_list})"
-    );
-    let mut stmt = conn.prepare(&sql)?;
-    let sent: std::collections::HashSet<i64> = stmt
-        .query_map([], |r| r.get::<_, i64>(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(ids.iter().copied().filter(|id| sent.contains(id)).collect())
-}
-
 /// Messages in a folder still lacking bodies, newest first.
 pub fn missing_bodies(conn: &Connection, folder_id: i64, limit: i64) -> Result<Vec<(i64, i64)>> {
     missing_bodies_at(conn, folder_id, limit, now_ms(), None)

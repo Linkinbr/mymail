@@ -43,7 +43,7 @@ async fn deepl_gets_the_key_in_its_header_the_subject_as_context_and_tags_as_xml
     let many: Vec<String> = (0..60).map(|n| format!("Satz <g1>{n}</g1>")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     let out = service
-        .translate(&pieces(&many), "en-GB", "English", "Rechnung")
+        .translate(&pieces(&many), "en-GB", "Rechnung")
         .await
         .unwrap();
     assert_eq!(out.texts[59], "SATZ <G1>59</G1>");
@@ -93,7 +93,7 @@ async fn deepl_errors_say_what_happened() {
             base: origin,
         };
         let got = service
-            .translate(&pieces(&["Hallo"]), "en", "English", "")
+            .translate(&pieces(&["Hallo"]), "en", "")
             .await;
         assert_eq!(got.unwrap_err(), error);
     }
@@ -112,7 +112,7 @@ async fn busy_services_are_asked_again() {
         base: origin,
     };
     let out = service
-        .translate(&pieces(&["Hallo"]), "en", "English", "")
+        .translate(&pieces(&["Hallo"]), "en", "")
         .await
         .unwrap();
     assert_eq!(out.texts, ["Hello"]);
@@ -125,7 +125,7 @@ async fn busy_services_are_asked_again() {
         base: origin,
     };
     let got = service
-        .translate(&pieces(&["Hallo"]), "en", "English", "")
+        .translate(&pieces(&["Hallo"]), "en", "")
         .await;
     assert_eq!(got.unwrap_err(), TranslationError::TooMany);
     assert_eq!(requests.lock().unwrap().len(), 1 + RETRIES as usize);
@@ -185,7 +185,7 @@ async fn libretranslate_gets_plain_text_with_the_key_in_the_body() {
     assert!(!service.keeps_tags());
     let long = "Une phrase assez longue. Et une deuxième phrase ici.";
     let out = service
-        .translate(&pieces(&["Tom &amp; Jerry", long]), "en", "English", "")
+        .translate(&pieces(&["Tom &amp; Jerry", long]), "en", "")
         .await
         .unwrap();
     assert_eq!(
@@ -232,92 +232,9 @@ async fn libretranslate_asking_for_a_key_is_a_refused_key() {
         key: String::new(),
     };
     let got = service
-        .translate(&pieces(&["Bonjour"]), "en", "English", "")
+        .translate(&pieces(&["Bonjour"]), "en", "")
         .await;
     assert_eq!(got.unwrap_err(), TranslationError::KeyRefused);
-}
-
-#[tokio::test]
-async fn a_model_gets_json_with_ids_and_its_missing_answers_are_asked_again() {
-    let (origin, requests) = server(|n, request| {
-        let body = request.json();
-        let user: Value =
-            serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
-        let texts = user["texts"].as_array().unwrap();
-        // The first answer leaves out the second text, and thinks aloud first.
-        let answer: Vec<Value> = texts
-            .iter()
-            .filter(|item| n > 0 || item["id"] != 2)
-            .map(|item| json!({ "id": item["id"], "text": item["text"].as_str().unwrap().to_uppercase() }))
-            .collect();
-        let content = format!("<think>easy</think>{}", json!({ "texts": answer }));
-        ok(json!({ "choices": [{ "message": { "content": content } }] }))
-    })
-    .await;
-    let service = Service::Model {
-        url: origin,
-        model: "small".into(),
-        key: "token".into(),
-    };
-    let out = service
-        .translate(
-            &pieces(&["Hallo <g1>du</g1>", "Zwei", "Drei"]),
-            "en",
-            "English",
-            "Betreff",
-        )
-        .await
-        .unwrap();
-    assert_eq!(out.texts, ["HALLO <G1>DU</G1>", "ZWEI", "DREI"]);
-    let requests = requests.lock().unwrap();
-    assert_eq!(requests.len(), 2);
-    assert_eq!(requests[0].target, "/chat/completions");
-    assert_eq!(requests[0].headers["authorization"], "Bearer token");
-    let first = requests[0].json();
-    assert_eq!(first["model"], "small");
-    assert_eq!(first["response_format"]["type"], "json_object");
-    assert!(
-        first["messages"][0]["content"]
-            .as_str()
-            .unwrap()
-            .contains("into English")
-    );
-    let user: Value =
-        serde_json::from_str(first["messages"][1]["content"].as_str().unwrap()).unwrap();
-    assert_eq!(user["subject"], "Betreff");
-    // Only the missing text is asked for again.
-    let again: Value = serde_json::from_str(
-        requests[1].json()["messages"][1]["content"]
-            .as_str()
-            .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(again["texts"], json!([{ "id": 1, "text": "Zwei" }]));
-}
-
-#[tokio::test]
-async fn a_model_server_without_json_mode_is_asked_without_it() {
-    let (origin, requests) = server(|_, request| {
-        let body = request.json();
-        if body.get("response_format").is_some() {
-            return (400, Vec::new(), json!({"error": {"message": "response_format is not supported"}}).to_string());
-        }
-        ok(json!({ "choices": [{ "message": { "content": "{\"texts\":[{\"id\":\"1\",\"text\":\"Hi\"}]}" } }] }))
-    })
-    .await;
-    let service = Service::Model {
-        url: origin,
-        model: "m".into(),
-        key: String::new(),
-    };
-    let out = service
-        .translate(&pieces(&["Hallo"]), "en", "English", "")
-        .await
-        .unwrap();
-    assert_eq!(out.texts, ["Hi"]);
-    let requests = requests.lock().unwrap();
-    assert_eq!(requests.len(), 2);
-    assert!(!requests[1].headers.contains_key("authorization"));
 }
 
 #[test]

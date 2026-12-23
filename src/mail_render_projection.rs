@@ -264,7 +264,6 @@ pub(super) fn apply_email(
     crate::invitation::project(host, &email);
     crate::read_receipts::project(host, &email);
     crate::translation::project(host, &email);
-    crate::ai_features::project(host, &email);
     let reader = host.email();
     reader.set_body_pending(email.body_pending);
     reader.set_authored_text(email.text.clone().unwrap_or_default().into());

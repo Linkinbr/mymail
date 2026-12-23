@@ -108,11 +108,11 @@ fn unaccented_query_finds_accented_mail_including_leading_d() {
     insert_message(&conn, 101, 20, "Đơn hàng của bạn", &be, 2_000);
 
     let q = search::parse("don dep");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits[0].id, 10, "vowel diacritics fold at index time");
 
     let q = search::parse("don hang");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert!(
         hits.iter().any(|t| t.id == 20),
         "leading đ matched via the d-variant expansion"
@@ -127,7 +127,7 @@ fn multi_term_query_falls_back_to_or_when_and_is_empty() {
 
     // "cleaning zzzqx": no message has both terms - OR fallback still finds it.
     let q = search::parse("cleaning zzzqx");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].id, 10);
 }
@@ -146,7 +146,7 @@ fn frequent_sender_outranks_equal_match_from_stranger() {
     repo::contacts::harvest(&conn, 1, &stranger, false, 1000).unwrap();
 
     let q = search::parse("house cleaning");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0].id, 20, "high-affinity sender ranks first");
 }
@@ -168,7 +168,7 @@ fn sender_name_match_outranks_body_only_match() {
     insert_message(&conn, 101, 20, "Lịch dọn nhà tuần này", &be, 5_000);
 
     let q = search::parse("be");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(
         hits[0].id, 20,
         "query matching the sender's name ranks that sender first"
@@ -189,7 +189,7 @@ fn chronological_search_puts_newer_body_match_before_older_subject_match() {
     repo::search::index_message(&conn, 101).unwrap();
 
     let q = search::parse("quarterly report");
-    let ranked = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let ranked = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(ranked[0].id, 10, "subject weighting drives relevance order");
 
     let timeline = repo::search::chronological(&conn, &q, 10).unwrap();
@@ -338,18 +338,18 @@ fn exclude_operator_drops_matching_threads() {
 
     // Plain query returns both threads.
     let q = search::parse("quarterly report");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 2);
 
     // "exclude:draft" drops the thread whose subject matches "draft".
     let q = search::parse("quarterly report exclude:draft");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].id, 10);
 
     // The Gmail-style "-draft" is equivalent.
     let q = search::parse("quarterly report -draft");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].id, 10);
 }
@@ -363,7 +363,7 @@ fn exclude_only_query_lists_all_non_matching_mail() {
 
     // No positive terms, only an exclusion: everything except the "draft" thread.
     let q = search::parse("-draft");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].id, 10);
 }
@@ -375,7 +375,7 @@ fn from_operator_survives_trailing_comma() {
     insert_message(&conn, 100, 10, "Software proposal", &be, 1_000);
 
     let q = search::parse("from:hi@begroup.vn, software");
-    let hits = repo::search::hybrid(&conn, &q, &[], 10).unwrap();
+    let hits = repo::search::ranked(&conn, &q, 10).unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].id, 10);
 }

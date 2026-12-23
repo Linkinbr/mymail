@@ -229,10 +229,6 @@ mod tests {
         for code in UI_LANGUAGES {
             slint::select_bundled_translation(code)
                 .unwrap_or_else(|error| panic!("{code} is not bundled: {error:?}"));
-            assert!(
-                flectar_mail_core::ai::ui_language_name(code).is_some(),
-                "AI replies need a name for {code}"
-            );
         }
 
         // Italian chosen, with the UI in Italian.

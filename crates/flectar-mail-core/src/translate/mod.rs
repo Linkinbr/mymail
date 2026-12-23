@@ -1,6 +1,5 @@
-//! Translating messages through a service the user sets up (#240): DeepL,
-//! LibreTranslate or any server that speaks the OpenAI chat API, local
-//! models included. Nothing leaves the device until the user picks a service
+//! Translating messages through a service the user sets up (#240): DeepL or
+//! LibreTranslate, hosted or on this device. Nothing leaves the device until the user picks a service
 //! and asks for a translation, or asks for a language to be translated
 //! always. Translations stay on the device for some days and out of search.
 //!
@@ -25,7 +24,6 @@ use std::time::{Duration, Instant};
 mod detect;
 pub(crate) mod document;
 pub(crate) use detect::own_text;
-mod languages;
 mod service;
 #[cfg(test)]
 mod test_server;
@@ -34,7 +32,6 @@ mod text;
 /// The services, as `TranslationSettings::service` names them.
 pub const DEEPL: &str = "deepl";
 pub const LIBRETRANSLATE: &str = "libretranslate";
-pub const MODEL: &str = "model";
 
 /// How long a translation is kept. Outlook keeps its translations 15 days.
 const KEPT_FOR_MS: i64 = 15 * 24 * 60 * 60 * 1000;
@@ -179,8 +176,6 @@ fn key_slot(service: &str) -> Result<KeySlot> {
     match service {
         DEEPL => Ok(KeySlot::DeeplKey),
         LIBRETRANSLATE => Ok(KeySlot::LibreTranslateKey),
-        // A model is the AI server's, with its key.
-        MODEL => Ok(KeySlot::AiApiKey),
         _ => Err(TranslationError::NotSetUp.into()),
     }
 }
@@ -244,7 +239,6 @@ fn service_target(service: &Service, wanted: &str, targets: &[Target]) -> String
     let traditional =
         script.as_deref() == Some("hant") || matches!(region.as_deref(), Some("TW" | "HK" | "MO"));
     let fixed = match (service, primary.as_str()) {
-        (Service::Model { .. }, _) => return wanted.trim().to_owned(),
         (Service::DeepL { .. }, "en") => {
             if matches!(
                 region.as_deref(),
@@ -354,8 +348,7 @@ async fn translate_html(
     .map_err(joined)?
     .ok_or(TranslationError::TooLong)?;
     check_size(&pieces)?;
-    let name = languages::english_name(target);
-    let first = service.translate(&pieces, target, &name, context).await?;
+    let first = service.translate(&pieces, target, context).await?;
     let mut texts = first.texts;
     let (document, misfits) = {
         let (pieces, texts) = (pieces.clone(), texts.clone());
@@ -372,7 +365,7 @@ async fn translate_html(
     };
     if !misfits.is_empty() {
         let more = document.fallback_pieces(&misfits);
-        let again = service.translate(&more, target, &name, context).await?;
+        let again = service.translate(&more, target, context).await?;
         pieces.extend(more);
         texts.extend(again.texts);
     }
@@ -404,8 +397,7 @@ async fn translate_text(
     let document = text::TextDocument::parse(text);
     let pieces = document.pieces();
     check_size(&pieces)?;
-    let name = languages::english_name(target);
-    let translated = service.translate(&pieces, target, &name, context).await?;
+    let translated = service.translate(&pieces, target, context).await?;
     Ok((
         document.translated(&pieces, &translated.texts),
         translated.source,
@@ -560,17 +552,11 @@ impl Core {
     /// The translation settings and the service they set up.
     async fn translation_setup(&self) -> Result<(TranslationSettings, Service)> {
         let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        let service = self
-            .translation_service(&settings.translation, &settings.ai)
-            .await?;
+        let service = self.translation_service(&settings.translation).await?;
         Ok((settings.translation, service))
     }
 
-    async fn translation_service(
-        &self,
-        settings: &TranslationSettings,
-        ai: &crate::models::AiSettings,
-    ) -> Result<Service> {
+    async fn translation_service(&self, settings: &TranslationSettings) -> Result<Service> {
         let key = |slot| async move {
             match credentials::load_async(self.credentials.clone(), 0, slot).await {
                 Ok(key) => Ok(key),
@@ -595,12 +581,6 @@ impl Core {
                     key: key(KeySlot::LibreTranslateKey).await?,
                 })
             }
-            // The AI server set up for the app's AI features (#241).
-            MODEL if ai.ready() => Ok(Service::Model {
-                url: ai.url.trim().to_owned(),
-                model: ai.model.trim().to_owned(),
-                key: key(KeySlot::AiApiKey).await?,
-            }),
             _ => Err(not_set_up()),
         }
     }
@@ -608,12 +588,6 @@ impl Core {
     /// The languages the set-up service translates into.
     pub async fn translation_targets(&self) -> Result<Vec<TranslationTarget>> {
         let (_, service) = self.translation_setup().await?;
-        if matches!(service, Service::Model { .. }) {
-            return Ok(languages::model_targets()
-                .into_iter()
-                .map(|(code, name)| TranslationTarget { code, name })
-                .collect());
-        }
         Ok(targets_of(&service)
             .await?
             .into_iter()
@@ -660,10 +634,7 @@ impl Core {
     ) -> Result<MessageTranslation> {
         let (settings, service) = self.translation_setup().await?;
         let wanted = wanted_target(&settings, &languages);
-        let targets = match &service {
-            Service::Model { .. } => Vec::new(),
-            other => targets_of(other).await.unwrap_or_default(),
-        };
+        let targets = targets_of(&service).await.unwrap_or_default();
         let target = service_target(&service, &wanted, &targets);
         let id = service.id();
         let right_to_left = detect::right_to_left(&target);
@@ -760,10 +731,7 @@ impl Core {
     /// translated into `target`. Nothing is kept.
     pub async fn translate_draft_html(&self, html: String, target: String) -> Result<String> {
         let (_, service) = self.translation_setup().await?;
-        let targets = match &service {
-            Service::Model { .. } => Vec::new(),
-            other => targets_of(other).await.unwrap_or_default(),
-        };
+        let targets = targets_of(&service).await.unwrap_or_default();
         let target = service_target(&service, &target, &targets);
         Ok(translate_html(&service, html, &target, "", false).await?.0)
     }
@@ -771,10 +739,7 @@ impl Core {
     /// Plain text being written, translated into `target`.
     pub async fn translate_draft_text(&self, text: String, target: String) -> Result<String> {
         let (_, service) = self.translation_setup().await?;
-        let targets = match &service {
-            Service::Model { .. } => Vec::new(),
-            other => targets_of(other).await.unwrap_or_default(),
-        };
+        let targets = targets_of(&service).await.unwrap_or_default();
         let target = service_target(&service, &target, &targets);
         Ok(translate_text(&service, &text, &target, "").await?.0)
     }

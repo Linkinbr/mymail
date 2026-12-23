@@ -484,21 +484,21 @@ fn set_up_accounts(address: &str) {
 fn keep_profiles_apart(address: &str) {
     let provider = Provider::start(address, Keyring::with_default_collection());
     store_shared("1:password", "native");
-    store_shared("0:ai_api_key", "native key");
+    store_shared("0:deepl_key", "native key");
 
     // The first profile from before to start keeps its secrets where they are.
     let native = tempfile::tempdir().unwrap();
     let native_paths = profile_from_before(native.path());
     let native_store = SystemCredentialStore::for_profile(&native_paths);
     assert_eq!(native_store.load(1, Slot::Password).unwrap(), "native");
-    assert_eq!(native_store.load(0, Slot::AiApiKey).unwrap(), "native key");
+    assert_eq!(native_store.load(0, Slot::DeeplKey).unwrap(), "native key");
 
     // A second one from before can't tell its own from the first one's, so it
     // starts over under a service of its own.
     let flatpak = tempfile::tempdir().unwrap();
     let flatpak_store = SystemCredentialStore::for_profile(&profile_from_before(flatpak.path()));
     assert!(nothing_stored(flatpak_store.load(1, Slot::Password)));
-    assert!(nothing_stored(flatpak_store.load(0, Slot::AiApiKey)));
+    assert!(nothing_stored(flatpak_store.load(0, Slot::DeeplKey)));
     assert_eq!(shared_owner(), "contested");
 
     // Storing and removing no longer reach the other profile's secrets.

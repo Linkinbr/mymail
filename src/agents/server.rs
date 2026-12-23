@@ -15,8 +15,7 @@ use super::{
 };
 use flectar_mail_core::{
     Core, MAX_DRAFT_ATTACHMENTS,
-    agents::{is_end_to_end_encrypted, own_folder_ids},
-    ai::clean_untrusted,
+    agents::{clean_untrusted, is_end_to_end_encrypted, own_folder_ids},
     db::repo::agent_activity::{LabelChange, NewAgentActivity},
     error::CoreError,
     models::{

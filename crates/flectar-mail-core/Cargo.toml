@@ -7,19 +7,6 @@ repository = "https://github.com/flectar/mail"
 homepage = "https://flectar.com"
 publish = false
 
-[features]
-# Keep the protocol/database core lean by default. Hosts that expose semantic
-# search opt in explicitly; mail-only applications should never compile or
-# link an unused model runtime.
-default = []
-local-embeddings = [
-    "dep:candle-core",
-    "dep:candle-nn",
-    "dep:candle-transformers",
-    "dep:tokenizers",
-    "dep:hf-hub",
-]
-
 [dependencies]
 tokio = { workspace = true, features = ["process"] }
 serde.workspace = true
@@ -52,15 +39,6 @@ futures = "0.3"
 
 # storage
 rusqlite = { version = "0.41", features = ["backup", "bundled", "functions", "trace"] }
-
-# Local embeddings use Candle's CPU backend only: no MKL, CUDA, Metal, or
-# Accelerate runtime. Match Candle's tokenizer version so the opt-in feature
-# links one tokenizer implementation instead of two.
-candle-core = { version = "0.11", optional = true }
-candle-nn = { version = "0.11", optional = true }
-candle-transformers = { version = "0.11", optional = true }
-tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"], optional = true }
-hf-hub = { version = "1", default-features = false, features = ["rustls-tls"], optional = true }
 
 # auth
 base64 = "0.23"

@@ -397,7 +397,6 @@ fn close(id: u64) {
     crate::invitation::forget(key);
     crate::read_receipts::forget(key);
     crate::translation::forget(key);
-    crate::ai_features::forget(key);
     crate::unsubscribe::forget(key);
     crate::message_source::forget(key);
     // The window goes once the event that closed it is handled, as the
@@ -744,7 +743,6 @@ fn connect(windows: &Rc<Windows>, app: &AppWindow, reader: &Rc<WindowReader>) {
     crate::invitation::attach(&host);
     crate::read_receipts::attach(&host);
     crate::translation::attach(&host);
-    crate::ai_features::attach(&host);
     crate::unsubscribe::attach(&host);
     crate::block_sender::attach(&host);
     crate::message_source::attach(&host);
@@ -759,12 +757,9 @@ fn connect(windows: &Rc<Windows>, app: &AppWindow, reader: &Rc<WindowReader>) {
     crate::move_picker::attach(&host, &windows.state, &windows.runtime);
     crate::when_picker::attach_reader(&host, &windows.state, &windows.runtime);
     crate::account_mail_preferences::attach_reader(&host, &windows.state, &windows.runtime);
-    host.global::<AiSummary>().on_reply_with(move |text| {
-        compose(id, "reply", Some(text.to_string()));
-    });
 
     window.on_message_action(move |action| act(id, &action));
-    window.on_compose_message_action(move |action| compose(id, &action, None));
+    window.on_compose_message_action(move |action| compose(id, &action));
     window.on_toggle_mail_label(move |label_id, applied| toggle_label(id, label_id, applied));
     window.on_save_mail_label(move |label_id, name, color, global| {
         save_label(id, label_id, name.to_string(), color, global);
@@ -956,14 +951,14 @@ fn act(id: u64, action: &str) {
 
 /// Reply, forward or edit from the window: the message opens in a composer
 /// window of its own, with `reply` written in it when there is one.
-fn compose(id: u64, action: &str, reply: Option<String>) {
+fn compose(id: u64, action: &str) {
     let Some(windows) = registry() else {
         return;
     };
     let (Some(app), Some(reader)) = (windows.app.upgrade(), find(id)) else {
         return;
     };
-    crate::composer::compose_from_reader(&app, &reader.reader(&app), action, reply);
+    crate::composer::compose_from_reader(&app, &reader.reader(&app), action);
 }
 
 fn toggle_label(id: u64, label_id: i32, applied: bool) {

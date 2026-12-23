@@ -37,8 +37,6 @@ pub enum Slot {
     /// registration. The older individual OAuth slots remain readable for
     /// migration and are removed when an account is deleted.
     OAuthBundle,
-    /// App-level AI API key (stored under account id 0).
-    AiApiKey,
     /// App password of an account's one CalDAV server, from before an
     /// account could sync several. `caldav::task::move_secret` re-files it
     /// under its connection.
@@ -82,7 +80,6 @@ impl Slot {
             Slot::OAuthClientId => "oauth_client_id".into(),
             Slot::OAuthClientSecret => "oauth_client_secret".into(),
             Slot::OAuthBundle => "oauth_bundle".into(),
-            Slot::AiApiKey => "ai_api_key".into(),
             Slot::AccountCaldavPassword => "caldav_password".into(),
             Slot::CaldavPassword(connection_id) => {
                 format!("caldav_password:{connection_id}").into()

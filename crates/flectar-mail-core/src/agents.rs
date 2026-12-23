@@ -16,6 +16,25 @@ use crate::search::{Filter, ParsedQuery};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
+/// Clean text from mail or an event before an agent reads it: drop invisible
+/// characters (zero-width spaces and joiners, soft hyphens, BOM, bidi
+/// controls) that attackers use to hide instructions from human review while
+/// keeping them readable to a model.
+pub fn clean_untrusted(text: &str) -> String {
+    text.chars()
+        .filter(|c| {
+            !matches!(
+                c,
+                '\u{200B}'..='\u{200F}' // zero-width + bidi marks
+                    | '\u{202A}'..='\u{202E}' // bidi embedding/overrides
+                    | '\u{2060}' // word joiner
+                    | '\u{FEFF}' // BOM / zero-width no-break
+                    | '\u{00AD}' // soft hyphen
+            )
+        })
+        .collect()
+}
+
 impl Core {
     /// Messages matching `query` in any of `folder_ids`, newest first, that
     /// an agent may read when it may read the folders `readable`. See
@@ -531,6 +550,12 @@ mod tests {
             .collect::<Vec<_>>();
         ids.sort_unstable();
         ids
+    }
+
+    #[test]
+    fn clean_untrusted_strips_invisible_chars() {
+        let hidden = "hi\u{200B} the\u{00AD}re\u{202E}!\u{FEFF}";
+        assert_eq!(clean_untrusted(hidden), "hi there!");
     }
 
     #[test]

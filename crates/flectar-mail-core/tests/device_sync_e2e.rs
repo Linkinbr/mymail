@@ -769,18 +769,6 @@ fn a_locked_keyring_at_startup_keeps_sync_on() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn clearing_the_ai_key_keeps_the_sync_keys() {
-    let credentials = Arc::new(MemoryCredentials::default());
-    credentials.store(0, Slot::DeviceSync, "sync keys").unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let core = start_core_with(dir.path(), credentials.clone()).await;
-    core.set_ai_key("sk-test".into()).await.unwrap();
-    core.set_ai_key(String::new()).await.unwrap();
-    assert!(credentials.load(0, Slot::AiApiKey).is_err());
-    assert_eq!(credentials.load(0, Slot::DeviceSync).unwrap(), "sync keys");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn starting_over_brings_no_new_trial() {
     let Some(server) = start_server_with(&[
         ("FLECTAR_MAIL_SYNC_STRIPE_SECRET_KEY", "sk_test_x"),

@@ -4,7 +4,6 @@
 
 pub mod accounts;
 pub mod agents;
-pub mod ai;
 mod auto_replies;
 pub mod autolabel;
 pub mod caldav;
@@ -14,7 +13,6 @@ mod cleanup;
 pub mod config;
 pub mod db;
 pub mod device_sync;
-pub mod embed;
 pub mod error;
 mod event_categories;
 mod event_edit;
@@ -74,8 +72,6 @@ use crate::accounts::credentials::{self, CredentialStoreHandle, Slot};
 use crate::config::Paths;
 use crate::db::Db;
 use crate::db::repo;
-#[cfg(feature = "local-embeddings")]
-use crate::embed::Embedder;
 use crate::error::{CoreError, Result};
 use crate::events::{CoreEvent, EventBus};
 use crate::models::*;
@@ -1108,78 +1104,6 @@ mod apple_sign_in_guidance_tests {
     }
 }
 
-/// An AI feature, each routed to a configurable model tier.
-#[derive(Clone, Copy)]
-enum Scenario {
-    /// Ask-your-inbox agentic Q&A.
-    Ask,
-    /// Drafting / rewriting replies.
-    Draft,
-    /// Thread summaries.
-    Summarize,
-    /// Learning the user's writing voice.
-    Voice,
-    /// Palette natural-language commands (tiny prompt, latency-sensitive).
-    Command,
-    /// One-tap quick-reply chips (tiny output, latency-sensitive).
-    QuickReply,
-    /// Sorting incoming mail into categories at sync (short prompt, per-email).
-    Categorize,
-}
-
-impl Scenario {
-    fn as_str(self) -> &'static str {
-        match self {
-            Scenario::Ask => "ask",
-            Scenario::Draft => "draft",
-            Scenario::Summarize => "summarize",
-            Scenario::Voice => "voice",
-            Scenario::Command => "command",
-            Scenario::QuickReply => "quick_reply",
-            Scenario::Categorize => "automation",
-        }
-    }
-}
-
-/// How much of a thread a model gets, in characters. A server on this
-/// device runs small models with short contexts: Ollama's default is 4,096
-/// tokens, about 12,000 characters with the answer, and it cuts what
-/// doesn't fit without telling. Hosted models take far more.
-fn ai_budget(settings: &Settings) -> usize {
-    let local = url::Url::parse(settings.ai.url.trim())
-        .ok()
-        .and_then(|url| {
-            url.host().map(|host| match host {
-                url::Host::Domain(domain) => domain.eq_ignore_ascii_case("localhost"),
-                url::Host::Ipv4(address) => address.is_loopback() || address.is_private(),
-                url::Host::Ipv6(address) => address.is_loopback(),
-            })
-        })
-        .unwrap_or(false);
-    if local { 9_000 } else { 40_000 }
-}
-
-/// Everything a summary says, to check against the messages.
-fn summary_text(summary: &crate::models::AiThreadSummary) -> String {
-    let mut said: Vec<&str> = Vec::new();
-    said.extend(
-        summary
-            .timeline
-            .iter()
-            .flat_map(|entry| [entry.actor.as_str(), entry.event.as_str()]),
-    );
-    said.extend(summary.key_points.iter().map(String::as_str));
-    said.extend(summary.next_action.as_deref());
-    said.extend(summary.proposed_reply.as_deref());
-    said.extend(summary.warning.as_deref());
-    if let Some(event) = &summary.calendar_suggestion {
-        said.push(&event.title);
-        said.extend(event.location.as_deref());
-        said.extend(event.description.as_deref());
-    }
-    said.join("\n")
-}
-
 fn oauth_calendar_scopes(provider: Provider, enabled: bool) -> &'static [&'static str] {
     if !enabled {
         return &[];
@@ -1269,8 +1193,6 @@ pub struct Core {
     /// share one remote fetch and cannot race the same `.download.part` file.
     attachment_locks:
         Arc<tokio::sync::Mutex<HashMap<i64, std::sync::Weak<tokio::sync::Mutex<()>>>>>,
-    #[cfg(feature = "local-embeddings")]
-    embed: Arc<embed::EmbedState>,
     /// Fired by `cancel_oauth` to abort a pending browser sign-in (the
     /// loopback wait otherwise blocks the UI until its 15-minute timeout).
     oauth_cancel: Arc<tokio::sync::Notify>,
@@ -1279,9 +1201,6 @@ pub struct Core {
     /// touching OAuth tokens, so the OS keyring prompt never lands on top of
     /// the intro. A timeout fallback keeps tray-only/headless syncing alive.
     ui_ready: Arc<tokio::sync::Notify>,
-    /// Serializes AI routing passes so the background router and an inline
-    /// re-sort never classify the same 'pending' threads twice.
-    ai_router_lock: Arc<tokio::sync::Mutex<()>>,
     /// Wakes the loop that copies and moves mail to other accounts.
     transfers: Arc<tokio::sync::Notify>,
     /// Wakes the loop that downloads attachments ahead of time (#253).
@@ -1332,22 +1251,13 @@ fn without_a_damaged_side_store(step: Result<()>) -> Result<()> {
 }
 
 impl Core {
+    /// Start the core with the system's credential store.
     #[cfg(desktop)]
     pub async fn start(paths: Paths) -> Result<Core> {
-        let credentials = Arc::new(credentials::SystemCredentialStore::for_profile(&paths));
-        Self::start_with_platform(
-            paths,
-            credentials,
-            Arc::new(LoopbackRedirectBroker::default()),
-            true,
-        )
-        .await
+        Self::start_mail_ui(paths).await
     }
 
-    /// Start the core for a mail-only native shell. Mail synchronization,
-    /// folder discovery, and keyword search stay fully enabled, while the
-    /// optional local embedding model is left unloaded until a host that
-    /// exposes semantic search asks for it.
+    /// As [`Core::start`], under the name the application calls.
     #[cfg(desktop)]
     pub async fn start_mail_ui(paths: Paths) -> Result<Core> {
         let credentials = Arc::new(credentials::SystemCredentialStore::for_profile(&paths));
@@ -1372,15 +1282,6 @@ impl Core {
         paths: Paths,
         credentials: CredentialStoreHandle,
         oauth_redirects: OAuthRedirectBrokerHandle,
-    ) -> Result<Core> {
-        Self::start_with_platform(paths, credentials, oauth_redirects, false).await
-    }
-
-    async fn start_with_platform(
-        paths: Paths,
-        credentials: CredentialStoreHandle,
-        oauth_redirects: OAuthRedirectBrokerHandle,
-        enable_embeddings: bool,
     ) -> Result<Core> {
         tracing::info!(
             data_dir = %paths.data_dir.display(),
@@ -1436,11 +1337,8 @@ impl Core {
             cal_handles: Arc::new(RwLock::new(HashMap::new())),
             card_handles: Arc::new(RwLock::new(HashMap::new())),
             attachment_locks: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
-            #[cfg(feature = "local-embeddings")]
-            embed: Arc::new(embed::EmbedState::new()),
             oauth_cancel: Arc::new(tokio::sync::Notify::new()),
             ui_ready: Arc::new(tokio::sync::Notify::new()),
-            ai_router_lock: Arc::new(tokio::sync::Mutex::new(())),
             transfers: Arc::new(tokio::sync::Notify::new()),
             prefetch: Arc::new(tokio::sync::Notify::new()),
             metered: Arc::default(),
@@ -1624,18 +1522,6 @@ impl Core {
             scheduler_has_existing_work,
         );
 
-        #[cfg(feature = "local-embeddings")]
-        if enable_embeddings {
-            // Make the bundled default model available for offline first run,
-            // then start the background embedding worker. Hosts that only
-            // expose mailbox sync should not pay the memory cost of a local
-            // BERT model they cannot use.
-            core.provision_bundled_model().await;
-            embed::worker::spawn(core.db.clone(), core.embed.clone(), core.paths.clone());
-        }
-        #[cfg(not(feature = "local-embeddings"))]
-        let _ = enable_embeddings;
-
         // One-shot routing backfill: on a fresh 007 install or an upgrade to the
         // 014 routing column, resolve every existing thread's tab once. Guarded
         // by a marker row so it never repeats (preserved across reroute_all).
@@ -1683,14 +1569,6 @@ impl Core {
             });
         }
 
-        // Background AI router: drains threads marked 'pending' into a category
-        // whenever mail changes. Decoupled from sync so LLM latency never blocks
-        // the sync loop.
-        {
-            let c = core.clone();
-            tokio::spawn(async move { c.ai_router_loop().await });
-        }
-
         // Verification codes past a message's preview reach the list without
         // the message being opened.
         {
@@ -1732,31 +1610,6 @@ impl Core {
         Ok(core)
     }
 
-    /// Long-lived loop: on every mail change, drain the AI routing queue in
-    /// bounded batches. Serial (one broadcast receiver), so batches never
-    /// overlap; the self-emitted refresh settles after one empty pass.
-    async fn ai_router_loop(&self) {
-        use tokio::sync::broadcast::error::RecvError;
-        let mut rx = self.bus.subscribe();
-        loop {
-            match rx.recv().await {
-                Ok(CoreEvent::MailUpdated { .. }) => loop {
-                    match self.classify_pending(50).await {
-                        Ok(0) => break,
-                        Ok(_) => continue,
-                        Err(e) => {
-                            tracing::warn!("ai routing pass failed: {e}");
-                            break;
-                        }
-                    }
-                },
-                Ok(_) => {}
-                Err(RecvError::Lagged(_)) => continue,
-                Err(RecvError::Closed) => break,
-            }
-        }
-    }
-
     /// Long-lived loop: on every mail change, reads the bodies of recent
     /// received messages that mention a code their subject and preview do
     /// not show. Gmail and JMAP read bodies only when a message is opened,
@@ -1796,25 +1649,6 @@ impl Core {
                 Ok(_) => {}
                 Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => break,
-            }
-        }
-    }
-
-    /// Copy the installer-bundled default model into the data dir if it isn't
-    /// there yet, so semantic search works with no network on first launch.
-    /// Best-effort: if the resource is missing (e.g. dev builds), the worker
-    /// falls back to downloading on demand.
-    #[cfg(feature = "local-embeddings")]
-    async fn provision_bundled_model(&self) {
-        let models_dir = self.paths.models_dir();
-        let spec = embed::spec_or_default(embed::DEFAULT_MODEL);
-        if embed::model_present(&models_dir, spec.key) {
-            return;
-        }
-        if let Some(src) = bundled_model_dir(spec.key) {
-            let dst = embed::model_dir(&models_dir, spec.key);
-            if let Err(e) = copy_model_files(&src, &dst, spec).await {
-                tracing::warn!("bundled model copy failed: {e}");
             }
         }
     }
@@ -12171,407 +12005,8 @@ impl Core {
         Ok(())
     }
 
-    async fn ai_config(&self, scenario: Scenario) -> Result<ai::AiConfig> {
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        self.ai_config_from(&settings, scenario).await
-    }
-
-    /// The AI server's key, or none: servers on the device, such as Ollama
-    /// and LM Studio, need none, and a hosted one that needs it says so.
-    async fn ai_key(&self) -> Result<String> {
-        match credentials::load_async(self.credentials.clone(), 0, Slot::AiApiKey).await {
-            Ok(key) => Ok(key),
-            Err(CoreError::CredentialStoreUnavailable(message)) => {
-                Err(CoreError::CredentialStoreUnavailable(message))
-            }
-            Err(_) => Ok(String::new()),
-        }
-    }
-
-    /// Build an [`ai::AiConfig`] for `scenario` from already-loaded settings.
-    /// Not configured while no server or model is set.
-    async fn ai_config_from(
-        &self,
-        settings: &Settings,
-        scenario: Scenario,
-    ) -> Result<ai::AiConfig> {
-        if !settings.ai.ready() {
-            return Err(CoreError::AiNotConfigured);
-        }
-        let api_key = self.ai_key().await?;
-        Ok(ai::AiConfig {
-            base_url: settings.ai.url.trim().to_owned(),
-            model: settings.ai.model.trim().to_owned(),
-            api_key,
-            language: ai::ui_language_name(&settings.language).map(str::to_string),
-            usage_sink: {
-                let db = self.db.clone();
-                let scenario = scenario.as_str().to_string();
-                Some(Arc::new(move |usage: ai::AiUsage| {
-                    let db = db.clone();
-                    let scenario = scenario.clone();
-                    if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                        handle.spawn(async move {
-                            let result = db
-                                .write(move |conn| {
-                                    repo::ai_usage::record(
-                                        conn,
-                                        &repo::ai_usage::AiUsageRecord {
-                                            occurred_at: now_ms(),
-                                            model: &usage.model,
-                                            scenario: &scenario,
-                                            prompt_tokens: usage.prompt_tokens,
-                                            completion_tokens: usage.completion_tokens,
-                                            total_tokens: usage.total_tokens,
-                                            exact: usage.exact,
-                                        },
-                                    )
-                                })
-                                .await;
-                            if let Err(e) = result {
-                                tracing::warn!("recording ai usage: {e}");
-                            }
-                        });
-                    }
-                }))
-            },
-        })
-    }
-
-    pub async fn ai_usage_stats(&self) -> Result<AiUsageStats> {
-        self.db.read(|conn| repo::ai_usage::stats(conn)).await
-    }
-
     pub async fn email_stats(&self) -> Result<EmailStats> {
         self.db.read(|conn| repo::email_stats::stats(conn)).await
-    }
-
-    /// Translate a plain-language automation request into a validated action
-    /// plan. This only previews behavior; it never executes mailbox actions.
-    pub async fn ai_plan_automation(&self, prompt: String) -> Result<AiAutomationPlan> {
-        let prompt = prompt.trim();
-        if prompt.is_empty() {
-            return Ok(AiAutomationPlan {
-                issues: vec![
-                    "Describe the emails to match and what Flectar Mail should do.".into(),
-                ],
-                ..AiAutomationPlan::default()
-            });
-        }
-        let (settings, labels) = self
-            .db
-            .read(|conn| Ok((repo::settings::get(conn)?, repo::labels::list(conn)?)))
-            .await?;
-        let cfg = self.ai_config_from(&settings, Scenario::Categorize).await?;
-        let messages = route::automation_planner_prompt(prompt, &labels);
-        let output = ai::chat(&cfg, messages).await?;
-        Ok(route::validate_automation_plan(
-            route::parse_automation_plan(&output),
-            &labels,
-        ))
-    }
-
-    pub async fn set_ai_key(&self, api_key: String) -> Result<()> {
-        if api_key.trim().is_empty() {
-            // Only this key: account 0 also holds this device's Flectar Mail Sync
-            // keys, the translation services' keys and the passwords of the
-            // services files go by link from.
-            return credentials::delete_async(self.credentials.clone(), 0, Slot::AiApiKey).await;
-        }
-        credentials::store_async(
-            self.credentials.clone(),
-            0,
-            Slot::AiApiKey,
-            api_key.trim().to_string(),
-        )
-        .await
-    }
-
-    pub async fn ai_status(&self) -> Result<AiStatus> {
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        let key_saved = !self.ai_key().await?.trim().is_empty();
-        Ok(AiStatus {
-            configured: settings.ai.ready(),
-            url: settings.ai.url,
-            model: settings.ai.model,
-            key_saved,
-        })
-    }
-
-    pub async fn ai_settings(&self) -> Result<AiSettings> {
-        self.db.read(|conn| Ok(repo::settings::get(conn)?.ai)).await
-    }
-
-    /// Saves the AI server's address and model and the user's prompts.
-    pub async fn set_ai_settings(&self, ai: AiSettings) -> Result<()> {
-        let ai = AiSettings {
-            url: ai.url.trim().to_owned(),
-            model: ai.model.trim().to_owned(),
-            prompts: ai
-                .prompts
-                .into_iter()
-                .filter_map(|prompt| {
-                    let instruction = prompt.instruction.trim().to_owned();
-                    let name = match prompt.name.trim() {
-                        "" => ai::prompt_name(&instruction),
-                        name => name.to_owned(),
-                    };
-                    (!instruction.is_empty()).then_some(AiPrompt { name, instruction })
-                })
-                .collect(),
-        };
-        self.db
-            .write(move |conn| {
-                let tx = conn.transaction()?;
-                let mut settings = repo::settings::get(&tx)?;
-                settings.ai = ai;
-                repo::settings::set(&tx, &settings)?;
-                tx.commit()?;
-                Ok(())
-            })
-            .await
-    }
-
-    /// The models the server at `url` offers, before it is saved, so the
-    /// user can pick one. Uses the saved key.
-    pub async fn ai_list_models(&self, url: String) -> Result<Vec<String>> {
-        let url = url.trim().to_owned();
-        if url.is_empty() {
-            return Err(CoreError::AiNotConfigured);
-        }
-        let api_key = self.ai_key().await?;
-        ai::list_models(&url, &api_key).await
-    }
-
-    /// Parse a natural-language palette query ("meeting tomorrow 8pm ...")
-    /// into a structured intent the UI can execute.
-    pub async fn ai_command(&self, query: String) -> Result<AiIntent> {
-        let cfg = self.ai_config(Scenario::Command).await?;
-        ai::intent(&cfg, &query).await
-    }
-
-    pub async fn ai_summarize(&self, thread_id: i64) -> Result<crate::models::AiThreadSummary> {
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        let cfg = self.ai_config_from(&settings, Scenario::Summarize).await?;
-        let detail = self.get_thread(thread_id).await?;
-        let context = ai::thread_context(&detail.messages, ai_budget(&settings));
-        let bus = self.bus.clone();
-        let mut summary = ai::summarize_thread_stream(
-            &cfg,
-            &detail.thread.subject,
-            &context.json,
-            move |delta| {
-                bus.emit(CoreEvent::AiSummaryDelta {
-                    thread_id,
-                    delta: delta.to_owned(),
-                });
-            },
-        )
-        .await?;
-        summary.omitted = context.omitted;
-        if summary
-            .warning
-            .as_deref()
-            .is_some_and(|warning| warning.trim().is_empty())
-        {
-            summary.warning = None;
-        }
-        let said = summary_text(&summary);
-        let source = format!("{}\n{}", detail.thread.subject, context.source);
-        summary.unverified = ai::unverified(&said, &source);
-        Ok(summary)
-    }
-
-    /// Up to 3 short one-tap reply suggestions grounded in the thread, shown
-    /// as chips in an empty reply composer. Runs on the instant tier: the
-    /// chips are only useful if they appear before the user starts typing.
-    pub async fn ai_quick_replies(&self, thread_id: i64) -> Result<Vec<String>> {
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        let cfg = self.ai_config_from(&settings, Scenario::QuickReply).await?;
-        let detail = self.get_thread(thread_id).await?;
-        let context = ai::thread_context(&detail.messages, ai_budget(&settings) / 2).json;
-        // Match the user's learned voice when voice drafting is enabled, same as
-        // full AI drafts; otherwise pass an empty profile for the neutral prompt.
-        let profile = if settings.voice_drafting {
-            settings.voice_profile.as_str()
-        } else {
-            ""
-        };
-        ai::quick_replies(&cfg, &detail.thread.subject, &context, profile).await
-    }
-
-    /// Draft or rewrite email body text. With a thread, the reply is grounded
-    /// in its content; without, it's freeform writing from the instruction.
-    /// When `voice` (or the persisted setting) is on, the draft imitates the
-    /// user's learned writing style and their similar past sent emails.
-    pub async fn ai_draft(
-        &self,
-        thread_id: Option<i64>,
-        reply_to_message_id: Option<i64>,
-        instruction: String,
-        sender_name: String,
-        voice: Option<bool>,
-        has_signature: bool,
-    ) -> Result<String> {
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        let cfg = self.ai_config_from(&settings, Scenario::Draft).await?;
-        let use_voice = voice.unwrap_or(settings.voice_drafting);
-
-        let (subject, context, reply_target) = match thread_id {
-            Some(tid) => {
-                let detail = self.get_thread(tid).await?;
-                (
-                    detail.thread.subject.clone(),
-                    ai::thread_context(&detail.messages, ai_budget(&settings)).json,
-                    ai::reply_target_line(&detail.messages, reply_to_message_id),
-                )
-            }
-            None => (String::new(), String::new(), String::new()),
-        };
-
-        if use_voice {
-            let query = format!("{subject}\n{instruction}");
-            let examples = self.voice_examples(&query, 3).await.unwrap_or_default();
-            return ai::chat(
-                &cfg,
-                ai::apply_language(
-                    ai::draft_prompt_voiced(
-                        &subject,
-                        &context,
-                        &reply_target,
-                        &instruction,
-                        ai::VoiceDraftContext {
-                            sender_name: &sender_name,
-                            profile: &settings.voice_profile,
-                            examples: &examples,
-                            has_signature,
-                        },
-                    ),
-                    &cfg,
-                ),
-            )
-            .await;
-        }
-
-        ai::chat(
-            &cfg,
-            ai::apply_language(
-                ai::draft_prompt(
-                    &subject,
-                    &context,
-                    &reply_target,
-                    &instruction,
-                    &sender_name,
-                    has_signature,
-                ),
-                &cfg,
-            ),
-        )
-        .await
-    }
-
-    /// The user's draft, or the part of it they selected, changed as
-    /// `instruction` says, in plain text for the composer to put in its
-    /// place (#241).
-    pub async fn ai_rewrite(&self, text: String, instruction: String) -> Result<String> {
-        let cfg = self.ai_config(Scenario::Draft).await?;
-        // The draft keeps its own language, whatever the app's is.
-        let output = ai::chat(&cfg, ai::rewrite_prompt(&text, &instruction)).await?;
-        Ok(ai::strip_reasoning(&output).trim().to_owned())
-    }
-
-    /// The user's `instruction` carried out on text they selected in a
-    /// message, with what the answer adds that the text doesn't have.
-    pub async fn ai_answer(&self, text: String, instruction: String) -> Result<AiAnswer> {
-        let cfg = self.ai_config(Scenario::Ask).await?;
-        let output = ai::chat(
-            &cfg,
-            ai::apply_language(ai::answer_prompt(&text, &instruction), &cfg),
-        )
-        .await?;
-        let answer = ai::strip_reasoning(&output).trim().to_owned();
-        let unverified = ai::unverified(&answer, &text);
-        Ok(AiAnswer {
-            text: answer,
-            unverified,
-        })
-    }
-
-    /// Generate a clean email signature for an account from its name and
-    /// address. Returns plain text with line breaks for the caller to render.
-    pub async fn ai_signature(&self, name: String, email: String) -> Result<String> {
-        let cfg = self.ai_config(Scenario::Draft).await?;
-        ai::chat(
-            &cfg,
-            ai::apply_language(ai::signature_prompt(&name, &email), &cfg),
-        )
-        .await
-    }
-
-    /// Distill the user's writing voice from their sent mail and persist it as
-    /// a style profile. Returns the profile text.
-    pub async fn ai_learn_voice(&self) -> Result<String> {
-        let cfg = self.ai_config(Scenario::Voice).await?;
-        let samples = self
-            .db
-            .read(|conn| {
-                let rows = repo::messages::list_sent_bodies(conn, None, 30)?;
-                Ok::<_, CoreError>(
-                    rows.into_iter()
-                        .map(|(_, subj, body)| format!("Subject: {subj}\n{body}"))
-                        .collect::<Vec<_>>(),
-                )
-            })
-            .await?;
-        if samples.is_empty() {
-            return Err(CoreError::Other(
-                "No sent emails to learn from yet. Send or sync some mail first.".into(),
-            ));
-        }
-        let profile = ai::chat(&cfg, ai::voice_profile_prompt(&samples)).await?;
-
-        let p = profile.clone();
-        let now = now_ms();
-        self.db
-            .write(move |conn| {
-                let mut s = repo::settings::get(conn)?;
-                s.voice_profile = p;
-                s.voice_learned_at = now;
-                repo::settings::set(conn, &s)
-            })
-            .await?;
-        Ok(profile)
-    }
-
-    /// Up to `k` (incoming → the user's reply) exchanges from their sent mail
-    /// most relevant to `query`, for few-shot voice imitation. Prefers semantic
-    /// retrieval; falls back to recent sent mail when the index is empty.
-    async fn voice_examples(&self, query: &str, k: usize) -> Result<Vec<(String, String)>> {
-        let hits = self.vector_hits(query, 40).await.unwrap_or_default();
-        let hit_ids: Vec<i64> = hits.iter().map(|(id, _)| *id).collect();
-        self.db
-            .read(move |conn| {
-                let sent_ids = repo::messages::filter_sent(conn, &hit_ids)?;
-                let mut out: Vec<(String, String)> = Vec::new();
-                for mid in sent_ids {
-                    if out.len() >= k {
-                        break;
-                    }
-                    if let Some(pair) = build_example_pair(conn, mid)? {
-                        out.push(pair);
-                    }
-                }
-                if out.is_empty() {
-                    // No index / no similar sent mail: use recent sent as exemplars.
-                    for (_, subject, body) in
-                        repo::messages::list_sent_bodies(conn, None, k as i64)?
-                    {
-                        out.push((format!("(Compose a new email. Subject: {subject})"), body));
-                    }
-                }
-                Ok::<_, CoreError>(out)
-            })
-            .await
     }
 
     pub async fn search(
@@ -12581,46 +12016,17 @@ impl Core {
         limit: i64,
     ) -> Result<Vec<ThreadSummary>> {
         let mut parsed = search::parse(&query);
-        // Scope every branch (lexical, semantic, operator filters) to the UI's
-        // active account when one is selected; None searches all accounts.
+        // Scope the search to the UI's active account when one is selected;
+        // None searches all accounts.
         parsed.account_id = account_id;
         let limit = limit.clamp(1, 100);
         let t0 = std::time::Instant::now();
 
-        // The lexical DB read and the semantic branch (a CPU-bound model
-        // forward pass + KNN) are independent - run them concurrently so
-        // latency is max(lexical, semantic), not their sum. Semantic is
-        // best-effort and skipped for queries too short to carry meaning.
-        let lex_fut = {
-            let q = parsed.clone();
-            self.db.read(move |conn| {
-                repo::search::lexical_thread_ids(conn, &q, repo::search::candidate_cap(limit))
-            })
-        };
-        let vec_fut = async {
-            if parsed.text.chars().count() < 3 {
-                Vec::new()
-            } else {
-                self.vector_hits(&parsed.text, 200)
-                    .await
-                    .unwrap_or_default()
-            }
-        };
-        let (lexical, vec_hits) = tokio::join!(lex_fut, vec_fut);
-        let lexical = lexical?;
-        let t_branches = t0.elapsed();
-
-        let parsed2 = parsed.clone();
         let out = self
             .db
-            .read(move |conn| repo::search::fuse(conn, &parsed2, lexical, &vec_hits, limit))
+            .read(move |conn| repo::search::ranked(conn, &parsed, limit))
             .await;
-        tracing::debug!(
-            "search '{}': branches {:?}, fuse+hydrate {:?}",
-            parsed.text,
-            t_branches,
-            t0.elapsed() - t_branches
-        );
+        tracing::debug!("search: ranked in {:?}", t0.elapsed());
         out
     }
 
@@ -12877,325 +12283,6 @@ impl Core {
         self.db
             .read(move |conn| repo::search::chronological_page(conn, &parsed, cursor, limit))
             .await
-    }
-
-    /// Embed `text` as a query and return the top-`k` (message_id, score) hits
-    /// from the in-memory index. Empty when no local model is loaded. Query
-    /// embeddings are cached, so repeated or backspaced-over queries skip the
-    /// model forward pass entirely.
-    #[cfg(feature = "local-embeddings")]
-    async fn vector_hits(&self, text: &str, k: usize) -> Result<Vec<(i64, f32)>> {
-        let Some(embedder) = self.embed.embedder().await else {
-            return Ok(Vec::new());
-        };
-        let qv = match self.embed.cached_query(text).await {
-            Some(v) => v,
-            None => {
-                let t = text.to_string();
-                let v = tokio::task::spawn_blocking(move || embedder.embed_query(&t))
-                    .await
-                    .map_err(|e| CoreError::Other(format!("embed query join: {e}")))??;
-                self.embed.cache_query(text.to_string(), v.clone()).await;
-                v
-            }
-        };
-        let idx = self.embed.index.read().await;
-        Ok(idx.search(&qv, k))
-    }
-
-    #[cfg(not(feature = "local-embeddings"))]
-    async fn vector_hits(&self, _text: &str, _k: usize) -> Result<Vec<(i64, f32)>> {
-        Ok(Vec::new())
-    }
-
-    /// Pre-compute and cache the query embedding for `query` while the user is
-    /// still typing, so the search that fires when they pause skips the model
-    /// forward pass. Best-effort: no-ops when the model isn't loaded, the
-    /// query is too short for the semantic branch, or it's already cached.
-    #[cfg(feature = "local-embeddings")]
-    pub async fn warm_query_embedding(&self, query: String) {
-        let parsed = search::parse(&query);
-        if parsed.text.chars().count() < 3 {
-            return;
-        }
-        let Some(embedder) = self.embed.embedder().await else {
-            return;
-        };
-        if self.embed.cached_query(&parsed.text).await.is_some() {
-            return;
-        }
-        let t = parsed.text.clone();
-        if let Ok(Ok(v)) = tokio::task::spawn_blocking(move || embedder.embed_query(&t)).await {
-            self.embed.cache_query(parsed.text, v).await;
-        }
-    }
-
-    #[cfg(not(feature = "local-embeddings"))]
-    pub async fn warm_query_embedding(&self, _query: String) {}
-
-    pub async fn embedding_status(&self) -> Result<EmbeddingStatus> {
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        let enabled = settings.embedding_backend == "local";
-        let model = settings.embedding_model.clone();
-        let model_id = embed::spec_or_default(&model).key.to_string();
-        let m = model_id.clone();
-        let (total, embedded, pending) = self
-            .db
-            .read(move |conn| repo::embeddings::counts(conn, &m))
-            .await?;
-        #[cfg(feature = "local-embeddings")]
-        let ready = self.embed.embedder().await.is_some()
-            && *self.embed.active_model.read().await == model_id;
-        #[cfg(not(feature = "local-embeddings"))]
-        let ready = false;
-        Ok(EmbeddingStatus {
-            enabled,
-            model: model_id,
-            total,
-            embedded,
-            pending,
-            ready,
-        })
-    }
-
-    /// Requeue the whole mailbox for (re-)embedding. The worker drains it.
-    pub async fn semantic_reindex(&self) -> Result<i64> {
-        let n = self
-            .db
-            .write(|conn| repo::embeddings::mark_all_pending(conn))
-            .await?;
-        Ok(n as i64)
-    }
-
-    /// RAG: answer a natural-language question grounded in the most relevant
-    /// messages, returning the answer plus its source citations.
-    /// Answer a question about the mailbox. Seeds with a semantic-search RAG
-    /// pass, then hands the model a `search_inbox` tool so it can reformulate
-    /// queries and dig deeper on its own before answering. Falls back to a plain
-    /// one-shot RAG answer if the model/endpoint doesn't support tool calling.
-    pub async fn ai_ask(&self, question: String, request_id: String) -> Result<AskResult> {
-        const MAX_ROUNDS: usize = 4;
-        let cfg = self.ai_config(Scenario::Ask).await?;
-
-        // RAG seed: the model always starts from the best hybrid matches.
-        let mut sources = self.retrieve_search(&question, 8).await?;
-        if sources.is_empty() {
-            return Ok(AskResult {
-                answer: "I couldn't find anything relevant in your mailbox. \
-                         Make sure semantic search is enabled and indexing has finished."
-                    .into(),
-                citations: Vec::new(),
-            });
-        }
-        // Surface the seed sources immediately; more are emitted as the model searches.
-        self.emit_ask_citations(&request_id, &sources);
-
-        let mut initial_context = String::new();
-        for (i, m) in sources.iter().enumerate() {
-            initial_context.push_str(&ai::format_excerpt(i + 1, m));
-        }
-        let ask_system = format!("{}{}", ai::AGENTIC_ASK_SYSTEM, ai::language_directive(&cfg));
-        let mut messages: Vec<serde_json::Value> = vec![
-            serde_json::json!({ "role": "system", "content": ask_system }),
-            serde_json::json!({
-                "role": "user",
-                "content": format!("Emails:\n\n{initial_context}\nQuestion: {question}"),
-            }),
-        ];
-        let tools = ai::search_inbox_tool();
-
-        // Agentic loop: let the model call search_inbox until it answers or we
-        // hit the round cap. `answer = Some` means the model produced text.
-        let mut answer: Option<String> = None;
-        for round in 0..MAX_ROUNDS {
-            match ai::chat_tools(&cfg, messages.clone(), tools.clone()).await {
-                Ok(ai::ChatStep::Content(text)) => {
-                    answer = Some(text);
-                    break;
-                }
-                Ok(ai::ChatStep::Tools { assistant, calls }) => {
-                    messages.push(assistant);
-                    for call in calls {
-                        let (result, added) = if call.name == "search_inbox" {
-                            self.run_search_inbox(&call.arguments, &mut sources).await
-                        } else {
-                            (format!("Unknown tool: {}", call.name), 0)
-                        };
-                        messages.push(serde_json::json!({
-                            "role": "tool",
-                            "tool_call_id": call.id,
-                            "content": result,
-                        }));
-                        if added > 0 {
-                            self.emit_ask_citations(&request_id, &sources);
-                        }
-                    }
-                }
-                Err(e) => {
-                    // Any tool-round failure (no tool support, a provider hiccup,
-                    // a malformed tool reply) shouldn't sink the whole Ask - we
-                    // already have grounded sources, so fall through to a plain
-                    // streamed answer over them instead of erroring out.
-                    tracing::warn!("ai_ask tool round {round} failed, using plain fallback: {e}");
-                    break;
-                }
-            }
-        }
-
-        let answer = match answer {
-            // The agentic path answered directly (chat_tools is non-streaming, so
-            // emit its text as one delta). Empty answers fall through to the
-            // streamed fallback below rather than settling on a blank result.
-            Some(text) if !text.trim().is_empty() => {
-                self.bus.emit(CoreEvent::AskDelta {
-                    request_id: request_id.clone(),
-                    delta: text.clone(),
-                });
-                text
-            }
-            _ => {
-                // Cap reached while still searching, a tool-less model, or a
-                // mid-loop failure: force a final streamed answer over everything
-                // gathered, tools off. Reasoning is streamed on its own channel.
-                messages.push(serde_json::json!({
-                    "role": "system",
-                    "content": "Now answer the user's question using ONLY the numbered excerpts \
-                                above. Cite them like [1]. If the answer isn't there, say you \
-                                couldn't find it. Answer in the user's language, concisely; light \
-                                Markdown is fine, no preamble.",
-                }));
-                let (bus_a, rid_a) = (self.bus.clone(), request_id.clone());
-                let (bus_r, rid_r) = (self.bus.clone(), request_id.clone());
-                let (answer, _reasoning) = ai::chat_stream_json_split(
-                    &cfg,
-                    messages,
-                    move |delta| {
-                        bus_a.emit(CoreEvent::AskDelta {
-                            request_id: rid_a.clone(),
-                            delta: delta.to_string(),
-                        });
-                    },
-                    move |delta| {
-                        bus_r.emit(CoreEvent::AskReasoning {
-                            request_id: rid_r.clone(),
-                            delta: delta.to_string(),
-                        });
-                    },
-                )
-                .await?;
-                answer
-            }
-        };
-        // Never settle on a blank answer - the model thought but produced no
-        // user-facing text.
-        let answer = if answer.trim().is_empty() {
-            "I couldn't find an answer to that in your mailbox.".to_string()
-        } else {
-            answer
-        };
-        self.bus.emit(CoreEvent::AskDone { request_id });
-
-        Ok(AskResult {
-            answer,
-            citations: Self::ask_citations(&sources),
-        })
-    }
-
-    /// Operator-aware hybrid retrieval (semantic RAG fused with `from:`/`to:`/
-    /// `subject:`/`is:`/`has:` keyword filters) hydrated to message details for
-    /// citation. Powers both the Ask RAG seed and the agentic `search_inbox`
-    /// tool, so the model can search by meaning, sender, recipient, and more.
-    async fn retrieve_search(&self, query: &str, k: usize) -> Result<Vec<MessageDetail>> {
-        let parsed = crate::search::parse(query);
-        // Semantic branch only carries meaning for queries of a few chars+.
-        let vec_hits = if parsed.text.chars().count() >= 3 {
-            self.vector_hits(&parsed.text, 200)
-                .await
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        let k = k as i64;
-        self.db
-            .read(move |conn| {
-                let ids = repo::search::message_hits(conn, &parsed, &vec_hits, k)?;
-                let mut out = Vec::new();
-                for id in ids {
-                    if let Ok(d) = repo::messages::detail(conn, id) {
-                        out.push(d);
-                    }
-                }
-                Ok::<_, CoreError>(out)
-            })
-            .await
-    }
-
-    /// Execute a `search_inbox` tool call: run the search, append any *new*
-    /// messages to `sources` with stable citation numbers, and return the
-    /// excerpt block for the model plus how many new sources were added.
-    async fn run_search_inbox(
-        &self,
-        arguments: &str,
-        sources: &mut Vec<MessageDetail>,
-    ) -> (String, usize) {
-        let args: serde_json::Value =
-            serde_json::from_str(arguments).unwrap_or_else(|_| serde_json::json!({}));
-        let query = args["query"].as_str().unwrap_or("").trim().to_string();
-        if query.is_empty() {
-            return ("(empty query - nothing searched)".into(), 0);
-        }
-        if sources.len() >= 24 {
-            return (
-                "Source limit reached; answer with what you already have.".into(),
-                0,
-            );
-        }
-        let limit = args["limit"].as_u64().unwrap_or(6).clamp(1, 8) as usize;
-        let details = self
-            .retrieve_search(&query, limit)
-            .await
-            .unwrap_or_default();
-
-        let mut block = String::new();
-        let mut added = 0;
-        for d in details {
-            if sources.iter().any(|s| s.id == d.id) {
-                continue; // already cited under an earlier number
-            }
-            block.push_str(&ai::format_excerpt(sources.len() + 1, &d));
-            sources.push(d);
-            added += 1;
-            if sources.len() >= 24 {
-                break;
-            }
-        }
-        let text = if added == 0 {
-            format!("No new results for \"{query}\".")
-        } else {
-            format!("Results for \"{query}\":\n\n{block}")
-        };
-        (text, added)
-    }
-
-    fn emit_ask_citations(&self, request_id: &str, sources: &[MessageDetail]) {
-        self.bus.emit(CoreEvent::AskCitations {
-            request_id: request_id.to_string(),
-            citations: Self::ask_citations(sources),
-        });
-    }
-
-    fn ask_citations(sources: &[MessageDetail]) -> Vec<AskCitation> {
-        sources
-            .iter()
-            .map(|d| AskCitation {
-                message_id: d.id,
-                thread_id: d.thread_id,
-                subject: d.subject.clone(),
-                from: d.from.name.clone().unwrap_or_else(|| d.from.email.clone()),
-                date: d.date,
-                snippet: d.snippet.clone(),
-            })
-            .collect()
     }
 
     pub async fn list_snippets(&self) -> Result<Vec<Snippet>> {
@@ -13513,33 +12600,20 @@ impl Core {
             .write(|conn| repo::labels::restore_auto_defaults(conn))
             .await?;
         if restored > 0 {
-            self.reroute_all_sync().await?;
+            self.reroute_all().await?;
         }
         Ok(restored)
     }
 
-    /// Re-run routing over all stored mail. Legacy alias kept for the existing
-    /// "Relabel" action; delegates to [`Core::reroute_all`].
-    /// Re-resolve every thread's tab from scratch and drain the AI queue, so the
-    /// caller sees the final state. Used by the explicit "Re-sort" action and the
-    /// one-shot startup backfill.
+    /// Re-resolve every thread's tab from scratch, with rules and the
+    /// built-in heuristic.
     pub async fn reroute_all(&self) -> Result<i64> {
-        let n = self.reroute_all_sync().await?;
-        // Drain the AI queue now so the caller sees the final state.
-        while self.classify_pending(200).await? > 0 {}
-        Ok(n)
-    }
-
-    /// Deterministic re-route only (rules + heuristic, or mark 'pending'); the
-    /// background router handles the AI pass. Fast enough to run on every rule
-    /// edit without blocking on model calls.
-    async fn reroute_all_sync(&self) -> Result<i64> {
         let n = self
             .db
             .write(|conn| {
                 let tx = conn.transaction()?;
-                // Keep the one-shot backfill marker; drop real sender decisions
-                // so an edited prompt/rules re-evaluates.
+                // Keep the one-shot backfill marker; drop sender decisions
+                // earlier versions kept.
                 tx.execute(
                     "DELETE FROM route_cache WHERE sender_domain <> '__routing_backfill__'",
                     [],
@@ -13565,7 +12639,7 @@ impl Core {
                             .collect::<rusqlite::Result<Vec<_>>>()?
                     };
                     for id in ids {
-                        route::route_thread_deterministic(&tx, settings.ai_categorize, id)?;
+                        route::route_thread(&tx, id)?;
                         n += 1;
                     }
                 }
@@ -13579,225 +12653,6 @@ impl Core {
         Ok(n)
     }
 
-    /// Classify up to `limit` pending threads. With no custom automations this
-    /// preserves the low-cost sender-domain category cache. Compound rules are
-    /// evaluated per message (their conditions may depend on subject/body), and
-    /// only their preconfigured action allow-lists are executed.
-    pub async fn classify_pending(&self, limit: i64) -> Result<i64> {
-        let _guard = self.ai_router_lock.lock().await;
-        let settings = self.db.read(|conn| repo::settings::get(conn)).await?;
-        if !settings.ai_categorize {
-            return Ok(0);
-        }
-        let cfg = match self.ai_config_from(&settings, Scenario::Categorize).await {
-            Ok(c) => c,
-            // No key: leave threads 'pending' (still shown in Important/Other).
-            Err(_) => return Ok(0),
-        };
-
-        let (jobs, cache) = self
-            .db
-            .read(move |conn| {
-                Ok((
-                    route::pending_threads(conn, limit)?,
-                    route::load_cache(conn)?,
-                ))
-            })
-            .await?;
-        if jobs.is_empty() {
-            return Ok(0);
-        }
-
-        let prompt = settings.ai_category_prompt.clone();
-        let rules: Vec<AiAutomationRule> = settings
-            .ai_automation_rules
-            .iter()
-            .filter(|rule| rule.enabled && !rule.actions.is_empty())
-            .cloned()
-            .collect();
-        let compound = !rules.is_empty();
-        // Resolved (thread id, category keyword, configured actions).
-        let mut resolved: Vec<(i64, Option<String>, Vec<AiAutomationAction>)> = Vec::new();
-        let mut decided: std::collections::HashMap<String, Option<autolabel::Category>> =
-            std::collections::HashMap::new();
-        let mut cache_writes: Vec<(String, String)> = Vec::new();
-
-        for (tid, facts) in jobs {
-            let domain = route::sender_domain(&facts.from_addr);
-            if compound {
-                let msgs = route::automation_prompt(
-                    &prompt,
-                    &rules,
-                    &facts.from_addr,
-                    &facts.subject,
-                    &facts.snippet,
-                );
-                match ai::chat(&cfg, msgs).await {
-                    Ok(out) => {
-                        let decision = route::parse_automation_decision(&out);
-                        let selected: std::collections::HashSet<&str> =
-                            decision.rule_ids.iter().map(String::as_str).collect();
-                        // Preserve the user's rule/action order, not the model's
-                        // output order, so compound behavior is deterministic.
-                        let actions = rules
-                            .iter()
-                            .filter(|rule| selected.contains(rule.id.as_str()))
-                            .flat_map(|rule| rule.actions.iter().cloned())
-                            .collect();
-                        resolved.push((
-                            tid,
-                            decision.category.map(|c| c.keyword().to_string()),
-                            actions,
-                        ));
-                    }
-                    Err(e) => {
-                        tracing::warn!("ai automation failed for thread {tid}: {e}");
-                    }
-                }
-                continue;
-            }
-
-            let category: Option<autolabel::Category> = if let Some(hit) = cache.get(&domain) {
-                // Cache stores the category keyword, "" = no category.
-                autolabel::Category::from_keyword(hit)
-            } else if let Some(d) = decided.get(&domain) {
-                *d
-            } else {
-                let msgs = route::category_prompt(
-                    &prompt,
-                    &facts.from_addr,
-                    &facts.subject,
-                    &facts.snippet,
-                );
-                match ai::chat(&cfg, msgs).await {
-                    Ok(out) => {
-                        let cat = route::parse_category(&out);
-                        decided.insert(domain.clone(), cat);
-                        // Persist the decision keyed by domain ("" = no category).
-                        let key = cat.map(|c| c.keyword().to_string()).unwrap_or_default();
-                        cache_writes.push((domain.clone(), key));
-                        cat
-                    }
-                    // Transient failure: leave this thread 'pending' so it retries
-                    // on the next pass, and don't poison the cache for the sender.
-                    Err(e) => {
-                        tracing::warn!("ai categorize failed for thread {tid}: {e}");
-                        continue;
-                    }
-                }
-            };
-            resolved.push((tid, category.map(|c| c.keyword().to_string()), Vec::new()));
-        }
-
-        let action_plans: Vec<(i64, Vec<AiAutomationAction>)> = resolved
-            .iter()
-            .map(|(tid, _, actions)| (*tid, actions.clone()))
-            .collect();
-        // One write pass: apply category/tab routing and local annotations.
-        let count = self
-            .db
-            .write(move |conn| {
-                use rusqlite::OptionalExtension;
-                for (domain, key) in &cache_writes {
-                    route::cache_put(conn, domain, key)?;
-                }
-                let mut count = 0i64;
-                for (tid, kw, actions) in &resolved {
-                    let key = match kw {
-                        Some(k) => {
-                            let id: Option<i64> = conn
-                                .query_row(
-                                    "SELECT id FROM labels WHERE keyword = ?1 AND is_auto = 1",
-                                    rusqlite::params![k],
-                                    |r| r.get(0),
-                                )
-                                .optional()?;
-                            id.map(|id| format!("label:{id}"))
-                        }
-                        None => None,
-                    };
-                    route::apply_tab(conn, *tid, key.as_deref())?;
-
-                    let mut prefixes = Vec::new();
-                    let mut notes = Vec::new();
-                    for action in actions {
-                        match action.kind.as_str() {
-                            "route_to" if valid_automation_route(conn, &action.value)? => {
-                                route::apply_tab(conn, *tid, Some(&action.value))?;
-                            }
-                            "subject_prefix" if !action.value.trim().is_empty() => {
-                                prefixes.push(action.value.as_str());
-                            }
-                            "body_note" if !action.value.trim().is_empty() => {
-                                notes.push(action.value.trim());
-                            }
-                            _ => {}
-                        }
-                    }
-                    if !prefixes.is_empty() || !notes.is_empty() {
-                        conn.execute(
-                            "UPDATE messages
-                             SET local_subject_prefix = ?2, local_body_note = ?3
-                             WHERE id = (SELECT id FROM messages
-                                         WHERE thread_id = ?1 AND is_outgoing = 0 AND is_draft = 0
-                                         ORDER BY date DESC LIMIT 1)",
-                            rusqlite::params![tid, prefixes.concat(), notes.join("\n\n")],
-                        )?;
-                    }
-                    count += 1;
-                }
-                Ok(count)
-            })
-            .await?;
-
-        // Mailbox mutations reuse the normal optimistic + queued action path,
-        // so IMAP state, retries, and UI refreshes behave exactly like a click.
-        for (thread_id, actions) in action_plans {
-            for action in actions {
-                let (kind, params) = match action.kind.as_str() {
-                    "mark_read" => (Some(ActionKind::MarkRead), None),
-                    "star" => (Some(ActionKind::Star), None),
-                    "archive" => (Some(ActionKind::Archive), None),
-                    "trash" => (Some(ActionKind::Trash), None),
-                    "add_label" | "remove_label" => {
-                        let Some(label_id) = action.value.parse::<i64>().ok() else {
-                            continue;
-                        };
-                        let kind = if action.kind == "add_label" {
-                            ActionKind::AddLabel
-                        } else {
-                            ActionKind::RemoveLabel
-                        };
-                        (
-                            Some(kind),
-                            Some(ActionParams {
-                                wake_at: None,
-                                target_folder_id: None,
-                                label_id: Some(label_id),
-                            }),
-                        )
-                    }
-                    _ => (None, None),
-                };
-                let Some(kind) = kind else { continue };
-                if let Err(e) = self
-                    .perform_action(PerformActionArgs {
-                        kind,
-                        target: ActionTarget::Threads(vec![thread_id]),
-                        params,
-                    })
-                    .await
-                {
-                    tracing::warn!(
-                        "automation action {} failed for thread {thread_id}: {e}",
-                        action.kind
-                    );
-                }
-            }
-        }
-        self.bus.emit(CoreEvent::MailUpdated { thread_ids: vec![] });
-        Ok(count)
-    }
     /// The number for the badge on the app icon, or `None` while the user
     /// keeps it off: the unread mail in the Inboxes that new-mail
     /// notifications cover, counted as the sidebar counts it (see
@@ -14646,112 +13501,6 @@ impl Core {
             tokio::time::sleep(SEND_STATUS_POLL_INTERVAL).await;
         }
     }
-}
-
-/// Build a (incoming → the user's reply) example from one of their sent
-/// messages: the reply is its body, the incoming side is the message it
-/// replied to (the prior message in its thread), or a synthetic prompt if it
-/// started the thread. Returns None if the sent body is empty.
-fn build_example_pair(
-    conn: &rusqlite::Connection,
-    sent_id: i64,
-) -> Result<Option<(String, String)>> {
-    let sent = repo::messages::detail(conn, sent_id)?;
-    let reply = sent.text_body.clone().unwrap_or_default();
-    if reply.trim().is_empty() {
-        return Ok(None);
-    }
-    let msgs = repo::messages::list_for_thread(conn, sent.thread_id)?;
-    let mut incoming: Option<&MessageDetail> = None;
-    for m in &msgs {
-        if m.id == sent_id {
-            break;
-        }
-        incoming = Some(m);
-    }
-    let incoming_text = match incoming {
-        Some(m) => {
-            let body = m.text_body.clone().unwrap_or_else(|| m.snippet.clone());
-            format!("Subject: {}\nFrom: {}\n{}", m.subject, m.from.email, body)
-        }
-        None => format!("(Compose a new email. Subject: {})", sent.subject),
-    };
-    Ok(Some((incoming_text, reply)))
-}
-
-/// Locate model files bundled by a native host. The host sets
-/// `FLECTAR_MAIL_RESOURCE_DIR` to the platform-specific resource directory.
-#[cfg(feature = "local-embeddings")]
-fn bundled_model_dir(key: &str) -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("FLECTAR_MAIL_RESOURCE_DIR")?;
-    let dir = std::path::PathBuf::from(base).join("models").join(key);
-    dir.join("model.safetensors").exists().then_some(dir)
-}
-
-#[cfg(feature = "local-embeddings")]
-async fn copy_model_files(
-    src: &std::path::Path,
-    dst: &std::path::Path,
-    spec: &'static embed::ModelSpec,
-) -> Result<()> {
-    let verified_source = src.to_path_buf();
-    tokio::task::spawn_blocking(move || embed::verify_model_files(&verified_source, spec))
-        .await
-        .map_err(|error| CoreError::Other(format!("bundled model verification task: {error}")))??;
-
-    let parent = dst
-        .parent()
-        .ok_or_else(|| CoreError::Other("bundled model destination has no parent".into()))?;
-    tokio::fs::create_dir_all(parent).await?;
-    let nonce = rand::random::<u64>();
-    let staging = parent.join(format!(".{}-{nonce:016x}.bundled", spec.key));
-    let backup = parent.join(format!(".{}-{nonce:016x}.replaced", spec.key));
-    tokio::fs::create_dir(&staging).await?;
-    for artifact in spec.artifacts {
-        if let Err(error) = crate::file_io::copy(
-            src.join(artifact.filename),
-            staging.join(artifact.filename),
-            usize::try_from(artifact.bytes).unwrap_or(usize::MAX),
-            "bundled model artifact",
-        )
-        .await
-        {
-            let _ = tokio::fs::remove_dir_all(&staging).await;
-            return Err(error);
-        }
-    }
-    let verified_staging = staging.clone();
-    let verification = match tokio::task::spawn_blocking(move || {
-        embed::verify_model_files(&verified_staging, spec)
-    })
-    .await
-    {
-        Ok(result) => result,
-        Err(error) => Err(CoreError::Other(format!(
-            "bundled model verification task: {error}"
-        ))),
-    };
-    if let Err(error) = verification {
-        let _ = tokio::fs::remove_dir_all(&staging).await;
-        return Err(error);
-    }
-
-    let had_existing = tokio::fs::symlink_metadata(dst).await.is_ok();
-    if had_existing && let Err(error) = tokio::fs::rename(dst, &backup).await {
-        let _ = tokio::fs::remove_dir_all(&staging).await;
-        return Err(error.into());
-    }
-    if let Err(error) = tokio::fs::rename(&staging, dst).await {
-        if had_existing {
-            let _ = tokio::fs::rename(&backup, dst).await;
-        }
-        let _ = tokio::fs::remove_dir_all(&staging).await;
-        return Err(error.into());
-    }
-    if had_existing {
-        let _ = tokio::fs::remove_dir_all(backup).await;
-    }
-    Ok(())
 }
 
 /// The attachments holding files among `attachments`, in their order, that
@@ -15910,25 +14659,6 @@ fn apply_oauth_settings(settings: &Settings) {
         &settings.ms_client_id,
         &settings.ms_client_secret,
     );
-}
-
-/// Validate a model-selected route against current local rows. The model only
-/// receives configured values, but this protects stale/deleted targets too.
-fn valid_automation_route(conn: &rusqlite::Connection, target: &str) -> Result<bool> {
-    if matches!(target, "important" | "other") {
-        return Ok(true);
-    }
-    let Some(id) = target
-        .strip_prefix("label:")
-        .and_then(|id| id.parse::<i64>().ok())
-    else {
-        return Ok(false);
-    };
-    Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM labels WHERE id = ?1 AND is_auto = 1)",
-        rusqlite::params![id],
-        |row| row.get::<_, i64>(0),
-    )? != 0)
 }
 
 /// The conversations of `message_ids`, each with its messages, in the order

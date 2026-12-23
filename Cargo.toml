@@ -123,9 +123,7 @@ linkify = "0.12"
 parley = "=0.12.0"
 pulldown-cmark = "0.13.6"
 vello = { version = "0.11", optional = true }
-# This native shell currently exposes keyword/FTS search, not local semantic
-# search. Do not link Candle, tokenizers, or Hugging Face into every AppImage.
-flectar-mail-core = { path = "crates/flectar-mail-core", default-features = false }
+flectar-mail-core = { path = "crates/flectar-mail-core" }
 # Which words spelling checks, everywhere, and on Linux the checking itself, with the system's
 # Hunspell dictionaries read in place from disk.
 flectar-spell = { path = "crates/flectar-spell" }

@@ -4,7 +4,6 @@ import { LineEdit, ToolbarIconButton } from "components/controls.slint";
 import { SettingsSelectRow, SettingsSwitchRow } from "components/settings-components.slint";
 import { LayoutMetrics } from "design-system.slint";
 import { TypeScale } from "typography.slint";
-import { Ai } from "ai.slint";
 import { PopupMenu } from "components/popup-menu.slint";
 
 // A language on the Always or Never list, or one to translate into.
@@ -283,8 +282,6 @@ export component TranslationPage inherits VerticalLayout {
 
     private property <string> key: "";
     private property <bool> needs-key: Translation.service-index == 1;
-    // Opens Settings → AI, where a model's server is set up.
-    callback open-ai();
     private property <bool> service-changed: false;
 
     changed shown => {
@@ -323,10 +320,8 @@ export component TranslationPage inherits VerticalLayout {
                     ? @tr("DeepL translates with your API key. With a free key, DeepL's terms let it keep the text and don't allow personal data, which mail usually holds. With a paid key, DeepL keeps the text only as long as it needs to translate it and doesn't use it to improve its services.")
                     : Translation.service-index == 2
                     ? @tr("Your LibreTranslate server, or libretranslate.com with a key, receives the text you translate.")
-                    : Translation.service-index == 3
-                    ? @tr("The AI server in Settings → AI translates, and receives the text you translate. Ollama or LM Studio on this computer keeps it here.")
                     : @tr("Messages aren't translated.");
-                choices: [@tr("None"), "DeepL", "LibreTranslate", @tr("AI model")];
+                choices: [@tr("None"), "DeepL", "LibreTranslate"];
                 selected-index <=> Translation.service-index;
                 title-color: root.body-text;
                 description-color: root.faint-text;
@@ -343,23 +338,7 @@ export component TranslationPage inherits VerticalLayout {
                 text <=> Translation.libretranslate-url;
                 edited => { root.service-changed = true; }
             }
-            // A model is the AI server's, set up in its own section.
-            if Translation.service-index == 3 : HorizontalLayout {
-                spacing: 12px;
-                Text {
-                    text: Ai.ready ? @tr("Translates with {} on {}.", Ai.model, Ai.url)
-                        : @tr("Set up an AI server to translate with a model.");
-                    color: root.body-text;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                }
-                Button {
-                    width: max(96px, self.content-width);
-                    text: @tr("AI settings");
-                    clicked => { root.open-ai(); }
-                }
-            }
-            if Translation.service-index > 0 && Translation.service-index < 3 && Translation.key-saved : HorizontalLayout {
+            if Translation.service-index > 0 && Translation.key-saved : HorizontalLayout {
                 spacing: 12px;
                 Text {
                     text: @tr("A key is saved.");
@@ -373,7 +352,7 @@ export component TranslationPage inherits VerticalLayout {
                     clicked => { Translation.remove-key(); }
                 }
             }
-            if Translation.service-index > 0 && Translation.service-index < 3 && !Translation.key-saved : Field {
+            if Translation.service-index > 0 && !Translation.key-saved : Field {
                 label: root.needs-key ? @tr("API key") : @tr("API key, if the server asks for one");
                 placeholder: "";
                 secret: true;
@@ -381,7 +360,7 @@ export component TranslationPage inherits VerticalLayout {
                 text <=> root.key;
                 edited => { root.service-changed = true; }
             }
-            if Translation.service-index > 0 && Translation.service-index < 3 : HorizontalLayout {
+            if Translation.service-index > 0 : HorizontalLayout {
                 spacing: 12px;
                 alignment: start;
                 Button {

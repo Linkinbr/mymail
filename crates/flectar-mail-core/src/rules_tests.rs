@@ -767,7 +767,7 @@ fn a_rule_shows_mail_in_a_category_where_it_stays_until_undone() {
             |row| row.get(0),
         )
         .unwrap();
-    crate::route::route_thread_deterministic(&conn, true, thread).unwrap();
+    crate::route::route_thread(&conn, thread).unwrap();
     assert_eq!(tabs(&conn, message).0, Some(news_tab));
     // Undo puts it back where it was, for routing to choose again.
     let action = repo::actions::get(

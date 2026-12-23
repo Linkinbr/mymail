@@ -5,7 +5,6 @@ mod account_status;
 mod address_books;
 #[cfg(desktop)]
 pub mod agents;
-mod ai_features;
 #[cfg(any(test, all(glibc, target_arch = "aarch64")))]
 pub mod allocator_restart;
 mod app_icon;
@@ -180,7 +179,6 @@ mod window_chrome;
 mod window_controller;
 #[cfg(desktop)]
 mod window_places;
-mod word_diff;
 
 slint::include_modules!();
 
@@ -5700,7 +5698,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                     mail_rules::core_ready(&startup_runtime, core.file_core());
                     network::watch_metered(core.file_core(), app.as_weak(), &startup_runtime);
                     translation::core_ready(core.file_core());
-                    ai_features::core_ready();
                     if !startup_benchmark_disable_background {
                         core.notify_ui_ready();
                     }
@@ -7513,7 +7510,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     address_books::install(&app, &state, &runtime);
     translation::install(&app, &state, &runtime);
     plain_text_view::install(&app, &state, &runtime);
-    ai_features::install(&app, &state, &runtime);
     network::install(&app, &state, &runtime);
     block_sender::install(&app, &state, &runtime);
     saved_searches::install(&app, &state, &runtime);

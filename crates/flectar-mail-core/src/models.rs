@@ -3107,108 +3107,6 @@ pub struct SyncStatus {
     pub background: Option<SyncBackgroundProgress>,
 }
 
-/// Structured action parsed by AI from a natural-language palette query.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiIntent {
-    /// "create_event" | "compose" | "search" | "go_to" | "none"
-    pub kind: String,
-    pub summary: Option<String>,
-    pub location: Option<String>,
-    pub starts_at: Option<i64>,
-    pub ends_at: Option<i64>,
-    pub all_day: Option<bool>,
-    pub to: Option<Vec<String>>,
-    pub subject: Option<String>,
-    pub body: Option<String>,
-    pub query: Option<String>,
-    pub view: Option<String>,
-}
-
-/// One chronological beat of a thread: who acted, and what they did.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct TimelineEntry {
-    /// The person who acted ("Ana Moreau", or "You" for the account owner).
-    #[serde(default)]
-    pub actor: String,
-    /// A terse, past-tense description of what they said or did.
-    #[serde(default)]
-    pub event: String,
-}
-
-/// A concrete dated item found in a thread that the user may choose to add to
-/// their calendar. ISO-8601 strings preserve any timezone stated by the mail.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct AiCalendarSuggestion {
-    #[serde(default)]
-    pub title: String,
-    #[serde(default)]
-    pub start: String,
-    #[serde(default)]
-    pub end: Option<String>,
-    #[serde(default)]
-    pub all_day: bool,
-    #[serde(default)]
-    pub location: Option<String>,
-    #[serde(default)]
-    pub description: Option<String>,
-}
-
-/// A structured, sidebar-ready read of a whole thread: how it unfolded, what
-/// matters, what the user must do next, and a ready-to-send draft reply.
-/// (Distinct from [`ThreadSummary`], which is a thread-list *row*.)
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct AiThreadSummary {
-    /// Chronological beats, oldest first.
-    #[serde(default)]
-    pub timeline: Vec<TimelineEntry>,
-    /// The essential facts and decisions, as short bullet lines.
-    #[serde(default)]
-    pub key_points: Vec<String>,
-    /// The single next thing the user should do, or `None` if nothing is owed.
-    #[serde(default)]
-    pub next_action: Option<String>,
-    /// A short draft reply the user could send, or `None` if no reply is needed.
-    #[serde(default)]
-    pub proposed_reply: Option<String>,
-    /// A reliable, explicitly dated event/deadline the user may add after review.
-    #[serde(default)]
-    pub calendar_suggestion: Option<AiCalendarSuggestion>,
-    /// The model saw a message try to instruct it, in its words (#241).
-    #[serde(default)]
-    pub warning: Option<String>,
-    /// Older messages the summary leaves out, as the model's input ran out.
-    #[serde(default)]
-    pub omitted: usize,
-    /// Links, addresses and phone numbers the summary has and the messages
-    /// don't, which the reader should not trust.
-    #[serde(default)]
-    pub unverified: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiUsageDay {
-    pub date: String,
-    pub total_tokens: i64,
-    pub requests: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiUsageStats {
-    pub total_tokens: i64,
-    pub total_requests: i64,
-    pub today_tokens: i64,
-    pub yesterday_tokens: i64,
-    pub last_7_days_tokens: i64,
-    pub last_30_days_tokens: i64,
-    pub days: Vec<AiUsageDay>,
-}
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmailActivityDay {
@@ -3270,46 +3168,6 @@ pub struct NonEmptyMailboxes {
     pub scheduled: bool,
     pub spam: bool,
     pub trash: bool,
-}
-
-/// One deterministic action attached to an AI-matched automation. `value` is
-/// a route key, label id, or local annotation text depending on `kind`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct AiAutomationAction {
-    pub kind: String,
-    #[serde(default)]
-    pub value: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct AiAutomationRule {
-    pub id: String,
-    pub name: String,
-    /// The user's original natural-language request. `instruction` is the
-    /// planner's normalized match condition used at classification time.
-    #[serde(default)]
-    pub source_prompt: String,
-    pub instruction: String,
-    #[serde(default = "default_true")]
-    pub enabled: bool,
-    #[serde(default)]
-    pub actions: Vec<AiAutomationAction>,
-}
-
-/// Safe, structured interpretation of a natural-language automation request.
-/// The AI proposes this shape, then the core validates every action and target
-/// against the local allow-list before returning it to the UI.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct AiAutomationPlan {
-    pub supported: bool,
-    pub name: String,
-    pub instruction: String,
-    pub actions: Vec<AiAutomationAction>,
-    pub summary: String,
-    pub issues: Vec<String>,
 }
 
 /// User-selected foundation colors for both OS color schemes. Strings keep
@@ -4067,10 +3925,6 @@ pub struct Settings {
     /// rather than failing.
     #[serde(default)]
     pub download_directory: String,
-    /// The AI server the app's AI features and translation by a model use
-    /// (#241). Its key is in the system's credential store.
-    #[serde(default)]
-    pub ai: AiSettings,
     /// OAuth app registrations supplied by the user. These intentionally
     /// override the FLECTAR_*_DESKTOP_CLIENT_ID values bundled by a release.
     #[serde(default)]
@@ -4083,22 +3937,6 @@ pub struct Settings {
     /// leave this empty or Microsoft rejects the token request.
     #[serde(default)]
     pub ms_client_secret: String,
-    /// Semantic-search embedding backend: "local" | "off". Local runs a small
-    /// model on-device; off disables vector indexing (keyword search only).
-    #[serde(default = "default_embedding_backend")]
-    pub embedding_backend: String,
-    /// Registry key of the local embedding model (see `embed::registry`).
-    #[serde(default = "default_embedding_model")]
-    pub embedding_model: String,
-    /// When true, AI drafts are written in the user's learned voice.
-    #[serde(default)]
-    pub voice_drafting: bool,
-    /// Distilled style profile learned from the user's sent mail (plain text).
-    #[serde(default)]
-    pub voice_profile: String,
-    /// When the voice profile was last learned (ms epoch; 0 = never).
-    #[serde(default)]
-    pub voice_learned_at: i64,
     /// Remind of events before they start, on this device.
     #[serde(default = "default_true")]
     pub event_reminders: bool,
@@ -4151,19 +3989,6 @@ pub struct Settings {
     /// Automatic Marketing/News/Social/Pitch categorization at sync time.
     #[serde(default = "default_true")]
     pub auto_labels_enabled: bool,
-    /// When true, mail that no routing rule catches is sorted into a category by
-    /// the AI classifier (using `ai_category_prompt`) instead of the built-in
-    /// heuristic. Off, or with no API key, falls back to the heuristic.
-    #[serde(default)]
-    pub ai_categorize: bool,
-    /// Natural-language description of the categories, fed to the AI classifier.
-    /// Empty uses a built-in default prompt.
-    #[serde(default)]
-    pub ai_category_prompt: String,
-    /// Compound workflows matched by the AI. The model only returns rule ids;
-    /// every mailbox mutation comes from this explicit, user-owned allow-list.
-    #[serde(default)]
-    pub ai_automation_rules: Vec<AiAutomationRule>,
     /// Group the thread list under date headers (Today / Yesterday / …).
     #[serde(default = "default_true")]
     pub group_by_date: bool,
@@ -4268,52 +4093,12 @@ pub struct Settings {
     pub proxy: crate::net::proxy::ProxySettings,
 }
 
-/// The AI server (#241): any server with the OpenAI chat API, on this
-/// device, such as Ollama or LM Studio, or hosted. Nothing is preset, and AI
-/// features stay off while the address or the model is empty.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct AiSettings {
-    /// The server's address, such as http://localhost:11434/v1.
-    pub url: String,
-    /// The model it runs, as the server names it.
-    pub model: String,
-    /// The user's own instructions, run on selected text or a draft.
-    pub prompts: Vec<AiPrompt>,
-}
-
-/// An instruction the user saved, such as "Make it shorter".
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct AiPrompt {
-    pub name: String,
-    pub instruction: String,
-}
-
-impl AiSettings {
-    /// A server and a model are set, so AI features can run.
-    pub fn ready(&self) -> bool {
-        !self.url.trim().is_empty() && !self.model.trim().is_empty()
-    }
-}
-
-/// What the AI server answered about selected text (#241).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiAnswer {
-    pub text: String,
-    /// Links, addresses and phone numbers the answer has and the selected
-    /// text doesn't.
-    pub unverified: Vec<String>,
-}
-
 /// How messages are translated (#240). The services' keys are in the
 /// system's credential store, not here.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TranslationSettings {
-    /// "deepl", "libretranslate" or "model", the AI server in `Settings::ai`,
-    /// or "" while none is set up.
+    /// "deepl" or "libretranslate", or "" while none is set up.
     pub service: String,
     /// The language messages are translated into, as a language tag such as
     /// "de" or "pt-BR". "" follows the app's language.
@@ -4430,12 +4215,6 @@ fn default_sync_interval_minutes() -> i64 {
     5
 }
 
-fn default_embedding_backend() -> String {
-    "local".into()
-}
-fn default_embedding_model() -> String {
-    crate::embed::DEFAULT_MODEL.into()
-}
 fn default_language() -> String {
     "system".into()
 }
@@ -4565,11 +4344,6 @@ impl Default for Settings {
             google_client_secret: String::new(),
             ms_client_id: String::new(),
             ms_client_secret: String::new(),
-            embedding_backend: default_embedding_backend(),
-            embedding_model: default_embedding_model(),
-            voice_drafting: false,
-            voice_profile: String::new(),
-            voice_learned_at: 0,
             event_reminders: true,
             default_reminders: default_event_reminder_minutes(),
             reminder_snooze_minutes: default_reminder_snooze_minutes(),
@@ -4584,9 +4358,6 @@ impl Default for Settings {
             auto_advance: true,
             select_advance: true,
             auto_labels_enabled: true,
-            ai_categorize: false,
-            ai_category_prompt: String::new(),
-            ai_automation_rules: Vec::new(),
             group_by_date: true,
             contact_suggest_all_accounts: false,
             collect_outgoing_contacts: true,
@@ -4611,57 +4382,9 @@ impl Default for Settings {
             active_mail_profile: None,
             agent_access: AgentAccess::default(),
             translation: TranslationSettings::default(),
-            ai: AiSettings::default(),
             proxy: crate::net::proxy::ProxySettings::default(),
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EmbeddingStatus {
-    /// Whether the local embedding backend is enabled.
-    pub enabled: bool,
-    /// Active model registry key.
-    pub model: String,
-    /// Messages with a cached body (embedding candidates).
-    pub total: i64,
-    /// Messages embedded for the active model.
-    pub embedded: i64,
-    /// Messages queued for embedding.
-    pub pending: i64,
-    /// Whether the model is loaded and the index is serving.
-    pub ready: bool,
-}
-
-/// One retrieved source behind a RAG answer.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AskCitation {
-    pub message_id: i64,
-    pub thread_id: i64,
-    pub subject: String,
-    pub from: String,
-    pub date: i64,
-    pub snippet: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AskResult {
-    pub answer: String,
-    pub citations: Vec<AskCitation>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiStatus {
-    /// A server and a model are set.
-    pub configured: bool,
-    pub url: String,
-    pub model: String,
-    /// A key for the server is saved.
-    pub key_saved: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -5149,9 +4872,6 @@ mod tests {
         assert!(s.auto_advance);
         assert!(s.auto_labels_enabled);
         assert!(s.signature_list.is_empty());
-        // Nothing is preset for AI: no server, no model.
-        assert_eq!(s.ai, AiSettings::default());
-        assert!(!s.ai.ready());
         assert!(s.show_avatars);
         assert_eq!(s.message_appearance, MessageAppearance::System);
         assert_eq!(s.reduce_motion, ReduceMotion::System);
