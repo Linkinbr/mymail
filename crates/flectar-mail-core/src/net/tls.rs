@@ -249,12 +249,12 @@ pub(crate) fn http_config() -> rustls::ClientConfig {
     config
 }
 
-static STAND_IN: OnceLock<(&str, SocketAddr)> = OnceLock::new();
+static STAND_IN: OnceLock<(&[&str], SocketAddr)> = OnceLock::new();
 
-/// Take HTTP requests for `host` to the server a test runs at `address`.
+/// Take HTTP requests for `hosts` to the server a test runs at `address`.
 #[doc(hidden)]
-pub fn stand_in_for_tests(host: &'static str, address: SocketAddr) {
-    STAND_IN.set((host, address)).expect("one stand-in server");
+pub fn stand_in_for_tests(hosts: &'static [&'static str], address: SocketAddr) {
+    STAND_IN.set((hosts, address)).expect("one stand-in server");
 }
 
 /// The start of every HTTP client of the app: reqwest's builder with these
@@ -275,7 +275,9 @@ pub fn client_builder() -> reqwest::ClientBuilder {
         .no_proxy()
         .no_gzip();
     match STAND_IN.get() {
-        Some((host, address)) => builder.resolve(host, *address),
+        Some((hosts, address)) => hosts
+            .iter()
+            .fold(builder, |builder, host| builder.resolve(host, *address)),
         None => builder,
     }
 }

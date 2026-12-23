@@ -384,7 +384,10 @@ pub async fn start_core(dir: &std::path::Path, port: u16) -> Core {
     credentials
         .store(1, Slot::OAuthBundle, &sign_in.to_string())
         .unwrap();
-    stand_in_for_tests("gmail.googleapis.com", ([127, 0, 0, 1], port).into());
+    stand_in_for_tests(
+        &["gmail.googleapis.com", "oauth2.googleapis.com"],
+        ([127, 0, 0, 1], port).into(),
+    );
     let core = Core::start_mail_ui_with_credentials(Paths::for_tests(dir), Arc::new(credentials))
         .await
         .unwrap();

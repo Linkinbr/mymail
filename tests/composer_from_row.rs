@@ -25,7 +25,6 @@ slint::slint! {
         in-out property <int> chosen-signature: -1;
         in-out property <bool> asked-for-more: false;
         in property <[string]> senders: ["Alex Rivera <alex@flectar.com>", "Alex Rivera <billing@flectar.com>"];
-        in property <string> security: "";
 
         ComposerFromRow {
             y: 0px;
@@ -40,7 +39,6 @@ slint::slint! {
             sender-index: 0;
             signature-names: ["No signature", "Work", "Short"];
             signature-index: 1;
-            security: root.security;
             background-color: AppTheme.surface;
             frame-border-color: AppTheme.border;
             hover-color: AppTheme.muted-control-bg;
