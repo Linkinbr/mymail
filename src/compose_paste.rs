@@ -941,7 +941,7 @@ impl Reader {
                         let highlight = look.highlight.filter(|highlight| {
                             let luminance = luminance(*highlight);
                             // Page and card backgrounds, light or dark, aren't highlights.
-                            !(is_neutral(*highlight) && (luminance > 0.85 || luminance < 0.2))
+                            !(is_neutral(*highlight) && !(0.2..=0.85).contains(&luminance))
                         });
                         let color = look.color.filter(|color| {
                             let luminance = luminance(*color);
