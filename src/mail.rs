@@ -10,7 +10,7 @@ use flectar_mail_core::{
         CancelledSend, CardDavConnection, ConnectCaldavArgs, ConnectCardDavArgs,
         ContactRecordCursor, ContactRecordPage, CreateEventArgs, CustomTheme, DraftAttachmentIn,
         FolderInfo, ForwardedMessage, Importance, InvitationCard, JmapAddressBooks, JmapContacts,
-        KeptForSending, Label, ListOrder, ListOwner, MailGrouping, MailHistory, MailProfile,
+        KeptForSending, Label, ListOrder, ListOwner, MailGrouping, MailHistory,
         MailProtocol, MailRule, MailboxBadgeCounts, MessageCursor, MessageDetail,
         MessageSearchCursor, MessageSummary, PerformActionArgs, PortableAccountConfig, Provider,
         QueueSendArgs, QueueSendResult, RsvpEventArgs, SaveDraftArgs, ScheduledSend, SearchCursor,
@@ -412,7 +412,6 @@ pub struct SavedSearchEntry {
     pub id: i64,
     pub name: String,
     pub query: String,
-    pub profile_id: Option<String>,
     pub unread: i64,
 }
 
@@ -428,15 +427,10 @@ struct PageLoadContext<'a> {
     /// The reader's conversation, which a refresh looks for when its rows
     /// leave it out.
     open: Option<i32>,
-    /// The accounts and folders the mail view shows.
     accounts: &'a [Account],
     folders: &'a [FolderInfo],
     /// The account of local mail, if there is any.
     local_mail: Option<i64>,
-    /// The active profile's accounts, if one is set.
-    profile: Option<&'a [i64]>,
-    /// Every connected account, shown or not.
-    account_count: usize,
 }
 
 /// What a page read is for.
@@ -456,51 +450,9 @@ enum PageRead {
 struct ListRead<'a> {
     grouping: MailGrouping,
     resolved: &'a ScopeResolution,
-    /// The profile's accounts, for a list that covers them all.
-    profile_accounts: Option<&'a [i64]>,
     query: &'a str,
     accounts: &'a [Account],
     sends: &'a [ScheduledSend],
-}
-
-/// Whether the mail view shows `account_id`: every account does unless a
-/// profile, given by its sorted accounts, is active.
-fn profile_shows(profile: Option<&[i64]>, account_id: i64) -> bool {
-    profile.is_none_or(|accounts| accounts.binary_search(&account_id).is_ok())
-}
-
-/// Local mail belongs to no account, so every profile shows it.
-fn with_local_mail(profile: Option<Arc<[i64]>>, local_mail: Option<i64>) -> Option<Arc<[i64]>> {
-    match (profile, local_mail) {
-        (Some(accounts), Some(local)) => match accounts.binary_search(&local) {
-            Ok(_) => Some(accounts),
-            Err(position) => {
-                let mut accounts = accounts.to_vec();
-                accounts.insert(position, local);
-                Some(accounts.into())
-            }
-        },
-        (profile, _) => profile,
-    }
-}
-
-/// Keep the accounts and folders the mail view shows with `profile`.
-fn retain_profile_accounts(
-    profile: Option<&[i64]>,
-    accounts: &mut Vec<Account>,
-    folders: &mut Vec<FolderInfo>,
-) {
-    accounts.retain(|account| profile_shows(profile, account.id));
-    folders.retain(|folder| profile_shows(profile, folder.account_id));
-}
-
-/// Keep shared labels and the labels of accounts shown with `profile`.
-fn retain_profile_labels(profile: Option<&[i64]>, labels: &mut Vec<Label>) {
-    labels.retain(|label| {
-        label
-            .owner_account_id
-            .is_none_or(|owner| profile_shows(profile, owner))
-    });
 }
 
 /// Keep empty snippets explicit in both the mailbox row and the temporary
@@ -544,9 +496,6 @@ pub struct StartFailure {
 pub struct CoreMailSource {
     core: Arc<Core>,
     account_revision: Arc<std::sync::atomic::AtomicU64>,
-    /// The active profile's accounts, sorted; the mail view shows only these.
-    /// `None` shows every account.
-    profile_accounts: Arc<std::sync::Mutex<Option<Arc<[i64]>>>>,
     /// Whether mail lists show conversations or each message on its own.
     grouping: Arc<std::sync::Mutex<MailGrouping>>,
     /// The lists shown oldest first; every other list is newest first.
@@ -575,32 +524,6 @@ impl CoreMailSource {
     pub fn account_revision(&self) -> u64 {
         self.account_revision
             .load(std::sync::atomic::Ordering::Acquire)
-    }
-
-    /// Show only these accounts in the mail view, or every account with
-    /// `None`. Returns whether that changed; pages and counts loaded for the
-    /// previous accounts are then out of date.
-    pub fn set_profile_accounts(&self, accounts: Option<Vec<i64>>) -> bool {
-        let accounts = accounts.map(|mut accounts| {
-            accounts.sort_unstable();
-            accounts.dedup();
-            Arc::<[i64]>::from(accounts)
-        });
-        {
-            let mut current = self
-                .profile_accounts
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if *current == accounts {
-                return false;
-            }
-            *current = accounts;
-        }
-        // After the new accounts are in place: a load that reads the new
-        // revision also reads them.
-        self.account_revision
-            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-        true
     }
 
     /// Show conversations, or each message on its own. Returns whether that
@@ -677,13 +600,6 @@ impl CoreMailSource {
             .map_err(|error| error.to_string())
     }
 
-    fn profile_accounts(&self) -> Option<Arc<[i64]>> {
-        self.profile_accounts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-    }
-
     pub async fn load_local_mail(
         &self,
     ) -> Result<Option<flectar_mail_core::models::LocalMail>, String> {
@@ -750,7 +666,6 @@ impl CoreMailSource {
         Ok(Self {
             core: Arc::new(core),
             account_revision: Arc::default(),
-            profile_accounts: Arc::default(),
             grouping: Arc::default(),
             oldest_first: Arc::new(std::sync::Mutex::new(oldest_first)),
         })
@@ -876,7 +791,6 @@ impl CoreMailSource {
             PageRead::Refresh { open } => (false, false, open),
         };
         let revision = self.account_revision();
-        let profile = self.profile_accounts();
         let mut accounts = self
             .core
             .list_accounts()
@@ -888,9 +802,6 @@ impl CoreMailSource {
             .await
             .map_err(|error| error.to_string())?;
         let local_mail = self.load_local_mail_account().await?;
-        let profile = with_local_mail(profile, local_mail);
-        let account_count = accounts.len();
-        retain_profile_accounts(profile.as_deref(), &mut accounts, &mut folders);
         self.load_page_with_context(PageLoadContext {
             scope,
             query,
@@ -902,8 +813,6 @@ impl CoreMailSource {
             accounts: &accounts,
             folders: &folders,
             local_mail,
-            profile: profile.as_deref(),
-            account_count,
         })
         .await
         .map(|mut page| {
@@ -916,7 +825,6 @@ impl CoreMailSource {
     /// server too, part of one as ordinary read actions. The list is the one
     /// [`Self::load_page`] shows for the scope.
     pub async fn mark_all_read(&self, scope: Scope) -> Result<(), String> {
-        let profile = self.profile_accounts();
         let mut accounts = self
             .core
             .list_accounts()
@@ -928,31 +836,17 @@ impl CoreMailSource {
             .await
             .map_err(|error| error.to_string())?;
         let local_mail = self.load_local_mail_account().await?;
-        let profile = with_local_mail(profile, local_mail);
-        retain_profile_accounts(profile.as_deref(), &mut accounts, &mut folders);
-        let mut labels = self
+        let labels = self
             .core
             .list_labels()
             .await
             .map_err(|error| error.to_string())?;
-        retain_profile_labels(profile.as_deref(), &mut labels);
-        let mut resolved = resolve_scope(scope, &folders, &labels);
-        if resolved
-            .account_id
-            .is_some_and(|account_id| !profile_shows(profile.as_deref(), account_id))
-        {
-            resolved = resolve_scope(Scope::UNIFIED_INBOX, &folders, &labels);
-        }
-        let profile_accounts = profile
-            .as_deref()
-            .filter(|_| resolved.account_id.is_none())
-            .map(<[i64]>::to_vec);
+        let resolved = resolve_scope(scope, &folders, &labels);
         self.core
             .mark_all_read(
                 resolved.view,
                 resolved.split_id,
                 resolved.account_id,
-                profile_accounts,
                 resolved.label_id,
                 resolved.folder_id,
             )
@@ -969,22 +863,22 @@ impl CoreMailSource {
         preferred_scope: Scope,
         limit: i64,
     ) -> Result<(Vec<Account>, Scope, Option<MailPage>), String> {
-        let profile = self.profile_accounts();
         let accounts = self
             .core
             .list_accounts()
             .await
             .map_err(|error| error.to_string())?;
-        let mut shown = accounts.clone();
         let local_mail = self.load_local_mail_account().await?;
-        let profile = with_local_mail(profile, local_mail);
         let (scope, page) = match self.core.list_shown_folders(None).await {
-            Ok(mut folders) => {
-                retain_profile_accounts(profile.as_deref(), &mut shown, &mut folders);
-                let mut labels = self.core.list_labels().await.unwrap_or_default();
-                retain_profile_labels(profile.as_deref(), &mut labels);
-                let scope =
-                    validated_startup_scope(preferred_scope, &shown, &folders, local_mail, &labels);
+            Ok(folders) => {
+                let labels = self.core.list_labels().await.unwrap_or_default();
+                let scope = validated_startup_scope(
+                    preferred_scope,
+                    &accounts,
+                    &folders,
+                    local_mail,
+                    &labels,
+                );
                 let page = self
                     .load_page_with_context(PageLoadContext {
                         scope,
@@ -994,20 +888,15 @@ impl CoreMailSource {
                         backward: false,
                         include_counts: false,
                         open: None,
-                        accounts: &shown,
+                        accounts: &accounts,
                         folders: &folders,
                         local_mail,
-                        profile: profile.as_deref(),
-                        account_count: accounts.len(),
                     })
                     .await
                     .ok();
                 (scope, page)
             }
-            Err(_) => {
-                shown.retain(|account| profile_shows(profile.as_deref(), account.id));
-                (Scope::UNIFIED_INBOX.visible_for(&shown), None)
-            }
+            Err(_) => (Scope::UNIFIED_INBOX.visible_for(&accounts), None),
         };
         Ok((accounts, scope, page))
     }
@@ -1017,7 +906,6 @@ impl CoreMailSource {
     /// list rendering.
     pub async fn load_mail_metadata(&self, scope: Scope) -> Result<MailMetadata, String> {
         let revision = self.account_revision();
-        let profile = self.profile_accounts();
         let mut accounts = self
             .core
             .list_accounts()
@@ -1029,36 +917,16 @@ impl CoreMailSource {
             .await
             .map_err(|error| error.to_string())?;
         let local_mail = self.load_local_mail_account().await?;
-        let profile = with_local_mail(profile, local_mail);
-        retain_profile_accounts(profile.as_deref(), &mut accounts, &mut folders);
-        self.load_mail_metadata_with_context(
-            scope,
-            &accounts,
-            &folders,
-            local_mail,
-            profile.as_deref(),
-        )
-        .await
-        .map(|mut metadata| {
-            metadata.account_revision = revision;
-            metadata
-        })
+        self.load_mail_metadata_with_context(scope, &accounts, &folders, local_mail)
+            .await
+            .map(|mut metadata| {
+                metadata.account_revision = revision;
+                metadata
+            })
     }
 
-    /// The saved searches the sidebar shows with the profile in view, each
-    /// with its unread mail.
+    /// The saved searches the sidebar shows, each with its unread mail.
     pub async fn saved_searches(&self) -> Result<Vec<SavedSearchEntry>, String> {
-        let local_mail = self.load_local_mail_account().await?;
-        let shown = with_local_mail(self.profile_accounts(), local_mail);
-        self.saved_searches_for(shown.as_deref()).await
-    }
-
-    /// The saved searches of the profile in view and those of every profile,
-    /// counted in `shown`, the accounts the view shows, or every account.
-    async fn saved_searches_for(
-        &self,
-        shown: Option<&[i64]>,
-    ) -> Result<Vec<SavedSearchEntry>, String> {
         let settings = self
             .core
             .get_settings()
@@ -1069,17 +937,12 @@ impl CoreMailSource {
         }
         let counts = self
             .core
-            .saved_search_counts(
-                self.grouping() == MailGrouping::Conversations,
-                shown.map(<[i64]>::to_vec),
-            )
+            .saved_search_counts(self.grouping() == MailGrouping::Conversations)
             .await
             .map_err(|error| error.to_string())?;
-        let active = settings.active_mail_profile;
         Ok(settings
             .saved_searches
             .into_iter()
-            .filter(|saved| saved.profile_id.is_none() || saved.profile_id == active)
             .map(|saved| SavedSearchEntry {
                 unread: counts
                     .iter()
@@ -1088,7 +951,6 @@ impl CoreMailSource {
                 id: saved.id,
                 name: saved.name,
                 query: saved.query,
-                profile_id: saved.profile_id,
             })
             .collect())
     }
@@ -1099,10 +961,9 @@ impl CoreMailSource {
         id: Option<i64>,
         name: String,
         query: String,
-        profile_id: Option<String>,
     ) -> Result<(), String> {
         self.core
-            .save_search(id, name, query, profile_id)
+            .save_search(id, name, query)
             .await
             .map(|_| ())
             .map_err(|error| error.to_string())
@@ -1132,15 +993,12 @@ impl CoreMailSource {
         accounts: &[Account],
         folders: &[FolderInfo],
         local_mail: Option<i64>,
-        profile: Option<&[i64]>,
     ) -> Result<MailMetadata, String> {
-        let mut badges = self
+        let badges = self
             .core
             .mailbox_badge_counts(self.grouping())
             .await
             .map_err(|error| error.to_string())?;
-        // Unified totals add up the shown accounts only.
-        badges.retain(|counts| profile_shows(profile, counts.account_id));
         let server_only = server_only_folders(scope, folders);
         let server_only_unread = if server_only.is_empty() {
             0
@@ -1151,7 +1009,7 @@ impl CoreMailSource {
                 .map_err(|error| error.to_string())?
                 .map_or(0, badge)
         };
-        let saved_searches = self.saved_searches_for(profile).await?;
+        let saved_searches = self.saved_searches().await?;
         let folder_refusals = self
             .core
             .folder_refusals()
@@ -1190,18 +1048,15 @@ impl CoreMailSource {
             accounts,
             folders,
             local_mail,
-            profile,
-            account_count,
         } = context;
-        let mut labels = self
+        let labels = self
             .core
             .list_labels()
             .await
             .map_err(|error| error.to_string())?;
-        retain_profile_labels(profile, &mut labels);
         let metadata = if include_counts {
             Some(
-                self.load_mail_metadata_with_context(scope, accounts, folders, local_mail, profile)
+                self.load_mail_metadata_with_context(scope, accounts, folders, local_mail)
                     .await?,
             )
         } else {
@@ -1211,18 +1066,7 @@ impl CoreMailSource {
             .as_ref()
             .map(|metadata| metadata.mailboxes.clone())
             .unwrap_or_else(|| mailbox_entries(accounts, folders, local_mail));
-        let mut resolved = resolve_scope(scope, folders, &labels);
-        // The mailbox of an account the profile leaves out shows the
-        // profile's inbox instead.
-        if resolved
-            .account_id
-            .is_some_and(|account_id| !profile_shows(profile, account_id))
-        {
-            resolved = resolve_scope(Scope::UNIFIED_INBOX, folders, &labels);
-        }
-        // Unified mailboxes, categories and shared labels cover the profile's
-        // accounts; an account's own mailboxes need no more than its id.
-        let profile_accounts = profile.filter(|_| resolved.account_id.is_none());
+        let resolved = resolve_scope(scope, folders, &labels);
         // Search results span folders, so they keep to newest first.
         let order = if query.trim().is_empty() {
             self.order(scope)
@@ -1245,7 +1089,6 @@ impl CoreMailSource {
         let list = ListRead {
             grouping: self.grouping(),
             resolved: &resolved,
-            profile_accounts,
             query,
             accounts,
             sends: &sends,
@@ -1272,7 +1115,7 @@ impl CoreMailSource {
             labels,
             mailboxes,
             next_cursor,
-            account_count,
+            account_count: accounts.len(),
             unified_mailboxes: metadata
                 .map(|metadata| metadata.unified_mailboxes)
                 .unwrap_or_default(),
@@ -1292,7 +1135,6 @@ impl CoreMailSource {
         let ListRead {
             grouping,
             resolved,
-            profile_accounts,
             query,
             accounts,
             sends,
@@ -1301,7 +1143,7 @@ impl CoreMailSource {
         let (rows, next_cursor): (Vec<MailMessage>, _) = match grouping {
             MailGrouping::Messages => {
                 let (rows, next_cursor) = self
-                    .load_message_rows(resolved, profile_accounts, query, cursor, limit, order)
+                    .load_message_rows(resolved, query, cursor, limit, order)
                     .await?;
                 let rows = rows
                     .into_iter()
@@ -1311,7 +1153,7 @@ impl CoreMailSource {
             }
             MailGrouping::Conversations => {
                 let (threads, next_cursor) = self
-                    .load_thread_rows(resolved, profile_accounts, query, cursor, limit, order)
+                    .load_thread_rows(resolved, query, cursor, limit, order)
                     .await?;
                 let rows = threads
                     .into_iter()
@@ -1389,21 +1231,18 @@ impl CoreMailSource {
         };
         // A search lists a row for as long as it matches.
         let query = list.query.trim().to_owned();
-        let (account_id, account_ids) = match list.profile_accounts {
-            Some(accounts) => (None, Some(accounts.to_vec())),
-            None => (list.resolved.account_id, None),
-        };
+        let account_id = list.resolved.account_id;
         let title = list.resolved.title.as_str();
         let row = match list.grouping {
             MailGrouping::Conversations => self
                 .core
-                .search_thread_row(query, account_id, account_ids, i64::from(id), relaxed)
+                .search_thread_row(query, account_id, i64::from(id), relaxed)
                 .await
                 .map_err(|error| error.to_string())?
                 .and_then(|thread| summary_to_message(thread, list.accounts, title)),
             MailGrouping::Messages => self
                 .core
-                .search_message_row(query, account_id, account_ids, i64::from(id), relaxed)
+                .search_message_row(query, account_id, i64::from(id), relaxed)
                 .await
                 .map_err(|error| error.to_string())?
                 .and_then(|message| message_summary_to_message(message, list.accounts, title)),
@@ -1415,7 +1254,6 @@ impl CoreMailSource {
     async fn load_thread_rows(
         &self,
         resolved: &ScopeResolution,
-        profile_accounts: Option<&[i64]>,
         query: &str,
         cursor: Option<MailCursor>,
         limit: i64,
@@ -1432,21 +1270,7 @@ impl CoreMailSource {
                 limit,
                 order,
             };
-            let page = match profile_accounts {
-                Some(accounts) => {
-                    self.core
-                        .list_threads_for_accounts(
-                            resolved.view,
-                            resolved.split_id,
-                            accounts.to_vec(),
-                            resolved.label_id,
-                            resolved.folder_id,
-                            page,
-                        )
-                        .await
-                }
-                None => {
-                    self.core
+            let page = self.core
                         .list_threads(
                             resolved.view,
                             resolved.split_id,
@@ -1456,8 +1280,6 @@ impl CoreMailSource {
                             page,
                         )
                         .await
-                }
-            }
             .map_err(|error| error.to_string())?;
             (page.threads, page.next_cursor.map(MailCursor::Thread))
         } else {
@@ -1470,23 +1292,9 @@ impl CoreMailSource {
                 Some(_) => return Err("this cursor belongs to another list".into()),
             };
             let query = query.trim().to_owned();
-            let page = match profile_accounts {
-                Some(accounts) => {
-                    self.core
-                        .search_chronological_page_for_accounts(
-                            query,
-                            accounts.to_vec(),
-                            cursor,
-                            limit,
-                        )
-                        .await
-                }
-                None => {
-                    self.core
+            let page = self.core
                         .search_chronological_page(query, resolved.account_id, cursor, limit)
                         .await
-                }
-            }
             .map_err(|error| error.to_string())?;
             (page.threads, page.next_cursor.map(MailCursor::Search))
         })
@@ -1497,7 +1305,6 @@ impl CoreMailSource {
     async fn load_message_rows(
         &self,
         resolved: &ScopeResolution,
-        profile_accounts: Option<&[i64]>,
         query: &str,
         cursor: Option<MailCursor>,
         limit: i64,
@@ -1514,21 +1321,7 @@ impl CoreMailSource {
                 limit,
                 order,
             };
-            let page = match profile_accounts {
-                Some(accounts) => {
-                    self.core
-                        .list_messages_for_accounts(
-                            resolved.view,
-                            resolved.split_id,
-                            accounts.to_vec(),
-                            resolved.label_id,
-                            resolved.folder_id,
-                            page,
-                        )
-                        .await
-                }
-                None => {
-                    self.core
+            let page = self.core
                         .list_messages(
                             resolved.view,
                             resolved.split_id,
@@ -1538,8 +1331,6 @@ impl CoreMailSource {
                             page,
                         )
                         .await
-                }
-            }
             .map_err(|error| error.to_string())?;
             return Ok((page.messages, page.next_cursor.map(MailCursor::Message)));
         }
@@ -1549,18 +1340,9 @@ impl CoreMailSource {
             Some(_) => return Err("this cursor belongs to another list".into()),
         };
         let query = query.trim().to_owned();
-        let page = match profile_accounts {
-            Some(accounts) => {
-                self.core
-                    .search_messages_page_for_accounts(query, accounts.to_vec(), cursor, limit)
-                    .await
-            }
-            None => {
-                self.core
+        let page = self.core
                     .search_messages_page(query, resolved.account_id, cursor, limit)
                     .await
-            }
-        }
         .map_err(|error| error.to_string())?;
         Ok((
             page.messages,
@@ -2666,46 +2448,6 @@ impl CoreMailSource {
             settings.workspace_list_pane_width = normalized_workspace_list_pane_width(width)
         })
         .await
-    }
-
-    pub async fn save_mail_profile(
-        &self,
-        profile_id: Option<String>,
-        name: String,
-        color: String,
-    ) -> Result<(Settings, MailProfile), String> {
-        self.core
-            .save_mail_profile(profile_id, name, color)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
-    pub async fn assign_account_profile(
-        &self,
-        account_id: i64,
-        profile_id: Option<String>,
-    ) -> Result<Settings, String> {
-        self.core
-            .assign_account_profile(account_id, profile_id)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
-    pub async fn delete_mail_profile(&self, profile_id: String) -> Result<Settings, String> {
-        self.core
-            .delete_mail_profile(profile_id)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
-    pub async fn set_active_mail_profile(
-        &self,
-        profile_id: Option<String>,
-    ) -> Result<Settings, String> {
-        self.core
-            .set_active_mail_profile(profile_id)
-            .await
-            .map_err(|error| error.to_string())
     }
 
     pub async fn set_show_account_badges(&self, enabled: bool) -> Result<Settings, String> {
@@ -6465,21 +6207,6 @@ mod tests {
     }
 
     #[test]
-    fn every_profile_shows_local_mail() {
-        let profile = Some(Arc::<[i64]>::from(vec![2, 7]));
-        assert_eq!(
-            with_local_mail(profile.clone(), Some(5)).as_deref(),
-            Some(&[2, 5, 7][..])
-        );
-        assert_eq!(
-            with_local_mail(profile.clone(), Some(7)).as_deref(),
-            Some(&[2, 7][..])
-        );
-        assert_eq!(with_local_mail(profile, None).as_deref(), Some(&[2, 7][..]));
-        assert_eq!(with_local_mail(None, Some(5)), None);
-    }
-
-    #[test]
     fn standard_archive_is_the_parent_of_its_complete_folder_tree() {
         let folder = |id, parent_id, name: &str, role: Option<String>, selectable| FolderInfo {
             id,
@@ -6899,154 +6626,6 @@ mod search_pagination_adapter_tests {
             .await
             .unwrap();
         assert!(source.core.oldest_first_lists().await.unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn profile_accounts_limit_pages_search_counts_and_scopes() {
-        let dir = tempfile::tempdir().unwrap();
-        let source = CoreMailSource::start(
-            Paths::for_tests(dir.path()),
-            Arc::new(DevelopmentFileCredentialStore::new(
-                dir.path().join("credentials.json"),
-            )),
-            Arc::new(flectar_mail_core::oauth::redirect::LoopbackRedirectBroker::default()),
-        )
-        .await
-        .unwrap();
-        // Account 1 has threads 1-3 and account 2 threads 11-12, all unread
-        // in their inboxes and matching "needle".
-        source
-            .core
-            .db
-            .write(|conn| {
-                for account in [1_i64, 2] {
-                    conn.execute(
-                        "INSERT INTO accounts (id,email,provider,auth_kind,username,incoming_host,incoming_port,smtp_host,smtp_port,created_at,mail_protocol,settings_json)
-                         VALUES (?1,'fixture'||?1||'@example.test','generic','password','fixture','imap.example.test',993,'smtp.example.test',465,0,'imap','{\"connection\":{\"incomingSecurity\":\"tls\",\"smtpSecurity\":\"tls\"}}')",
-                        [account],
-                    )?;
-                    conn.execute(
-                        "INSERT INTO folders (id,account_id,path,role) VALUES (?1,?1,'INBOX','inbox')",
-                        [account],
-                    )?;
-                }
-                for (account, id) in [(1_i64, 1_i64), (1, 2), (1, 3), (2, 11), (2, 12)] {
-                    conn.execute(
-                        "INSERT INTO threads (id,account_id,subject_norm,last_message_at,message_count,unread_count)
-                         VALUES (?2,?1,'needle',?2,1,1)",
-                        [account, id],
-                    )?;
-                    conn.execute(
-                        "INSERT INTO messages (id,account_id,thread_id,folder_id,uid,subject,from_addr,date,is_read,body_state)
-                         VALUES (?2,?1,?2,?1,?2,'Needle','sender@example.test',?2,0,'cached')",
-                        [account, id],
-                    )?;
-                    flectar_mail_core::db::repo::search::index_message(conn, id)?;
-                }
-                Ok(())
-            })
-            .await
-            .unwrap();
-        let listed = |page: &MailPage| {
-            page.messages
-                .iter()
-                .map(|message| message.id)
-                .collect::<Vec<_>>()
-        };
-        let shown_accounts = |mailboxes: &[MailboxEntry]| {
-            let mut accounts = mailboxes
-                .iter()
-                .map(|mailbox| mailbox.account_id)
-                .collect::<Vec<_>>();
-            accounts.dedup();
-            accounts
-        };
-
-        let all = source
-            .load_page(Scope::UNIFIED_INBOX, "", None, 25, false)
-            .await
-            .unwrap();
-        assert_eq!(listed(&all), vec![12, 11, 3, 2, 1]);
-        assert_eq!(
-            source
-                .load_mail_metadata(Scope::UNIFIED_INBOX)
-                .await
-                .unwrap()
-                .inbox_count,
-            5
-        );
-
-        let revision = source.account_revision();
-        assert!(source.set_profile_accounts(Some(vec![2])));
-        assert!(!source.set_profile_accounts(Some(vec![2, 2])));
-        assert_ne!(
-            source.account_revision(),
-            revision,
-            "older pages are retired"
-        );
-
-        let inbox = source
-            .load_page(Scope::UNIFIED_INBOX, "", None, 25, false)
-            .await
-            .unwrap();
-        assert_eq!(listed(&inbox), vec![12, 11]);
-        assert_eq!(shown_accounts(&inbox.mailboxes), vec![2]);
-        assert_eq!(inbox.account_count, 2, "startup still sees every account");
-        let search = source
-            .load_page(Scope::UNIFIED_INBOX, "needle", None, 25, false)
-            .await
-            .unwrap();
-        assert_eq!(listed(&search), vec![12, 11]);
-        // An account the profile leaves out shows the profile's inbox.
-        let hidden = source
-            .load_page(
-                Scope::Account {
-                    account_id: 1,
-                    mailbox: StandardMailbox::Inbox,
-                },
-                "",
-                None,
-                25,
-                false,
-            )
-            .await
-            .unwrap();
-        assert_eq!(listed(&hidden), vec![12, 11]);
-        let metadata = source
-            .load_mail_metadata(Scope::UNIFIED_INBOX)
-            .await
-            .unwrap();
-        assert_eq!(metadata.inbox_count, 2);
-        assert_eq!(shown_accounts(&metadata.mailboxes), vec![2]);
-
-        // Startup opens a saved mailbox of a hidden account at the shown
-        // account's inbox, but still reports every account.
-        let (accounts, scope, page) = source
-            .load_startup_page(
-                Scope::Account {
-                    account_id: 1,
-                    mailbox: StandardMailbox::Inbox,
-                },
-                25,
-            )
-            .await
-            .unwrap();
-        assert_eq!(accounts.len(), 2);
-        assert_eq!(
-            scope,
-            Scope::Account {
-                account_id: 2,
-                mailbox: StandardMailbox::Inbox,
-            }
-        );
-        assert_eq!(listed(&page.unwrap()), vec![12, 11]);
-
-        assert!(source.set_profile_accounts(None));
-        let all = source
-            .load_page(Scope::UNIFIED_INBOX, "needle", None, 25, false)
-            .await
-            .unwrap();
-        assert_eq!(listed(&all), vec![12, 11, 3, 2, 1]);
     }
 }
 

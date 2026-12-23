@@ -195,7 +195,6 @@ fixture_row!(EmailRow {
     account_id,
     account,
     account_color,
-    account_profile,
     show_account_marker,
     folder,
     sender,
@@ -255,10 +254,7 @@ fixture_row!(AccountRow {
     avatar,
     avatar_small,
     has_avatar,
-    profile_id,
-    profile_name,
-    profile_color,
-    has_profile,
+    marker_color,
     has_account_color,
     username,
     jmap_url,
@@ -301,12 +297,6 @@ fixture_row!(CalendarConnectionRow {
     calendar_count,
     enabled,
     error
-});
-fixture_row!(MailProfileRow {
-    id,
-    name,
-    color,
-    account_count
 });
 fixture_row!(EmailTile { image, y, height });
 
@@ -420,7 +410,6 @@ fn apply(app: &AppWindow) {
     app.set_mail_list_entries(FixtureValue::read(&data["mail_list_entries"]));
     app.set_sidebar_rows(FixtureValue::read(&data["sidebar_rows"]));
     app.set_connected_accounts(FixtureValue::read(&data["connected_accounts"]));
-    app.set_mail_profiles(FixtureValue::read(&data["mail_profiles"]));
     app.global::<ReaderUi>()
         .set_mail_labels(FixtureValue::read(&data["ReaderUi.mail_labels"]));
     app.global::<ReaderUi>()

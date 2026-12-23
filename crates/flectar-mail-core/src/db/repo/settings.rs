@@ -65,8 +65,6 @@ mod tests {
             crate::models::MessageAppearance::System
         );
         assert_eq!(d.custom_theme.light_primary, "#0969DA");
-        assert!(d.mail_profiles.is_empty());
-        assert!(d.active_mail_profile.is_none());
         assert!(!d.show_account_badges);
         assert!(d.download_directory.is_empty());
 
@@ -99,13 +97,6 @@ mod tests {
                 reply_id: None,
             },
         );
-        s.mail_profiles.push(crate::models::MailProfile {
-            id: "work".into(),
-            name: "Work".into(),
-            color: "#3B82F6".into(),
-            account_ids: vec![1, 2],
-        });
-        s.active_mail_profile = Some("work".into());
         s.spelling_enabled = false;
         s.spelling_languages = Some(vec!["en_GB".into(), "de_DE".into()]);
         s.remove_link_tracking = false;
@@ -133,8 +124,6 @@ mod tests {
         assert_eq!(back.custom_theme.light_primary, "#006B7A");
         assert_eq!(back.signature_list.len(), 1);
         assert_eq!(back.signature_list[0].html, "<b>Dean</b>");
-        assert_eq!(back.mail_profiles, s.mail_profiles);
-        assert_eq!(back.active_mail_profile.as_deref(), Some("work"));
         assert!(!back.spelling_enabled);
         assert_eq!(back.spelling_languages, s.spelling_languages);
         assert!(!back.remove_link_tracking);
@@ -186,8 +175,6 @@ mod tests {
         assert_eq!(s.sync_interval_minutes, 5);
         assert!(s.auto_advance);
         assert!(s.auto_labels_enabled);
-        assert!(s.mail_profiles.is_empty());
-        assert!(s.active_mail_profile.is_none());
         assert!(!s.show_account_badges);
         assert!(s.download_directory.is_empty());
     }

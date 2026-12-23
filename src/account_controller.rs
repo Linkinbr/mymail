@@ -125,7 +125,6 @@ pub(super) struct RemovalView {
     scope: Scope,
     query: String,
     limit: i64,
-    profile: Option<Vec<i64>>,
     calendar_month: NaiveDate,
 }
 
@@ -146,7 +145,6 @@ impl RemovalView {
             // Keep a surviving selection reachable after browsing past the
             // first page, including when deleting from a unified scope.
             limit: state.messages.len().max(PAGE_SIZE) as i64,
-            profile: state.profile_accounts.clone(),
             calendar_month,
         }
     }
@@ -166,17 +164,7 @@ pub(super) async fn read_account_removal(
 ) -> AccountRemovalUpdate {
     // Match the selection `reconcile_removed_account` will leave.
     let scope = accounts.map_or(view.scope, |snapshot| {
-        let shown = snapshot
-            .accounts
-            .iter()
-            .filter(|account| {
-                view.profile
-                    .as_ref()
-                    .is_none_or(|accounts| accounts.binary_search(&account.id).is_ok())
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        view.scope.visible_for(&shown)
+        view.scope.visible_for(&snapshot.accounts)
     });
     let (metadata, page) = if removed {
         let (metadata, page) = tokio::join!(
@@ -401,7 +389,6 @@ pub(super) fn apply_connected_accounts(
                 .unwrap_or_default();
             let carddav = carddav_connections.get(&account.id);
             let jmap = jmap_contacts.get(&account.id);
-            let profile = presentation.profile(account.id);
             let (checked_day, checked_at) =
                 account_status::last_checked(account.caught_up_at, &now);
             let (resume_day, resume_at) = if account.sync_state == "throttled" {
@@ -438,16 +425,7 @@ pub(super) fn apply_connected_accounts(
                     .map(|images| slint_image(&images.small))
                     .unwrap_or_default(),
                 has_avatar: avatar.is_some(),
-                profile_id: profile
-                    .map(|profile| profile.id.clone())
-                    .unwrap_or_default()
-                    .into(),
-                profile_name: profile
-                    .map(|profile| profile.name.clone())
-                    .unwrap_or_default()
-                    .into(),
-                profile_color: presentation.marker_color(account.id),
-                has_profile: profile.is_some(),
+                marker_color: presentation.marker_color(account.id),
                 has_account_color: presentation.has_account_color(account.id),
                 username: config.username.clone().into(),
                 jmap_url: config.jmap_url.clone().into(),
@@ -542,37 +520,6 @@ pub(super) fn apply_connected_accounts(
             || accounts
                 .iter()
                 .any(|account| account.mail_protocol == MailProtocol::Pop3),
-    );
-    let known_accounts = accounts
-        .iter()
-        .map(|account| account.id)
-        .collect::<HashSet<_>>();
-    let profile_row = |profile: &MailProfile| MailProfileRow {
-        id: profile.id.clone().into(),
-        name: profile.name.clone().into(),
-        color: parse_marker_color(&profile.color)
-            .unwrap_or_else(|| slint::Color::from_rgb_u8(107, 114, 128)),
-        account_count: i32::try_from(
-            profile
-                .account_ids
-                .iter()
-                .filter(|account_id| known_accounts.contains(account_id))
-                .count(),
-        )
-        .unwrap_or(i32::MAX),
-    };
-    app.set_mail_profiles(ModelRc::new(VecModel::from(
-        presentation
-            .profiles
-            .iter()
-            .map(profile_row)
-            .collect::<Vec<_>>(),
-    )));
-    app.set_active_mail_profile(
-        presentation
-            .active_profile()
-            .map(profile_row)
-            .unwrap_or_default(),
     );
     app.set_show_account_markers(presentation.show_markers);
 }
@@ -681,19 +628,6 @@ pub(super) fn update_connected_accounts(
     accounts: Vec<Account>,
     configs: Vec<AccountConfig>,
 ) {
-    // A new account is in no profile yet: show every account rather than
-    // hide its mail behind the active one.
-    let shows_new_account = {
-        let state = state.borrow();
-        state.profile_accounts.is_some()
-            && !state.connected_accounts.is_empty()
-            && accounts.iter().any(|account| {
-                !state
-                    .connected_accounts
-                    .iter()
-                    .any(|known| known.id == account.id)
-            })
-    };
     let scope_changed = {
         let mut state = state.borrow_mut();
         let previous_urls = state
@@ -734,9 +668,6 @@ pub(super) fn update_connected_accounts(
     }
     refresh_sidebar(state);
     schedule_profile_avatar_fetches(app, state, runtime);
-    if shows_new_account {
-        app.invoke_select_mail_profile("".into());
-    }
 }
 
 /// One account's calendar connections as settings shows them.
@@ -841,9 +772,8 @@ fn set_compose_account(app: &AppWindow, account: Option<&AccountRow>) {
 }
 
 /// New mail starts from the account Settings names (#571), else from the
-/// account whose mailbox, folder or label the mail view shows, else from an
-/// account the view shows, so writing from a profile sends from one of its
-/// accounts.
+/// account whose mailbox, folder or label the mail view shows. Otherwise the
+/// account it started from last stays.
 pub(super) fn prefer_shown_compose_account(app: &AppWindow, state: &InboxState) {
     let rows = connected_account_rows(app);
     let sending = |id: i64| {
@@ -852,18 +782,8 @@ pub(super) fn prefer_shown_compose_account(app: &AppWindow, state: &InboxState) 
     };
     let chosen = sending(i64::from(app.get_new_mail_account()))
         .or_else(|| state.scope_account().and_then(sending));
-    if let Some(account) = chosen {
-        if account.id != app.get_compose_account_id() {
-            set_compose_account(app, Some(account));
-        }
-        return;
-    }
-    if state.shows_account(i64::from(app.get_compose_account_id())) {
-        return;
-    }
-    if let Some(account) = rows
-        .iter()
-        .find(|account| state.shows_account(i64::from(account.id)) && !account.receive_only)
+    if let Some(account) = chosen
+        && account.id != app.get_compose_account_id()
     {
         set_compose_account(app, Some(account));
     }

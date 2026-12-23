@@ -8,7 +8,7 @@
 use super::*;
 use flectar_mail_core::models::CustomTheme;
 
-/// Account colors, short names, profiles and mail-list markers.
+/// Account colors, short names and mail-list markers.
 pub(super) fn apply_account_presentation_settings(
     app: &AppWindow,
     state: &Rc<RefCell<InboxState>>,
@@ -18,8 +18,6 @@ pub(super) fn apply_account_presentation_settings(
     state.borrow_mut().account_presentation = AccountPresentationSettings::from_settings(settings);
     refresh_connected_accounts(app, state);
     refresh_rows_only(app, state, runtime);
-    // A profile change can change which accounts the mail view shows.
-    app.invoke_mail_profile_changed();
 }
 
 /// Persists the download location and only then reflects it in the UI, so a
@@ -1132,122 +1130,6 @@ pub(super) fn register_settings_preference_callbacks(
     });
 
     let app_weak = app.as_weak();
-    let state_for_profiles = Rc::clone(state);
-    let runtime_for_profiles = runtime.clone();
-    app.on_save_mail_profile(move |profile_id, name, color| {
-        let Some(app) = app_weak.upgrade() else {
-            return Default::default();
-        };
-        let Some(core) = state_for_profiles.borrow().core.clone() else {
-            app.set_sync_status(UiMessage::plain("Profile changes require local mail data."));
-            return Default::default();
-        };
-        let profile_id = (!profile_id.trim().is_empty()).then(|| profile_id.to_string());
-        let (mut settings, profile) = match runtime_for_profiles.block_on(core.save_mail_profile(
-            profile_id,
-            name.to_string(),
-            theme::color_to_hex(color),
-        )) {
-            Ok(saved) => saved,
-            Err(error) => {
-                app.set_sync_status(UiMessage::detail("Could not save profile: {}", error));
-                return Default::default();
-            }
-        };
-        // The editor's checked accounts become the profile's accounts.
-        let members = app.get_profile_members();
-        let mut failure = None;
-        for member in members.iter() {
-            let account_id = i64::from(member.id);
-            let in_profile = profile.account_ids.contains(&account_id);
-            let assignment = match (member.checked, in_profile) {
-                (true, false) => Some(profile.id.clone()),
-                (false, true) => None,
-                _ => continue,
-            };
-            match runtime_for_profiles.block_on(core.assign_account_profile(account_id, assignment))
-            {
-                Ok(updated) => settings = updated,
-                Err(error) => failure = Some(error),
-            }
-        }
-        apply_account_presentation_settings(
-            &app,
-            &state_for_profiles,
-            &runtime_for_profiles,
-            &settings,
-        );
-        match failure {
-            Some(error) => app.set_sync_status(UiMessage::detail(
-                "Could not update account profile: {}",
-                error,
-            )),
-            None => app.set_sync_status(UiMessage::plain("Profile saved.")),
-        }
-        profile.id.into()
-    });
-
-    let app_weak = app.as_weak();
-    app.on_prepare_profile_members(move |profile_id, checked_account| {
-        let Some(app) = app_weak.upgrade() else {
-            return;
-        };
-        let rows = connected_account_rows(&app)
-            .into_iter()
-            .map(|account| {
-                let member = !profile_id.is_empty() && account.profile_id == profile_id;
-                ProfileMemberRow {
-                    id: account.id,
-                    name: account.name,
-                    email: account.email,
-                    initials: account.initials,
-                    avatar_tone: account.avatar_tone,
-                    avatar: account.avatar_small,
-                    has_avatar: account.has_avatar,
-                    other_profile: if member {
-                        Default::default()
-                    } else {
-                        account.profile_name
-                    },
-                    checked: member || account.id == checked_account,
-                }
-            })
-            .collect::<Vec<_>>();
-        app.set_profile_members(ModelRc::new(VecModel::from(rows)));
-    });
-
-    let app_weak = app.as_weak();
-    let state_for_profile_assignment = Rc::clone(state);
-    let runtime_for_profile_assignment = runtime.clone();
-    app.on_assign_account_profile(move |account_id, profile_id| {
-        let Some(app) = app_weak.upgrade() else {
-            return;
-        };
-        let Some(core) = state_for_profile_assignment.borrow().core.clone() else {
-            app.set_sync_status(UiMessage::plain("Profile changes require local mail data."));
-            return;
-        };
-        let profile_id = (!profile_id.trim().is_empty()).then(|| profile_id.to_string());
-        match runtime_for_profile_assignment
-            .block_on(core.assign_account_profile(i64::from(account_id), profile_id))
-        {
-            Ok(settings) => {
-                apply_account_presentation_settings(
-                    &app,
-                    &state_for_profile_assignment,
-                    &runtime_for_profile_assignment,
-                    &settings,
-                );
-                app.set_sync_status(UiMessage::plain("Account profile updated."));
-            }
-            Err(error) => app.set_sync_status(UiMessage::detail(
-                "Could not update account profile: {}",
-                error,
-            )),
-        }
-    });
-
-    let app_weak = app.as_weak();
     let state_for_account_color = Rc::clone(state);
     let runtime_for_account_color = runtime.clone();
     app.on_save_account_color(move |account_id, color, generated| {
@@ -1277,59 +1159,6 @@ pub(super) fn register_settings_preference_callbacks(
                 "Could not update account color: {}",
                 error,
             )),
-        }
-    });
-
-    let app_weak = app.as_weak();
-    let state_for_active_profile = Rc::clone(state);
-    let runtime_for_active_profile = runtime.clone();
-    app.on_select_mail_profile(move |profile_id| {
-        let Some(app) = app_weak.upgrade() else {
-            return;
-        };
-        let Some(core) = state_for_active_profile.borrow().core.clone() else {
-            app.set_sync_status(UiMessage::plain("Profile changes require local mail data."));
-            return;
-        };
-        let profile_id = (!profile_id.trim().is_empty()).then(|| profile_id.to_string());
-        match runtime_for_active_profile.block_on(core.set_active_mail_profile(profile_id)) {
-            Ok(settings) => apply_account_presentation_settings(
-                &app,
-                &state_for_active_profile,
-                &runtime_for_active_profile,
-                &settings,
-            ),
-            Err(error) => {
-                app.set_sync_status(UiMessage::detail("Could not switch profile: {}", error))
-            }
-        }
-    });
-
-    let app_weak = app.as_weak();
-    let state_for_profile_delete = Rc::clone(state);
-    let runtime_for_profile_delete = runtime.clone();
-    app.on_delete_mail_profile(move |profile_id| {
-        let Some(app) = app_weak.upgrade() else {
-            return;
-        };
-        let Some(core) = state_for_profile_delete.borrow().core.clone() else {
-            app.set_sync_status(UiMessage::plain("Profile changes require local mail data."));
-            return;
-        };
-        match runtime_for_profile_delete.block_on(core.delete_mail_profile(profile_id.to_string()))
-        {
-            Ok(settings) => {
-                apply_account_presentation_settings(
-                    &app,
-                    &state_for_profile_delete,
-                    &runtime_for_profile_delete,
-                    &settings,
-                );
-                app.set_sync_status(UiMessage::plain("Profile deleted."));
-            }
-            Err(error) => {
-                app.set_sync_status(UiMessage::detail("Could not delete profile: {}", error))
-            }
         }
     });
 

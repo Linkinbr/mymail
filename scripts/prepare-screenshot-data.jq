@@ -67,11 +67,8 @@ def event_defaults:
     .mail_protocol = (.mail_protocol // "")
     | .custom_name = (.custom_name // "")
     | .default_name = (.default_name // .email)
-    | .profile_id = (if .id == 2 then "support" else "work" end)
-    | .profile_name = (if .id == 2 then "Support" else "Work" end)
-    | .profile_color = (if .id == 2 then "#ea580c" else "#8b5cf6" end)
-    | .has_profile = true
-    | .has_account_color = false
+    | .marker_color = (if .id == 2 then "#ea580c" else "#8b5cf6" end)
+    | .has_account_color = true
     | .jmap_url = (.jmap_url // "")
     | .ews_url = (.ews_url // "")
     | .incoming_security = (.incoming_security // "tls")
@@ -116,10 +113,6 @@ def event_defaults:
 | .calendar_month_days |= map(.events |= map(event_defaults))
 | .calendar_week_days |= map(.events |= map(event_defaults))
 | .calendar_agenda_rows |= map(if .event then .event |= event_defaults else . end)
-| .mail_profiles = [
-    {"id": "work", "name": "Work", "color": "#8b5cf6", "account_count": 1},
-    {"id": "support", "name": "Support", "color": "#ea580c", "account_count": 1}
-  ]
 | .sidebar_rows |= map(
     .show_row = true
     | .mailbox.avatar_tone = (.mailbox.avatar_tone // -1)
@@ -184,7 +177,6 @@ def event_defaults:
     | .checked = (.checked // false)
     | .account_id = (if .account == "Flectar Support" then 2 else 1 end)
     | .account_color = (if .account == "Flectar Support" then "#ea580c" else "#8b5cf6" end)
-    | .account_profile = (if .account == "Flectar Support" then "Support" else "Work" end)
     | .show_account_marker = $show_account_markers
     | .labels |= map(
         .account_id = (.account_id // -1)

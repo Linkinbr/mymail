@@ -176,7 +176,7 @@ fn check(draft: AccountDraft) -> std::result::Result<Checked, (String, CoreError
     let color = draft
         .color
         .as_deref()
-        .and_then(|color| crate::normalize_mail_profile_color(color).ok());
+        .and_then(|color| crate::normalize_color(color).ok());
     let signatures = draft
         .signatures
         .iter()

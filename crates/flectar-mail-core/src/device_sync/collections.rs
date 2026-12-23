@@ -1,7 +1,7 @@
 //! What syncs, and how the app's items become records and back.
 //!
 //! Each item is one record. Accounts carry their per-account preferences;
-//! preferences, signatures, profiles and blocked senders are named records
+//! preferences, signatures and blocked senders are named records
 //! (their record ids derive from their key, so two devices that block the
 //! same sender write the same record), templates are records under their own
 //! sync id, and each device describes itself in a `device` record under its
@@ -14,8 +14,8 @@ use super::store::{Incoming, body_hash, set_local_hash};
 use crate::db::repo;
 use crate::error::Result;
 use crate::models::{
-    AccountSettings, MailProfile, MailProtocol, PortableAccountConfig, Settings, Signature,
-    SignatureDefaults, clean_account_name,
+    AccountSettings, MailProtocol, PortableAccountConfig, Settings, Signature, SignatureDefaults,
+    clean_account_name,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
@@ -24,7 +24,6 @@ use std::collections::{BTreeMap, HashMap};
 pub(crate) const PREF: &str = "pref";
 pub(crate) const ACCOUNT: &str = "account";
 pub(crate) const SIGNATURE: &str = "signature";
-pub(crate) const PROFILE: &str = "profile";
 pub(crate) const DEVICE: &str = "device";
 pub(crate) const TEMPLATE: &str = "template";
 pub(crate) const SIGN_IN: &str = "signin";
@@ -46,9 +45,7 @@ const MAX_BODY_BYTES: usize = 250 * 1024;
 /// this device leaves them alone until it updates.
 pub(crate) fn schema(collection: &str) -> Option<u32> {
     match collection {
-        PREF | ACCOUNT | SIGNATURE | PROFILE | DEVICE | TEMPLATE | SIGN_IN | BLOCK | APP_KEYS => {
-            Some(1)
-        }
+        PREF | ACCOUNT | SIGNATURE | DEVICE | TEMPLATE | SIGN_IN | BLOCK | APP_KEYS => Some(1),
         _ => None,
     }
 }
@@ -131,11 +128,10 @@ pub(crate) const SYNCED_PREFERENCES: &[&str] = &[
 ];
 
 /// Settings that become records besides the synced preferences: signatures,
-/// profiles, and what each account carries.
+/// and what each account carries.
 const SYNCED_SETTINGS: &[&str] = &[
     "signatureList",
     "signatureDefaults",
-    "mailProfiles",
     "accountColors",
     "accountThemes",
 ];
@@ -178,10 +174,6 @@ pub(crate) fn signature_name(id: &str) -> String {
     format!("{SIGNATURE}:{id}")
 }
 
-pub(crate) fn profile_name(id: &str) -> String {
-    format!("{PROFILE}:{id}")
-}
-
 /// A blocked sender's name: its address, in the form the block list keeps.
 pub(crate) fn block_name(address: &str) -> String {
     format!("{BLOCK}:{address}")
@@ -199,7 +191,6 @@ pub(crate) fn names_needed(settings: &Settings, blocked: &[String]) -> Vec<Strin
                 .iter()
                 .map(|s| signature_name(&s.id)),
         )
-        .chain(settings.mail_profiles.iter().map(|p| profile_name(&p.id)))
         .chain(blocked.iter().map(|address| block_name(address)))
         .collect()
 }
@@ -385,34 +376,6 @@ pub(crate) fn snapshot(
         );
     }
 
-    for profile in &settings.mail_profiles {
-        let Some(id) = names.get(&profile_name(&profile.id)) else {
-            continue;
-        };
-        let accounts = profile_accounts(
-            mirror
-                .get(&id)
-                .and_then(|mirrored| mirrored.content.entry()),
-            profile
-                .account_ids
-                .iter()
-                .filter_map(|account| ids.by_local.get(account)),
-            &ids,
-        );
-        records.insert(
-            id,
-            entry(
-                PROFILE,
-                json!({
-                    "id": profile.id,
-                    "name": profile.name,
-                    "color": profile.color,
-                    "accounts": accounts,
-                }),
-            ),
-        );
-    }
-
     for (sync_id, body) in template_bodies(conn)? {
         if let Some(id) = unhex(&sync_id) {
             records.insert(id, entry(TEMPLATE, body));
@@ -515,34 +478,6 @@ fn template_bodies(conn: &Connection) -> Result<Vec<(String, Value)>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// A profile's accounts by sync id: the ones this device has, plus the
-/// mirrored record's accounts it does not have yet, so applying a profile
-/// before all its accounts arrived never takes them out of it. Keeps the
-/// mirrored order, so an unchanged profile reproduces the mirrored body.
-fn profile_accounts<'a>(
-    mirrored: Option<&Entry>,
-    local: impl Iterator<Item = &'a String>,
-    ids: &AccountIds,
-) -> Vec<String> {
-    let local: Vec<&str> = local.map(String::as_str).collect();
-    let mut accounts: Vec<String> = mirrored
-        .filter(|entry| entry.collection == PROFILE)
-        .and_then(|entry| entry.body.get("accounts"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|account| !ids.by_sync.contains_key(*account) || local.contains(account))
-        .map(str::to_owned)
-        .collect();
-    for account in local {
-        if !accounts.iter().any(|kept| kept == account) {
-            accounts.push(account.to_owned());
-        }
-    }
-    accounts
-}
-
 /// Work the app must do after the transaction that applied records.
 #[derive(Debug, Clone)]
 pub(crate) enum FollowUp {
@@ -588,7 +523,7 @@ fn readable(entry: &Entry) -> bool {
 fn order(collection: &str, deleted: bool) -> (u8, bool) {
     let rank = match collection {
         ACCOUNT => 0,
-        PREF | SIGNATURE | PROFILE | TEMPLATE | BLOCK => 1,
+        PREF | SIGNATURE | TEMPLATE | BLOCK => 1,
         _ => 2,
     };
     (rank, deleted)
@@ -792,52 +727,6 @@ fn apply_put(
             {
                 Some(existing) => *existing = signature,
                 None => settings.signature_list.push(signature),
-            }
-            Ok(Outcome::Applied)
-        }
-        PROFILE => {
-            let ids = account_ids(conn)?;
-            let (Some(profile_id), Some(name), Some(color)) = (
-                entry.body.get("id").and_then(Value::as_str),
-                entry.body.get("name").and_then(Value::as_str),
-                entry.body.get("color").and_then(Value::as_str),
-            ) else {
-                return Ok(Outcome::Ignored);
-            };
-            let account_ids: Vec<i64> = entry
-                .body
-                .get("accounts")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|account| ids.by_sync.get(account.as_str()?).copied())
-                .collect();
-            let mut profile = MailProfile {
-                id: profile_id.to_owned(),
-                name: name.to_owned(),
-                color: color.to_owned(),
-                account_ids,
-            };
-            if joining(conn)? {
-                adopt_profile_twin(settings, &mut profile);
-            }
-            // An account belongs to one profile at most.
-            for other in settings
-                .mail_profiles
-                .iter_mut()
-                .filter(|p| p.id != profile.id)
-            {
-                other
-                    .account_ids
-                    .retain(|account| !profile.account_ids.contains(account));
-            }
-            match settings
-                .mail_profiles
-                .iter_mut()
-                .find(|existing| existing.id == profile.id)
-            {
-                Some(existing) => *existing = profile,
-                None => settings.mail_profiles.push(profile),
             }
             Ok(Outcome::Applied)
         }
@@ -1164,38 +1053,6 @@ fn adopt_signature_twin(settings: &mut Settings, signature: &Signature) {
     }
 }
 
-/// Joining a group, the profile of the same name made here becomes the
-/// group's: it takes the group's id and keeps its own accounts too.
-fn adopt_profile_twin(settings: &mut Settings, profile: &mut MailProfile) {
-    if settings
-        .mail_profiles
-        .iter()
-        .any(|existing| existing.id == profile.id)
-    {
-        return;
-    }
-    let name = profile.name.trim().to_lowercase();
-    let Some(twin) = settings
-        .mail_profiles
-        .iter_mut()
-        .find(|existing| existing.name.trim().to_lowercase() == name)
-    else {
-        return;
-    };
-    let old = std::mem::replace(&mut twin.id, profile.id.clone());
-    for account in &twin.account_ids {
-        if !profile.account_ids.contains(account) {
-            profile.account_ids.push(*account);
-        }
-    }
-    if settings.active_mail_profile.as_deref() == Some(old.as_str()) {
-        settings.active_mail_profile = Some(profile.id.clone());
-    }
-}
-
-/// Take on a reply reminder another device set or moved. It is kept before
-/// its message arrives here, and its conversation comes back then if nobody
-/// replied.
 /// Another device's password or sign-in: kept sealed until the install step
 /// moves it into the credential store (sign_ins.rs).
 /// A sender blocked on another device: this device turns away what they
@@ -1387,16 +1244,6 @@ fn apply_delete(
                 }
             }
         }
-        PROFILE => {
-            if let Some(profile_id) = previous.body.get("id").and_then(Value::as_str) {
-                settings
-                    .mail_profiles
-                    .retain(|profile| profile.id != profile_id);
-                if settings.active_mail_profile.as_deref() == Some(profile_id) {
-                    settings.active_mail_profile = None;
-                }
-            }
-        }
         TEMPLATE => {
             conn.execute("DELETE FROM snippets WHERE sync_id = ?1", params![hex(id)])?;
         }
@@ -1533,39 +1380,6 @@ mod tests {
             super::super::store::track(&conn, &BTreeMap::new(), &clock).unwrap(),
             0
         );
-    }
-
-    #[test]
-    fn profiles_keep_accounts_this_device_does_not_have_yet() {
-        let conn = testutil::conn();
-        let known = "aa".repeat(16);
-        let missing = "bb".repeat(16);
-        let local = account(&conn, "me@example.com", &known);
-        let mut settings = repo::settings::get(&conn).unwrap();
-        settings.mail_profiles.push(MailProfile {
-            id: "profile-1".into(),
-            name: "Work".into(),
-            color: "#8b5cf6".into(),
-            account_ids: vec![local],
-        });
-        repo::settings::set(&conn, &settings).unwrap();
-        let profile = [3u8; 16];
-        let mut names = Names::default();
-        names.insert(profile_name("profile-1"), profile);
-        let mut mirror = BTreeMap::new();
-        mirror.insert(
-            profile,
-            Version {
-                stamp: test_stamp(),
-                content: Content::Entry(entry(
-                    PROFILE,
-                    json!({"id": "profile-1", "name": "Work", "color": "#8b5cf6",
-                           "accounts": [missing, known]}),
-                )),
-            },
-        );
-        let records = snapshot(&conn, &names, &mirror, ([1; 16], json!({}))).unwrap();
-        assert_eq!(records[&profile].body["accounts"], json!([missing, known]));
     }
 
     /// Versions before shared mailboxes leave their records alone, and
@@ -2003,13 +1817,6 @@ mod tests {
                 reply_id: None,
             },
         );
-        settings.mail_profiles.push(MailProfile {
-            id: "my-work".into(),
-            name: "Work".into(),
-            color: "#8b5cf6".into(),
-            account_ids: vec![account_id],
-        });
-        settings.active_mail_profile = Some("my-work".into());
         repo::settings::set(&conn, &settings).unwrap();
 
         let group_template = "cd".repeat(16);
@@ -2028,14 +1835,6 @@ mod tests {
                     SIGNATURE,
                     json!({"id": "theirs", "account": "e".repeat(32), "name": "Work",
                            "html": html}),
-                ),
-            ),
-            (
-                [8; 16],
-                entry(
-                    PROFILE,
-                    json!({"id": "their-work", "name": "work", "color": "#8b5cf6",
-                           "accounts": []}),
                 ),
             ),
         ]);
@@ -2063,10 +1862,6 @@ mod tests {
                 .as_deref(),
             Some("theirs")
         );
-        assert_eq!(settings.mail_profiles.len(), 1);
-        assert_eq!(settings.mail_profiles[0].id, "their-work");
-        assert_eq!(settings.mail_profiles[0].account_ids, [account_id]);
-        assert_eq!(settings.active_mail_profile.as_deref(), Some("their-work"));
     }
 
     #[test]

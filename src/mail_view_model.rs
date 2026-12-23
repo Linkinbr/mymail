@@ -1387,7 +1387,6 @@ pub(super) fn same_email_row(a: &EmailRow, b: &EmailRow) -> bool {
         && a.account_id == b.account_id
         && a.account == b.account
         && a.account_color == b.account_color
-        && a.account_profile == b.account_profile
         && a.show_account_marker == b.show_account_marker
         && a.folder == b.folder
         && a.sender == b.sender
@@ -1430,16 +1429,11 @@ pub(super) fn make_rows<M: std::borrow::Borrow<MailMessage>>(
             let favicons = favicon_icons.get(&email.domain);
             let favicon = favicons.map(|icons| slint_image(&icons.regular));
             let favicon_small = favicons.map(|icons| slint_image(&icons.small));
-            let profile = account_presentation.profile(email.account_id);
             EmailRow {
                 id: email.id,
                 account_id: i32::try_from(email.account_id).unwrap_or(-1),
                 account: email.account.as_str().into(),
                 account_color: account_presentation.marker_color(email.account_id),
-                account_profile: profile
-                    .map(|profile| profile.name.clone())
-                    .unwrap_or_default()
-                    .into(),
                 show_account_marker: account_presentation.show_markers,
                 folder: email.folder.clone().into(),
                 sender: email.sender.clone().into(),
@@ -2698,19 +2692,12 @@ mod tests {
     }
 
     #[test]
-    fn mail_rows_use_the_assigned_profile_color_and_name() {
+    fn mail_rows_use_the_account_color_and_name() {
         let mut email = message(1);
         email.account = "Client".into();
         let presentation = AccountPresentationSettings {
-            profiles: vec![MailProfile {
-                id: "work".into(),
-                name: "Work".into(),
-                color: "#EA580C".into(),
-                account_ids: vec![1],
-            }],
-            active_profile: None,
             show_markers: true,
-            account_colors: HashMap::new(),
+            account_colors: HashMap::from([("1".to_owned(), "#EA580C".to_owned())]),
         };
 
         let rows = make_rows(
@@ -2723,7 +2710,6 @@ mod tests {
         );
 
         assert_eq!(rows[0].account, "Client");
-        assert_eq!(rows[0].account_profile, "Work");
         assert_eq!(
             rows[0].account_color,
             slint::Color::from_rgb_u8(0xea, 0x58, 0x0c)

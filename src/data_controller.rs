@@ -21,15 +21,6 @@ const STORAGE_ATTACHMENTS: usize = 1;
 const STORAGE_DATABASES: usize = 2;
 const STORAGE_OTHER: usize = 3;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PortableMailProfile {
-    name: String,
-    color: String,
-    #[serde(default)]
-    account_emails: Vec<String>,
-}
-
 fn portable_account_colors(
     backup: &serde_json::Value,
     imported_emails: &HashSet<String>,
@@ -64,69 +55,6 @@ fn portable_account_colors(
         }
     }
     Ok(Some(normalized))
-}
-
-fn portable_mail_profiles(
-    backup: &serde_json::Value,
-    imported_emails: &HashSet<String>,
-) -> Result<Option<Vec<PortableMailProfile>>, String> {
-    let Some(value) = backup
-        .get("preferences")
-        .and_then(|preferences| preferences.get("mailProfiles"))
-    else {
-        return Ok(None);
-    };
-    let profiles = serde_json::from_value::<Vec<PortableMailProfile>>(value.clone())
-        .map_err(|error| format!("invalid profile data: {error}"))?;
-    if profiles.len() > 50 {
-        return Err("backup contains more than 50 profiles".into());
-    }
-    let mut assigned_emails = HashSet::new();
-    let mut profile_names = HashSet::new();
-    for profile in &profiles {
-        let profile_name = profile.name.trim();
-        if profile_name.is_empty()
-            || profile_name.chars().count() > 48
-            || profile_name.chars().any(char::is_control)
-        {
-            return Err("backup contains an invalid profile name".into());
-        }
-        let valid_color = profile.color.len() == 7
-            && profile.color.starts_with('#')
-            && profile.color[1..]
-                .bytes()
-                .all(|byte| byte.is_ascii_hexdigit());
-        if !valid_color {
-            return Err(format!("profile {profile_name:?} has an invalid color"));
-        }
-        if !profile_names.insert(profile_name.to_ascii_lowercase()) {
-            return Err(format!(
-                "backup contains more than one profile named {:?}",
-                profile.name
-            ));
-        }
-        if profile.account_emails.len() > 100 {
-            return Err(format!(
-                "profile {:?} contains more than 100 accounts",
-                profile.name
-            ));
-        }
-        for email in &profile.account_emails {
-            let email = email.trim().to_ascii_lowercase();
-            if !imported_emails.contains(&email) {
-                return Err(format!(
-                    "profile {:?} references an account outside the backup",
-                    profile.name
-                ));
-            }
-            if !assigned_emails.insert(email.clone()) {
-                return Err(format!(
-                    "account {email:?} is assigned to more than one profile"
-                ));
-            }
-        }
-    }
-    Ok(Some(profiles))
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -605,8 +533,8 @@ fn receipt_eagerness(policy: flectar_mail_core::models::ReadReceiptPolicy) -> u8
     }
 }
 
-/// Restores a Flectar Mail account backup: account settings, profiles,
-/// colors, and preferences. Existing accounts are kept unchanged.
+/// Restores a Flectar Mail account backup: account settings, colors
+/// and preferences. Existing accounts are kept unchanged.
 pub(super) fn restore_account_backup(
     app: &AppWindow,
     bytes: &[u8],
@@ -648,9 +576,6 @@ pub(super) fn restore_account_backup(
             .iter()
             .map(|config| config.email.trim().to_ascii_lowercase())
             .collect::<HashSet<_>>();
-        let portable_profiles = portable_mail_profiles(&backup, &imported_emails)?;
-        let has_portable_profiles = portable_profiles.is_some();
-        let portable_profiles = portable_profiles.unwrap_or_default();
         let portable_colors = portable_account_colors(&backup, &imported_emails)?;
         let has_portable_colors = portable_colors.is_some();
         let portable_colors = portable_colors.unwrap_or_default();
@@ -699,33 +624,6 @@ pub(super) fn restore_account_backup(
                 }
             }
         }
-        if has_portable_profiles {
-            for email in &imported_emails {
-                if let Some(account_id) = account_for(email) {
-                    runtime.block_on(core.assign_account_profile(account_id, None))?;
-                }
-            }
-        }
-        for profile in portable_profiles {
-            let current = runtime.block_on(core.load_settings())?;
-            let existing_id = current
-                .mail_profiles
-                .iter()
-                .find(|candidate| candidate.name.eq_ignore_ascii_case(profile.name.trim()))
-                .map(|candidate| candidate.id.clone());
-            let (_, saved) = runtime.block_on(core.save_mail_profile(
-                existing_id,
-                profile.name,
-                profile.color,
-            ))?;
-            for email in profile.account_emails {
-                if let Some(account_id) = account_for(&email) {
-                    runtime.block_on(
-                        core.assign_account_profile(account_id, Some(saved.id.clone())),
-                    )?;
-                }
-            }
-        }
         let settings = runtime.block_on(core.load_settings())?;
         let restore = BackupRestore {
             imported,
@@ -737,8 +635,6 @@ pub(super) fn restore_account_backup(
 
     let (restore, settings, accounts, configs) = result?;
     state.borrow_mut().account_presentation = AccountPresentationSettings::from_settings(&settings);
-    // Imported profiles can change which accounts the mail view shows.
-    app.invoke_mail_profile_changed();
     update_connected_accounts(app, state, runtime, accounts, configs);
     refresh_rows_only(app, state, runtime);
     apply_settings(app, state, runtime, &settings, SettingsChange::Replaced);
@@ -1340,19 +1236,6 @@ pub(super) fn register_data_management_callbacks(
             .as_ref()
             .and_then(|core| runtime_for_backup.block_on(core.load_settings()).ok())
             .map(|settings| {
-                let mail_profiles = settings
-                    .mail_profiles
-                    .iter()
-                    .map(|profile| PortableMailProfile {
-                        name: profile.name.clone(),
-                        color: profile.color.clone(),
-                        account_emails: configs
-                            .iter()
-                            .filter(|account| profile.account_ids.contains(&account.id))
-                            .map(|account| account.email.clone())
-                            .collect(),
-                    })
-                    .collect::<Vec<_>>();
                 let account_colors = configs
                     .iter()
                     .filter_map(|account| {
@@ -1403,8 +1286,7 @@ pub(super) fn register_data_management_callbacks(
                     "startMinimized": settings.starts_minimized(),
                     "windowFrame": settings.window_frame,
                     "showAccountMarkers": settings.show_account_badges,
-                    "accountColors": account_colors,
-                    "mailProfiles": mail_profiles
+                    "accountColors": account_colors
                 })
             })
             .unwrap_or_else(|| serde_json::json!({}));
@@ -1651,7 +1533,6 @@ pub(super) fn register_data_management_callbacks(
                         state.connected_accounts.clear();
                         state.account_configs.clear();
                         state.account_presentation = AccountPresentationSettings::default();
-                        let _ = state.sync_profile_accounts();
                         state.calendar_connections.clear();
                         state.messages.clear();
                         state.mailboxes.clear();
@@ -2048,43 +1929,6 @@ mod tests {
         assert_eq!(format_storage_size(1536), "1.5 KB");
         assert_eq!(format_storage_size(3 * 1024 * 1024), "3.0 MB");
         assert_eq!(format_storage_size(5 * 1024 * 1024 * 1024), "5.00 GB");
-    }
-
-    #[test]
-    fn portable_profiles_distinguish_legacy_backups_from_explicit_unassignment() {
-        let emails = HashSet::from(["alice@example.org".to_owned()]);
-        let legacy = serde_json::json!({ "preferences": {} });
-        assert!(portable_mail_profiles(&legacy, &emails).unwrap().is_none());
-
-        let explicit_empty = serde_json::json!({
-            "preferences": { "mailProfiles": [] }
-        });
-        assert_eq!(
-            portable_mail_profiles(&explicit_empty, &emails)
-                .unwrap()
-                .unwrap()
-                .len(),
-            0
-        );
-    }
-
-    #[test]
-    fn portable_profiles_reject_cross_backup_and_duplicate_membership() {
-        let emails = HashSet::from(["alice@example.org".to_owned(), "bob@example.org".to_owned()]);
-        let duplicate = serde_json::json!({
-            "preferences": { "mailProfiles": [
-                { "name": "Work", "color": "#3B82F6", "accountEmails": ["alice@example.org"] },
-                { "name": "Personal", "color": "#EA580C", "accountEmails": ["ALICE@example.org"] }
-            ] }
-        });
-        assert!(portable_mail_profiles(&duplicate, &emails).is_err());
-
-        let outside = serde_json::json!({
-            "preferences": { "mailProfiles": [
-                { "name": "Work", "color": "#3B82F6", "accountEmails": ["mallory@example.org"] }
-            ] }
-        });
-        assert!(portable_mail_profiles(&outside, &emails).is_err());
     }
 
     #[test]

@@ -164,8 +164,8 @@ render_selected() {
 
 render_selected desktop-light 1320 800 light
 render_selected desktop-dark 1320 800 dark
-render_selected desktop-profiles-light 1320 800 light default default mail false true
-render_selected desktop-profiles-dark 1320 800 dark default default mail false true
+render_selected desktop-account-colors-light 1320 800 light default default mail false true
+render_selected desktop-account-colors-dark 1320 800 dark default default mail false true
 render_selected desktop-thread-light 1320 800 light default default mail true
 render_selected desktop-thread-dark 1320 800 dark default default mail true
 render_selected desktop-tabs-light 1320 800 light default default mail false false "" week showcase
@@ -182,8 +182,6 @@ render_selected desktop-calendar-light 1320 800 light default default calendar
 render_selected desktop-calendar-dark 1320 800 dark default default calendar
 render_selected desktop-contacts-light 1320 800 light default default contacts
 render_selected desktop-contacts-dark 1320 800 dark default default contacts
-render_selected desktop-files-light 1320 800 light default default files
-render_selected desktop-files-dark 1320 800 dark default default files
 render_selected desktop-storage-light 1320 800 light default default mail false false Data
 render_selected desktop-storage-dark 1320 800 dark default default mail false false Data
 render_selected mobile-light 390 844 light

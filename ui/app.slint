@@ -67,7 +67,7 @@ import { AppTheme, LayoutMetrics, MotionSettings } from "design-system.slint";
 import { PopupMenuSpace } from "components/popup-menu.slint";
 import { Button } from "components/button.slint";
 import { LoadingSkeletonBlock } from "components/loading-skeleton.slint";
-import { AccountRow, CalendarAgendaRow, CalendarAgendaFilterRow, CalendarBar, CalendarDay, CalendarEventRow, CalendarSourceRow, CalendarTimedBlock, CalendarWeekDay, ComposeAttachment, ComposeContact, ComposeEditorTile, ContactSidebarRow, ContactRow, ContactSyncState, ContactValueRow, EmailLink, EmailRow, EmailTemplateRow, EmailTile, LocalizedMessage, MailListEntry, MailProfileRow, ProfileMemberRow, SidebarRow, MailLabelRow, MessageDetails, StorageUsageRow, ThreadMessageRow } from "models.slint";
+import { AccountRow, CalendarAgendaRow, CalendarAgendaFilterRow, CalendarBar, CalendarDay, CalendarEventRow, CalendarSourceRow, CalendarTimedBlock, CalendarWeekDay, ComposeAttachment, ComposeContact, ComposeEditorTile, ContactSidebarRow, ContactRow, ContactSyncState, ContactValueRow, EmailLink, EmailRow, EmailTemplateRow, EmailTile, LocalizedMessage, MailListEntry, SidebarRow, MailLabelRow, MessageDetails, StorageUsageRow, ThreadMessageRow } from "models.slint";
 export { EmailReader, OpenMessages, ReaderCaret, ReaderImage, ReaderItem, MailDragApi } from "models.slint";
 export { MailListNavigation, MailNavigationTarget } from "models.slint";
 export { MessageDetails, ThreadMessageRow, StorageUsageRow } from "models.slint";
@@ -545,17 +545,9 @@ export global I18n {
         if (key == "Message list preference saved.") { return @tr("Message list preference saved."); }
         if (key == "Could not save message list preference: {}") { return @tr("Could not save message list preference: {}", argument); }
         if (key == "Could not save the order of this list: {}") { return @tr("Could not save the order of this list: {}", argument); }
-        if (key == "Profile changes require local mail data.") { return @tr("Profile changes require local mail data."); }
-        if (key == "Profile saved.") { return @tr("Profile saved."); }
-        if (key == "Could not save profile: {}") { return @tr("Could not save profile: {}", argument); }
-        if (key == "Account profile updated.") { return @tr("Account profile updated."); }
         if (key == "Account color changes require local mail data.") { return @tr("Account color changes require local mail data."); }
         if (key == "Account color updated.") { return @tr("Account color updated."); }
         if (key == "Could not update account color: {}") { return @tr("Could not update account color: {}", argument); }
-        if (key == "Could not update account profile: {}") { return @tr("Could not update account profile: {}", argument); }
-        if (key == "Profile deleted.") { return @tr("Profile deleted."); }
-        if (key == "Could not delete profile: {}") { return @tr("Could not delete profile: {}", argument); }
-        if (key == "Could not switch profile: {}") { return @tr("Could not switch profile: {}", argument); }
         if (key == "Marker preference is active for this session.") { return @tr("Marker preference is active for this session."); }
         if (key == "Mail-list marker preference saved.") { return @tr("Mail-list marker preference saved."); }
         if (key == "Could not save mail-list marker preference: {}") { return @tr("Could not save mail-list marker preference: {}", argument); }
@@ -958,7 +950,6 @@ export global I18n {
         if (key == "On {}, {} wrote:") { return @tr("On {}, {} wrote:", argument, second-argument); }
         if (key == "{} wrote:") { return @tr("{} wrote:", argument); }
         if (key == "Forwarded message") { return @tr("Forwarded message"); }
-        if (key == "All profiles") { return @tr("All profiles"); }
         if (key == "A saved search named “{}” already exists.") { return @tr("A saved search named “{}” already exists.", argument); }
         if (key == "Couldn't save the search: {}") { return @tr("Couldn't save the search: {}", argument); }
         if (key == "From: {}") { return @tr("forwarded message header" => "From: {}", argument); }
@@ -1270,17 +1261,7 @@ export component AppWindow inherits Window {
     callback save_group_mail_by_date(bool);
     callback choose_download_directory();
     callback clear_download_directory();
-    // Save a profile's name and color, with the checked `profile_members`
-    // as its accounts.
-    callback save_mail_profile(string, string, color) -> string;
-    callback prepare_profile_members(string, int);
-    callback assign_account_profile(int, string);
     callback save_account_color(int, color, bool);
-    callback delete_mail_profile(string);
-    // Show only this profile's accounts in the mail view; empty shows all.
-    callback select_mail_profile(string);
-    // Rust: the active profile or its accounts changed.
-    callback mail_profile_changed();
     callback save_account_markers_visibility(bool);
     callback save_workspace_layout(string);
     callback save_workspace_list_pane_width(length);
@@ -1445,12 +1426,6 @@ export component AppWindow inherits Window {
     in property <bool> has_device_mail: false;
     in property <bool> mail_export_running: false;
     in property <LocalizedMessage> mail-export-message;
-    in property <[MailProfileRow]> mail_profiles: [];
-    in property <[ProfileMemberRow]> profile_members: [];
-    // The profile the mail view shows; an empty id means every account.
-    in property <MailProfileRow> active_mail_profile;
-    // Set to open Settings' profile editor for a new profile.
-    in-out property <bool> new_profile_requested: false;
     // The saved visible page can paint before the core is safe to use. Keep
     // that presentation milestone separate from startup-ready, which guards
     // every callback that can touch local storage.
@@ -1886,11 +1861,9 @@ export component AppWindow inherits Window {
     // In the integrated frame the window controls sit over the top corners
     // and toolbars reserve room for them, so content keeps the full window.
     // Desktop windows with accounts show a top bar above the product rail,
-    // holding the profile pill and the tabs; in the integrated frame it also
-    // holds the window controls. Compact layouts navigate from the bottom bar.
-    // With tabs turned off, only the integrated frame keeps the bar, for its
-    // window controls; the system frame drops it and the mail sidebar takes
-    // the profile switcher.
+    // holding the tabs; in the integrated frame it also holds the window
+    // controls. Compact layouts navigate from the bottom bar. With tabs turned
+    // off, only the integrated frame keeps the bar, for its window controls.
     private property <bool> tabs-on: root.show_tabs && root.has-mail;
     private property <bool> top-bar: !root.compact-layout && root.has-mail
         && (root.tabs-on || WindowChrome.controls-visible);
@@ -2392,17 +2365,7 @@ export component AppWindow inherits Window {
             list_entries: root.mail_list_entries;
             group_mail_by_date: root.group_mail_by_date;
             sidebar_rows: root.sidebar_rows;
-            mail_profiles: root.mail_profiles;
-            profiles-in-sidebar: !root.top-bar && !root.compact-layout;
-            active_mail_profile: root.active_mail_profile;
-            account_count: root.connected_accounts.length;
             spans_accounts: root.mail_spans_accounts;
-            select_mail_profile(id) => { root.select_mail_profile(id); }
-            create_mail_profile => {
-                root.settings_tab = "Accounts";
-                root.open-settings();
-                root.new_profile_requested = true;
-            }
             folder_filter_query <=> root.folder_filter_query;
             active_view: root.active_view;
             selected_scope: root.selected_scope;
@@ -2754,9 +2717,6 @@ export component AppWindow inherits Window {
             has_device_mail: root.has_device_mail;
             mail_export_running: root.mail_export_running;
             mail_export_status: I18n.ui-message(root.mail-export-message.key, root.mail-export-message.argument, root.mail-export-message.second_argument, root.mail-export-message.third_argument);
-            mail_profiles: root.mail_profiles;
-            profile_members: root.profile_members;
-            new-profile-requested <=> root.new_profile_requested;
             custom_oauth_configured: root.custom_oauth_configured;
             google_oauth_available: root.google_oauth_available;
             microsoft_oauth_available: root.microsoft_oauth_available;
@@ -2925,19 +2885,9 @@ export component AppWindow inherits Window {
             save_list_rows => { root.save_list_rows(); }
             save_show_tabs(enabled) => { root.save_show_tabs(enabled); }
             save_spelling_enabled(enabled) => { root.save_spelling_enabled(enabled); }
-            prepare_profile_members(profile-id, account-id) => {
-                root.prepare_profile_members(profile-id, account-id);
-            }
-            save_mail_profile(profile-id, name, color) => {
-                return root.save_mail_profile(profile-id, name, color);
-            }
-            assign_account_profile(account-id, profile-id) => {
-                root.assign_account_profile(account-id, profile-id);
-            }
             save_account_color(account-id, color, generated) => {
                 root.save_account_color(account-id, color, generated);
             }
-            delete_mail_profile(profile-id) => { root.delete_mail_profile(profile-id); }
             save_account_markers_visibility(enabled) => {
                 root.save_account_markers_visibility(enabled);
             }
@@ -3697,19 +3647,6 @@ export component AppWindow inherits Window {
         title-color: root.title-color;
         text-color: root.secondary-text;
         accent-color: root.accent;
-        profiles: root.mail_profiles;
-        active-profile: root.active_mail_profile;
-        account-count: root.connected_accounts.length;
-        choose-profile(id) => { root.select_mail_profile(id); }
-        create-profile => {
-            root.settings_tab = "Accounts";
-            root.open-settings();
-            root.new_profile_requested = true;
-        }
-        manage-profiles => {
-            root.settings_tab = "Accounts";
-            root.open-settings();
-        }
     }
 
     // Above the top bar and every dialog layer, below the action help and the

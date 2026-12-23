@@ -4,8 +4,6 @@ import { ActionTooltip, ActionTooltipSource } from "tooltip-bubble.slint";
 import { AppTheme, LayoutMetrics, MotionSettings } from "../design-system.slint";
 import { IconButton } from "controls.slint";
 import { WindowChrome, WindowDragArea } from "../window-chrome.slint";
-import { MailProfileRow } from "../models.slint";
-import { ProfileSwitcher } from "profile-switcher.slint";
 import { PaneDivider } from "workspace-layout.slint";
 import { TabRow, TabsUi, WorkspaceIcon } from "tabs-ui.slint";
 import { MailboxWords } from "../mailbox-words.slint";
@@ -296,7 +294,7 @@ global TabMetrics {
     // content below.
     out property <length> foot: 12px;
 
-    // The line tab labels, the profile pill and "+" are centred on: a touch
+    // The line tab labels and "+" are centred on: a touch
     // above the tab's middle, as its foot is open, and in line with the
     // window controls.
     public pure function middle(height: length) -> length {
@@ -702,7 +700,7 @@ component NewTabButton inherits Rectangle {
 }
 
 // Desktop top bar with the tabs. It spans the window above the rail and the
-// sidebar: leading window controls, the profile pill, then the tabs.
+// sidebar: leading window controls, then the tabs.
 // Trailing controls sit in its right corner.
 export component WindowTopBar inherits Rectangle {
     // The active tab's live place: "settings" or a workspace, and its title.
@@ -716,23 +714,15 @@ export component WindowTopBar inherits Rectangle {
     in property <color> title-color;
     in property <color> text-color;
     in property <color> accent-color;
-    in property <[MailProfileRow]> profiles;
-    in property <MailProfileRow> active-profile;
-    in property <int> account-count;
-    callback choose-profile(string);
-    callback create-profile();
-    callback manage-profiles();
 
     background: root.background-color;
     accessible-role: window-title-bar;
     accessible-label: @tr("Flectar Mail");
 
-    // The pill follows the leading window controls, and the tabs the pill.
-    private property <length> pill-x: max(8px, WindowChrome.leading-width);
-    // The first tab stands 8px from the pill, about the pill's own inset from
-    // the bar's edges; its foot curves out below the pill's end. Tabs start
-    // and end on whole pixels, so their borders stay sharp.
-    private property <length> tabs-x: ((profile-pill.x + profile-pill.width) / 1px).ceil() * 1px + 8px;
+    // The tabs follow the leading window controls, with room for the first
+    // tab's foot to curve out. Tabs start and end on whole pixels, so their
+    // borders stay sharp.
+    private property <length> tabs-x: (WindowChrome.leading-width / 1px).ceil() * 1px + TabMetrics.foot;
     private property <length> trailing: WindowChrome.trailing-width + 8px;
     private property <int> count: TabsUi.rows.length;
     // Tabs share the room up to the new-tab button. In the integrated frame
@@ -781,19 +771,8 @@ export component WindowTopBar inherits Rectangle {
         background: root.divider-color;
     }
 
-    profile-pill := ProfileSwitcher {
-        x: root.pill-x;
-        y: TabMetrics.middle(parent.height) - self.height / 2;
-        profiles: root.profiles;
-        active: root.active-profile;
-        account-count: root.account-count;
-        choose(id) => { root.choose-profile(id); }
-        create-profile => { root.create-profile(); }
-        manage-profiles => { root.manage-profiles(); }
-    }
-
-    // With tabs turned off the bar keeps the profile pill and, in the
-    // integrated frame, the window controls.
+    // With tabs turned off the integrated frame keeps the bar for its window
+    // controls.
     strip := TouchArea {
         visible: TabsUi.enabled;
         x: root.tabs-x;

@@ -1,44 +1,17 @@
 import { ScrollFade } from "scroll-fade.slint";
 import { ListView, VerticalBox } from "std-widgets.slint";
-import { LabelListing, MailboxRole, MailProfileRow, SidebarRow, SidebarRowKind } from "../models.slint";
+import { LabelListing, MailboxRole, SidebarRow, SidebarRowKind } from "../models.slint";
 import { MailboxWords } from "../mailbox-words.slint";
 import { DrawerSettingsItem, SidebarGroupLabel, SidebarItem, SidebarSearch, SidebarSectionHeader } from "sidebar-controls.slint";
 import { SidebarStyle } from "sidebar-row.slint";
 import { Button } from "button.slint";
 import { IconButton } from "controls.slint";
-import { ProfileSwitcher } from "profile-switcher.slint";
 import { CollapsibleWorkspaceSidebar } from "workspace-layout.slint";
 import { LayoutMetrics, MailIconPalette, MotionSettings } from "../design-system.slint";
 import { LocalMailUi } from "../local-mail.slint";
 import { SavedSearchUi } from "../saved-searches.slint";
 import { Updates } from "../updates.slint";
 import { TypeScale } from "../typography.slint";
-
-// The profile switcher across a sidebar, as tall as its buttons.
-component SidebarProfileSwitcher inherits Rectangle {
-    in property <[MailProfileRow]> profiles;
-    in property <MailProfileRow> active;
-    in property <int> account-count;
-    callback choose(string);
-    callback create-profile();
-    callback manage-profiles();
-
-    height: LayoutMetrics.sidebar-action-height;
-
-    ProfileSwitcher {
-        x: 0px;
-        y: 0px;
-        height: parent.height;
-        fill-width: true;
-        widest: parent.width;
-        profiles: root.profiles;
-        active: root.active;
-        account-count: root.account-count;
-        choose(id) => { root.choose(id); }
-        create-profile => { root.create-profile(); }
-        manage-profiles => { root.manage-profiles(); }
-    }
-}
 
 // A newer release is out: a quiet line at the foot of the sidebar that leads
 // to its page, until the user puts it away (src/updates.rs).
@@ -120,12 +93,6 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
     in property <color> title-color;
     in property <color> body-color;
     in property <color> muted-color;
-    // Without the tab bar, the profile pill heads the sidebar once there
-    // are profiles to choose from.
-    in property <bool> show-profiles: false;
-    in property <[MailProfileRow]> profiles: [];
-    in property <MailProfileRow> active-profile;
-    in property <int> account-count;
     callback select-scope(string);
     callback compose;
     callback show-settings;
@@ -138,9 +105,6 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
     callback sync-account(int);
     // Sign the account in again, where its settings are.
     callback sign-in-account(int);
-    callback choose-profile(string);
-    callback create-profile();
-    callback manage-profiles();
     callback toggle-folder(int, bool);
     callback toggle-section(string, bool);
     callback filter-folders(string);
@@ -181,17 +145,6 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
         padding: 0px;
         spacing: 8px;
 
-        // The phone drawer opens on the profile, once there are profiles.
-        if root.show-profiles && root.touch-mode && root.profiles.length > 0 : SidebarProfileSwitcher {
-            width: parent.width;
-            profiles: root.profiles;
-            active: root.active-profile;
-            account-count: root.account-count;
-            choose(id) => { root.choose-profile(id); }
-            create-profile => { root.create-profile(); }
-            manage-profiles => { root.manage-profiles(); }
-        }
-
         // With only local mail, nothing could send; adding an account comes
         // first.
         Button {
@@ -209,19 +162,6 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
                 }
             }
         }
-
-        // A desktop sidebar stands in for the top bar's pill, which is always
-        // there, below the sidebar's main action.
-        if root.show-profiles && !root.touch-mode : SidebarProfileSwitcher {
-            width: parent.width;
-            profiles: root.profiles;
-            active: root.active-profile;
-            account-count: root.account-count;
-            choose(id) => { root.choose-profile(id); }
-            create-profile => { root.create-profile(); }
-            manage-profiles => { root.manage-profiles(); }
-        }
-
 
         SidebarSearch {
             query <=> root.filter-query;

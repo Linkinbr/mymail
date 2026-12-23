@@ -533,7 +533,6 @@ async fn nothing_about_messages_is_ever_uploaded() {
         collections::PREF,
         collections::ACCOUNT,
         collections::SIGNATURE,
-        collections::PROFILE,
         collections::DEVICE,
         collections::TEMPLATE,
         collections::SIGN_IN,

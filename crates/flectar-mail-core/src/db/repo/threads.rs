@@ -319,9 +319,6 @@ pub struct ListArgs {
     pub view: View,
     pub tab: Option<TabFilter>,
     pub account_id: Option<i64>,
-    /// Restrict to a set of accounts, such as a mail profile's; an empty set
-    /// lists nothing. Combines with `account_id`.
-    pub account_ids: Option<Vec<i64>>,
     /// Restrict to threads with a message in this folder (user-folder view).
     pub folder_id: Option<i64>,
     pub cursor: Option<ThreadCursor>,
@@ -385,9 +382,6 @@ pub(super) fn in_drafts() -> String {
 enum Reading {
     /// One page of the timeline, in its order, from the cursor on.
     Page,
-    /// The part of such a page that is this account's mail, for a list of
-    /// several accounts: see [`merged_page_sql`].
-    PagePart(i64),
     /// All that the scope holds, to count it or to name its rows.
     All,
 }
@@ -512,7 +506,7 @@ fn build_filter(
     // is in the timeline's order. Naming the account's own row has it found
     // once, before its mail: the join of a page cannot lead from the mail to
     // it, see [`thread_tables!`].
-    let page = reading != Reading::All;
+    let page = reading == Reading::Page;
     if let Some(acc) = args.account_id {
         bind.push(Box::new(acc));
         let account = bind.len();
@@ -520,26 +514,6 @@ fn build_filter(
             format!("{account_column} = ?{account} AND a.id = ?{account}")
         } else {
             format!("{account_column} = ?{account}")
-        });
-    }
-    if let Reading::PagePart(account) = reading {
-        // The parts of a page differ in nothing but this id, so it is
-        // written out and they share every bound value.
-        where_clauses.push(format!("{account_column} = {account} AND a.id = {account}"));
-    } else if let Some(account_ids) = &args.account_ids {
-        let clause = super::search::account_set_clause(account_column, account_ids, &mut bind);
-        where_clauses.push(match account_ids.as_slice() {
-            [_] if page => {
-                let row = super::search::account_set_clause("a.id", account_ids, &mut bind);
-                format!("{clause} AND {row}")
-            }
-            // A page of more accounts than are read one by one, see
-            // [`merged_accounts`], is read along the timeline, which ends
-            // when the page is full. The unary plus keeps the accounts'
-            // index out of it: through that index the planner reads all the
-            // mail those accounts hold and sorts it.
-            [_, _, ..] if page => format!("+{clause}"),
-            _ => clause,
         });
     }
     match &args.tab {
@@ -647,82 +621,7 @@ pub fn list(conn: &Connection, args: &ListArgs) -> Result<ThreadPage> {
     })
 }
 
-/// The most accounts whose mail a page reads one by one. A statement names
-/// each of them, and takes longer to prepare with every one.
-const MERGED_ACCOUNTS: usize = 32;
-
-/// The accounts of a list of several, when a page reads their mail one by
-/// one: see [`merged_page_sql`].
-fn merged_accounts(args: &ListArgs) -> Option<Vec<i64>> {
-    if args.account_id.is_some() {
-        return None;
-    }
-    let mut accounts = args.account_ids.clone()?;
-    accounts.sort_unstable();
-    accounts.dedup();
-    (2..=MERGED_ACCOUNTS)
-        .contains(&accounts.len())
-        .then_some(accounts)
-}
-
-/// One page of the mail of several accounts. Each of `parts` finds one
-/// account's rows through that account's own index, which is in the
-/// timeline's order, so SQLite merges them as it reads and stops when the
-/// page is full: what a page costs follows what it shows. Read along the
-/// whole timeline instead, a page of accounts with little mail, or a list's
-/// last page, went on to the timeline's end to learn that no more rows
-/// follow, through all the mail of every other account.
-///
-/// `row` is the alias of the listed table and `time` the column the
-/// timeline orders by. The rows are then read by their ids. The unary plus
-/// has those few rows sorted, where naming the columns would offer the
-/// timeline's index for the order, and with it the walk this avoids.
-fn merged_page_sql(
-    select: &str,
-    tables: &str,
-    (row, time): (&str, &str),
-    parts: &[String],
-    order: ListOrder,
-    limit: i64,
-) -> String {
-    let direction = order.direction();
-    let parts = parts
-        .iter()
-        .map(|where_sql| format!("SELECT {row}.id, {time} {tables} {where_sql}"))
-        .collect::<Vec<_>>()
-        .join(" UNION ALL ");
-    format!(
-        "{select} WHERE {row}.id IN (
-             SELECT id FROM ({parts} ORDER BY 2 {direction}, 1 {direction} LIMIT {}))
-         ORDER BY +{time} {direction}, +{row}.id {direction}",
-        limit + 1
-    )
-}
-
 fn list_sql(args: &ListArgs) -> (String, Vec<Box<dyn rusqlite::types::ToSql>>) {
-    if let Some(accounts) = merged_accounts(args) {
-        // Every part binds the same values in the same places.
-        let mut bind = Vec::new();
-        let mut parts = Vec::with_capacity(accounts.len());
-        for account in accounts {
-            let (where_sql, shared) = build_filter(
-                args,
-                MailGrouping::Conversations,
-                Reading::PagePart(account),
-            );
-            parts.push(where_sql);
-            bind = shared;
-        }
-        let sql = merged_page_sql(
-            SUMMARY_SELECT,
-            thread_tables!(),
-            ("t", "t.last_message_at"),
-            &parts,
-            args.order,
-            args.limit,
-        );
-        return (sql, bind);
-    }
     let (where_sql, bind) = build_filter(args, MailGrouping::Conversations, Reading::Page);
     let direction = args.order.direction();
     (
@@ -938,25 +837,6 @@ fn list_messages_sql(
             format!("{where_sql} AND {clause}")
         }
     };
-    if let Some(accounts) = merged_accounts(args) {
-        let mut bind = Vec::new();
-        let mut parts = Vec::with_capacity(accounts.len());
-        for account in accounts {
-            let (where_sql, mut shared) =
-                build_filter(args, MailGrouping::Messages, Reading::PagePart(account));
-            parts.push(past_cursor(where_sql, &mut shared));
-            bind = shared;
-        }
-        let sql = merged_page_sql(
-            MESSAGE_SUMMARY_SELECT,
-            message_tables!(),
-            ("m", "m.date"),
-            &parts,
-            args.order,
-            args.limit,
-        );
-        return (sql, bind);
-    }
     let (where_sql, mut bind) = build_filter(args, MailGrouping::Messages, Reading::Page);
     let where_sql = past_cursor(where_sql, &mut bind);
     let direction = args.order.direction();
@@ -1234,7 +1114,6 @@ mod tests {
             view: View::Inbox,
             tab: None,
             account_id: Some(1),
-            account_ids: None,
             folder_id: Some(1),
             cursor: None,
             limit: 2,
@@ -1245,64 +1124,6 @@ mod tests {
         assert_eq!(page.threads.len(), 2);
         assert!(page.next_cursor.is_some());
         assert_eq!(count(&conn, &args).unwrap(), 3);
-    }
-
-    #[test]
-    fn account_sets_list_and_count_only_their_accounts() {
-        let conn = crate::db::testutil::conn();
-        crate::db::testutil::seed_account(&conn);
-        let (first, _) = crate::db::testutil::seed_message(&conn, "a@one.dev", "one", false);
-        conn.execute(
-            "INSERT INTO accounts (id, email, provider, auth_kind, username,
-             incoming_host, incoming_port, smtp_host, smtp_port, created_at, mail_protocol, settings_json)
-             VALUES (2,'me2@test.dev','generic','password','me2','h',993,'h',587,0,'imap','{\"connection\":{\"incomingSecurity\":\"tls\",\"smtpSecurity\":\"tls\"}}')",
-            [],
-        )
-        .unwrap();
-        conn.execute(
-            "INSERT INTO folders (id, account_id, path, role) VALUES (2,2,'INBOX','inbox')",
-            [],
-        )
-        .unwrap();
-        conn.execute(
-            "INSERT INTO threads (id, account_id, subject_norm, unread_count, last_message_at)
-             VALUES (99, 2, 'two', 1, 1000)",
-            [],
-        )
-        .unwrap();
-        conn.execute(
-            "INSERT INTO messages (thread_id, account_id, folder_id, uid, message_id, subject,
-             from_addr, date, is_read, is_automated, is_draft, is_outgoing)
-             VALUES (99, 2, 2, 99, 'mid-99', 'two', 'b@two.dev', 1000, 0, 0, 0, 0)",
-            [],
-        )
-        .unwrap();
-
-        let listed = |account_ids: Option<Vec<i64>>| {
-            let args = ListArgs {
-                view: View::Inbox,
-                tab: None,
-                account_id: None,
-                account_ids,
-                folder_id: None,
-                cursor: None,
-                limit: 50,
-                order: ListOrder::NewestFirst,
-            };
-            let mut ids = list(&conn, &args)
-                .unwrap()
-                .threads
-                .iter()
-                .map(|thread| thread.id)
-                .collect::<Vec<_>>();
-            ids.sort();
-            assert_eq!(count(&conn, &args).unwrap(), ids.len());
-            ids
-        };
-        assert_eq!(listed(None), vec![first, 99]);
-        assert_eq!(listed(Some(vec![2])), vec![99]);
-        assert_eq!(listed(Some(vec![1, 2])), vec![first, 99]);
-        assert_eq!(listed(Some(Vec::new())), Vec::<i64>::new());
     }
 
     #[test]
@@ -1319,7 +1140,6 @@ mod tests {
                 view: View::Inbox,
                 tab: None,
                 account_id: None,
-                account_ids: None,
                 folder_id: None,
                 cursor: None,
                 limit: 2,
@@ -1333,7 +1153,6 @@ mod tests {
                 view: View::Inbox,
                 tab: None,
                 account_id: None,
-                account_ids: None,
                 folder_id: None,
                 cursor: first.next_cursor,
                 limit: 2,
@@ -1363,7 +1182,6 @@ mod tests {
             view: View::Inbox,
             tab: None,
             account_id: Some(1),
-            account_ids: None,
             folder_id: None,
             cursor: Some(ThreadCursor {
                 last_message_at: i64::MAX,
@@ -1412,7 +1230,6 @@ mod tests {
             view,
             tab: None,
             account_id: None,
-            account_ids: None,
             folder_id: None,
             cursor: None,
             limit: 50,
@@ -1502,13 +1319,11 @@ mod tests {
     }
 
     /// A page ends when it is full and takes the steps of what it shows. It
-    /// is read along the timeline, or for a list of several accounts merged
-    /// from each account's own part of it. With no statistics, with
-    /// statistics of a part of each index, or with those of a smaller store,
-    /// earlier forms read every conversation or message of the accounts
-    /// asked about and sorted them, and looked for a message's answer among
-    /// all its account's mail. Read along the timeline, a list of accounts
-    /// with little mail went through all the mail of the other accounts.
+    /// is read along the timeline. With no statistics, with statistics of a
+    /// part of each index, or with those of a smaller store, earlier forms
+    /// read every conversation or message of the accounts asked about and
+    /// sorted them, and looked for a message's answer among all its account's
+    /// mail.
     #[test]
     fn a_page_takes_the_steps_of_what_it_shows_whatever_the_statistics() {
         // Accounts 1 to `ACCOUNTS` share the mail. One more has three
@@ -1560,40 +1375,16 @@ mod tests {
                 .chain(QUIET_MAIL)
                 .collect::<Vec<_>>();
             mail.sort_unstable();
-            type Asked = (&'static str, Option<i64>, Option<Vec<i64>>);
-            let asked: [Asked; 9] = [
-                ("all accounts", None, None),
-                ("one account", Some(2), None),
-                ("a set of one account", None, Some(vec![3])),
-                ("two accounts", None, Some(vec![1, 2])),
-                ("two accounts, one named twice", None, Some(vec![2, 1, 2])),
-                ("one account of a set", Some(2), Some(vec![1, 2])),
-                (
-                    "an account with little mail and one with none",
-                    None,
-                    Some(vec![QUIET, EMPTY]),
-                ),
-                (
-                    "an account with much mail and one with none",
-                    None,
-                    Some(vec![1, EMPTY]),
-                ),
-                (
-                    "more accounts than are read one by one",
-                    None,
-                    Some((1..=MERGED_ACCOUNTS as i64 + 1).collect()),
-                ),
+            let asked = [
+                ("all accounts", None),
+                ("one account", Some(2)),
+                ("an account with little mail", Some(QUIET)),
+                ("an account with none", Some(EMPTY)),
             ];
-            for (accounts, account_id, account_ids) in asked {
+            for (accounts, account_id) in asked {
                 for order in [ListOrder::NewestFirst, ListOrder::OldestFirst] {
                     let what = format!("{accounts}, {order:?}, with {statistics}");
-                    let holds = |id: &i64| {
-                        let account = account_of(*id);
-                        account_id.is_none_or(|asked| asked == account)
-                            && account_ids
-                                .as_ref()
-                                .is_none_or(|asked| asked.contains(&account))
-                    };
+                    let holds = |id: &i64| account_id.is_none_or(|asked| asked == account_of(*id));
                     let timeline: Vec<i64> = match order {
                         ListOrder::NewestFirst => {
                             mail.iter().rev().copied().filter(holds).collect()
@@ -1602,7 +1393,6 @@ mod tests {
                     };
                     let args = |cursor| ListArgs {
                         account_id,
-                        account_ids: account_ids.clone(),
                         cursor,
                         limit: PAGE as i64,
                         order,
@@ -1645,60 +1435,6 @@ mod tests {
                     );
                 }
             }
-        }
-    }
-
-    /// The pages of a list of several accounts go on from one another to the
-    /// list's end, with every row once and in the timeline's order.
-    #[test]
-    fn pages_of_several_accounts_go_through_all_their_mail() {
-        const MAIL: i64 = 60;
-        const PAGE: i64 = 7;
-        let conn = crate::db::testutil::conn();
-        seed_accounts(&conn, 4);
-        seed_inbox_mail(&conn, 1, MAIL, 3);
-        for order in [ListOrder::NewestFirst, ListOrder::OldestFirst] {
-            // Accounts 1 and 3 hold two of every three conversations, and
-            // account 4 holds none.
-            let mut expected = (1..=MAIL)
-                .filter(|id| (id - 1) % 3 != 1)
-                .collect::<Vec<_>>();
-            if order == ListOrder::NewestFirst {
-                expected.reverse();
-            }
-            let args = |cursor| ListArgs {
-                account_ids: Some(vec![4, 3, 1]),
-                cursor,
-                limit: PAGE,
-                order,
-                ..scope(View::Inbox)
-            };
-
-            let mut conversations = Vec::new();
-            let mut cursor = None;
-            loop {
-                let page = list(&conn, &args(cursor)).unwrap();
-                assert!(page.threads.len() as i64 <= PAGE);
-                conversations.extend(page.threads.iter().map(|thread| thread.id));
-                cursor = page.next_cursor;
-                if cursor.is_none() {
-                    break;
-                }
-            }
-            assert_eq!(conversations, expected, "{order:?}");
-
-            let mut messages = Vec::new();
-            let mut cursor = None;
-            loop {
-                let page = list_messages(&conn, &args(None), cursor).unwrap();
-                assert!(page.messages.len() as i64 <= PAGE);
-                messages.extend(page.messages.iter().map(|message| message.id));
-                cursor = page.next_cursor;
-                if cursor.is_none() {
-                    break;
-                }
-            }
-            assert_eq!(messages, expected, "messages, {order:?}");
         }
     }
 

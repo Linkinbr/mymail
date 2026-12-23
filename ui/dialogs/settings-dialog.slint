@@ -19,7 +19,7 @@ import { MailAdvancedFields, MailPorts, MailSecurityFields, TrustedCertificateFi
 import { OAuthBrowserHelp } from "../components/oauth-browser-help.slint";
 import { OAuthSetupDialog } from "oauth-setup-dialog.slint";
 import { HorizontalBox, ScrollView, VerticalBox } from "std-widgets.slint";
-import { AccountProblem, AccountRow, CalendarConnectionRow, MailProfileRow, ProfileMemberRow, StorageUsageRow } from "../models.slint";
+import { AccountProblem, AccountRow, CalendarConnectionRow, StorageUsageRow } from "../models.slint";
 import { AccountCalendars } from "../components/account-calendars.slint";
 import { SyncDialog, SyncSettingsPage, SyncUi } from "../device-sync.slint";
 import { AccountStatusText } from "../components/account-status.slint";
@@ -41,7 +41,7 @@ import { LinkTracking } from "../link-tracking.slint";
 import { ReaderWindows } from "../reader-ui.slint";
 import { KeyboardKeys } from "../components/kbd.slint";
 import { TabsUi } from "../components/workspace-navigation.slint";
-import { AccountProfilePicker, ProfileColorChoice, ProfileMemberChoice, ProfilePalette } from "../components/profile-controls.slint";
+import { AccountColorPicker } from "../components/account-color-picker.slint";
 import { FolderRoles, FolderRolesDialog } from "../folder-roles.slint";
 import { FolderVisibility, FoldersDialog } from "../folder-visibility.slint";
 import { AddressBooksDialog, AddressBooksUi } from "../address-books.slint";
@@ -318,11 +318,6 @@ component StorageUsageCard inherits Rectangle {
 export component SettingsDialog inherits Rectangle {
     in property <bool> compact: false;
     in property <[AccountRow]> connected_accounts: [];
-    in property <[MailProfileRow]> mail_profiles: [];
-    // The profile editor's account checklist, from `prepare_profile_members`.
-    in property <[ProfileMemberRow]> profile_members: [];
-    // Set to open the profile editor for a new profile.
-    in-out property <bool> new-profile-requested: false;
     in property <bool> custom_oauth_configured: false;
     in property <bool> google_oauth_available: false;
     in property <bool> microsoft_oauth_available: false;
@@ -528,23 +523,15 @@ export component SettingsDialog inherits Rectangle {
     private property <bool> compact-nav-open: false;
     private property <bool> clear-contact-suggestions-confirming: false;
     private property <string> settings-search-query: "";
-    private property <bool> profile-editor-open: false;
-    private property <string> profile-editor-id: "";
-    private property <string> profile-editor-name: "";
-    private property <color> profile-editor-color: #3b82f6;
-    private property <bool> profile-editor-custom-color: false;
-    private property <bool> delete-profile-confirmation: false;
-    private property <string> delete-profile-id: "";
-    private property <string> delete-profile-name: "";
     private property <bool> remove-calendar-confirmation: false;
     private property <int> remove-calendar-id: -1;
     private property <string> remove-calendar-name: "";
-    private property <bool> account-profile-picker-open: false;
-    private property <int> account-profile-picker-id: -1;
+    private property <bool> account-color-picker-open: false;
+    private property <int> account-color-picker-id: -1;
     // The picker shows the account's live row, which changes as choices apply.
-    private property <int> account-profile-picker-index: -1;
-    private property <AccountRow> account-profile-picker-account: root.connected_accounts[root.account-profile-picker-index];
-    // The account whose special folders are open to choose, as the profile
+    private property <int> account-color-picker-index: -1;
+    private property <AccountRow> account-color-picker-account: root.connected_accounts[root.account-color-picker-index];
+    // The account whose special folders are open to choose, as the color
     // picker keeps its account (#252).
     private property <int> folder-roles-id: -1;
     private property <int> folder-roles-index: -1;
@@ -557,7 +544,6 @@ export component SettingsDialog inherits Rectangle {
     private property <int> address-books-id: -1;
     private property <int> address-books-index: -1;
     private property <AccountRow> address-books-account: root.connected_accounts[root.address-books-index];
-    private property <string> profile-editor-error: "";
     callback save_theme(string);
     callback save_theme_preset(string);
     callback save_custom_theme(color, color, color, color, color, color, color, color, color, color) -> bool;
@@ -569,15 +555,7 @@ export component SettingsDialog inherits Rectangle {
     callback save_keep_messages_open(bool);
     callback choose_download_directory();
     callback clear_download_directory();
-    // Save a profile's name and color, and make the checked accounts of
-    // `profile_members` its accounts. Returns the profile's id, or empty.
-    callback save_mail_profile(string, string, color) -> string;
-    // Fill `profile_members` for this profile, or a new one, with one
-    // account checked from the start (-1 for none).
-    callback prepare_profile_members(string, int);
-    callback assign_account_profile(int, string);
     callback save_account_color(int, color, bool);
-    callback delete_mail_profile(string);
     callback save_account_markers_visibility(bool);
     callback save_workspace_layout(string);
     callback save_language(string);
@@ -701,10 +679,9 @@ export component SettingsDialog inherits Rectangle {
     private property <bool> dialog-open: root.caldav_account_id > 0
         || root.carddav_account_id > 0
         || root.account_form_open
-        || root.profile-editor-open
         || MailRules.editing
-        || (root.account-profile-picker-open
-            && root.account-profile-picker-account.id == root.account-profile-picker-id)
+        || (root.account-color-picker-open
+            && root.account-color-picker-account.id == root.account-color-picker-id)
         || AccountMailPreferences.default-sender-picker-open
         || root.font-picker-open
         || (root.folders-id >= 0 && root.folders-account.id == root.folders-id)
@@ -715,7 +692,6 @@ export component SettingsDialog inherits Rectangle {
         || root.withdraw_privacy_confirmation
         || root.delete_local_mail_confirmation
         || root.delete_account_confirmation
-        || root.delete-profile-confirmation
         || root.remove-calendar-confirmation
         || SyncUi.dialog != ""
         || root.sync-delete-confirmation
@@ -1041,7 +1017,7 @@ export component SettingsDialog inherits Rectangle {
                 + " " + root.general-card-terms(12) + " " + root.general-card-terms(13) + " " + root.general-card-terms(14)
                 + " " + root.general-card-terms(15)
             : section == "Accounts"
-            ? @tr("accounts profiles personal work colors providers gmail outlook imap pop3 jmap caldav carddav mail history server oauth security signatures")
+            ? @tr("accounts personal work colors providers gmail outlook imap pop3 jmap caldav carddav mail history server oauth security signatures")
                 + " " + @tr("signature separator line dashes --")
             : section == "Sync"
             ? @tr("sync devices phone computer google drive encrypted backup restore setup password sign-ins")
@@ -1076,19 +1052,6 @@ export component SettingsDialog inherits Rectangle {
         || root.settings-section-visible("Network")
         || root.settings-section-visible("Agents")
         || root.settings-section-visible("About");
-
-    init => {
-        if root.new-profile-requested {
-            root.new-profile-requested = false;
-            root.open-new-profile(-1);
-        }
-    }
-    changed new-profile-requested => {
-        if root.new-profile-requested {
-            root.new-profile-requested = false;
-            root.open-new-profile(-1);
-        }
-    }
 
     function select-compose-font(index: int) {
         // An installed font is saved once it's chosen in the picker its row opens. On a
@@ -1346,52 +1309,16 @@ export component SettingsDialog inherits Rectangle {
         root.account_form_open = true;
     }
 
-    // A new profile, starting with `account-id` checked, or none for -1. Each
-    // new profile starts with the next preset color.
-    function open-new-profile(account-id: int) {
-        root.prepare_profile_members("", account-id);
-        root.profile-editor-id = "";
-        root.profile-editor-name = "";
-        root.profile-editor-color = ProfilePalette.colors[mod(root.mail_profiles.length, ProfilePalette.colors.length)];
-        root.profile-editor-custom-color = false;
-        root.profile-editor-error = "";
-        root.profile-editor-open = true;
+    function open-account-color-picker(account: AccountRow, index: int) {
+        root.account-color-picker-id = account.id;
+        root.account-color-picker-index = index;
+        root.account-color-picker-open = true;
     }
 
-    function edit-profile(profile: MailProfileRow) {
-        root.prepare_profile_members(profile.id, -1);
-        root.profile-editor-id = profile.id;
-        root.profile-editor-name = profile.name;
-        root.profile-editor-color = profile.color;
-        root.profile-editor-custom-color = !ProfilePalette.is-preset(profile.color);
-        root.profile-editor-error = "";
-        root.profile-editor-open = true;
-    }
-
-    function close-profile-editor() {
-        root.profile-editor-open = false;
-        root.profile-editor-id = "";
-        root.profile-editor-name = "";
-        root.profile-editor-custom-color = false;
-        root.profile-editor-error = "";
-    }
-
-    function confirm-profile-removal(profile: MailProfileRow) {
-        root.delete-profile-id = profile.id;
-        root.delete-profile-name = profile.name;
-        root.delete-profile-confirmation = true;
-    }
-
-    function open-account-profile-picker(account: AccountRow, index: int) {
-        root.account-profile-picker-id = account.id;
-        root.account-profile-picker-index = index;
-        root.account-profile-picker-open = true;
-    }
-
-    function close-account-profile-picker() {
-        root.account-profile-picker-open = false;
-        root.account-profile-picker-id = -1;
-        root.account-profile-picker-index = -1;
+    function close-account-color-picker() {
+        root.account-color-picker-open = false;
+        root.account-color-picker-id = -1;
+        root.account-color-picker-index = -1;
     }
 
     function open-folder-roles(account: AccountRow, index: int) {
@@ -1503,9 +1430,8 @@ export component SettingsDialog inherits Rectangle {
         || root.caldav_account_id > 0
         || root.carddav_account_id > 0
         || root.account_form_open
-        || root.profile-editor-open
         || MailRules.editing
-        || root.account-profile-picker-open
+        || root.account-color-picker-open
         || AccountMailPreferences.default-sender-picker-open
         || root.font-picker-open
         || root.folders-id >= 0
@@ -1516,7 +1442,6 @@ export component SettingsDialog inherits Rectangle {
         || root.withdraw_privacy_confirmation
         || root.delete_local_mail_confirmation
         || root.delete_account_confirmation
-        || root.delete-profile-confirmation
         || root.remove-calendar-confirmation
         || SyncUi.dialog != ""
         || root.sync-delete-confirmation
@@ -3093,48 +3018,20 @@ export component SettingsDialog inherits Rectangle {
                                 font-size: TypeScale.secondary;
                             }
                             Rectangle {
-                                height: profiles-toggle.y + profiles-toggle.height + (root.compact ? 18px : 16px);
+                                height: max(root.compact ? 70px : 58px, colors-toggle-label.preferred-height + 32px);
                                 background: root.surface;
                                 border-radius: LayoutMetrics.container-radius;
                                 border-width: 1px;
                                 border-color: root.border-subtle;
 
-                                profiles-title := Text {
-                                    x: 20px; y: 16px;
-                                    width: parent.width - (root.compact ? 40px : 180px);
-                                    height: max(24px, self.preferred-height);
-                                    text: @tr("Profiles");
-                                    color: root.heading;
-                                    font-size: TypeScale.subtitle;
-                                    font-weight: 600;
-                                    vertical-alignment: center;
-                                }
-                                profiles-description := Text {
-                                    x: 20px; y: profiles-title.y + profiles-title.height + 3px;
-                                    width: parent.width - 40px;
-                                    height: max(root.compact ? 38px : 20px, self.preferred-height);
-                                    text: @tr("Group accounts as Personal or Work and identify them by color in the mail list.");
-                                    color: root.faint-text;
-                                    font-size: TypeScale.caption;
-                                    wrap: word-wrap;
-                                    vertical-alignment: center;
-                                }
-                                if !root.compact : Button {
-                                    x: parent.width - self.width - 20px; y: 14px;
-                                    width: max(126px, self.content-width); height: LayoutMetrics.small-control-height;
-                                    text: @tr("Add profile");
-                                    icon: @image-url("../icons/lucide/outline/plus.svg");
-                                    has-icon: true;
-                                    primary: true;
-                                    clicked => { root.open-new-profile(-1); }
-                                }
-                                profiles-toggle := HorizontalBox {
+                                HorizontalBox {
                                     x: 20px;
-                                    y: profiles-description.y + profiles-description.height + (root.compact ? 7px : 13px);
                                     width: parent.width - 40px;
-                                    height: max(root.compact ? 70px : 34px, profiles-toggle-label.preferred-height + 16px);
+                                    height: parent.height;
+                                    padding-left: 0px;
+                                    padding-right: 0px;
                                     spacing: 10px;
-                                    profiles-toggle-label := Text {
+                                    colors-toggle-label := Text {
                                         horizontal-stretch: 1;
                                         text: @tr("Show account color at the left edge of each message");
                                         color: root.body-text;
@@ -3150,79 +3047,6 @@ export component SettingsDialog inherits Rectangle {
                                             root.save_account_markers_visibility(self.checked);
                                         }
                                     }
-                                    if root.compact : Button {
-                                        width: max(112px, self.content-width); height: LayoutMetrics.touch-target;
-                                        text: @tr("Add profile");
-                                        primary: true;
-                                        clicked => { root.open-new-profile(-1); }
-                                    }
-                                }
-                            }
-                            if root.mail_profiles.length == 0 : Rectangle {
-                                height: max(58px, no-profiles-text.preferred-height + 20px);
-                                background: root.surface-raised;
-                                border-radius: LayoutMetrics.container-radius;
-                                border-width: 1px;
-                                border-color: root.border-subtle;
-                                no-profiles-text := Text {
-                                    x: 18px; y: 0px; width: parent.width - 36px; height: parent.height;
-                                    text: @tr("No profiles yet. Accounts keep their individual or generated colors until you create one.");
-                                    color: root.secondary-text;
-                                    font-size: TypeScale.secondary;
-                                    wrap: word-wrap;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            for profile in root.mail_profiles : Rectangle {
-                                height: max(66px, profile-count.y + profile-count.height + 14px);
-                                background: root.surface;
-                                border-radius: LayoutMetrics.container-radius;
-                                border-width: 1px;
-                                border-color: root.border-subtle;
-                                Rectangle {
-                                    x: 16px; y: 13px; width: 8px; height: parent.height - 26px;
-                                    border-radius: self.width / 2;
-                                    background: profile.color;
-                                }
-                                profile-name := Text {
-                                    x: 38px; y: 11px;
-                                    width: parent.width - 152px; height: max(23px, self.preferred-height);
-                                    text: profile.name;
-                                    color: root.heading;
-                                    font-size: TypeScale.body-large;
-                                    font-weight: 700;
-                                    overflow: elide;
-                                    vertical-alignment: center;
-                                }
-                                profile-count := Text {
-                                    x: 38px; y: profile-name.y + profile-name.height;
-                                    width: parent.width - 152px; height: max(18px, self.preferred-height);
-                                    text: profile.account_count == 0 ? @tr("No accounts")
-                                        : profile.account_count == 1 ? @tr("1 account")
-                                        : @tr("{} accounts", profile.account_count);
-                                    color: root.faint-text;
-                                    font-size: TypeScale.caption;
-                                    vertical-alignment: center;
-                                }
-                                IconButton {
-                                    x: parent.width - 86px; y: 14px;
-                                    width: LayoutMetrics.desktop-icon-button-size; height: LayoutMetrics.desktop-icon-button-size;
-                                    icon: @image-url("../icons/lucide/outline/pencil.svg");
-                                    icon-color: root.secondary-text;
-                                    ghost: true;
-                                    hover-background: root.accent-soft;
-                                    tooltip-text: @tr("Edit profile");
-                                    clicked => { root.edit-profile(profile); }
-                                }
-                                IconButton {
-                                    x: parent.width - 46px; y: 14px;
-                                    width: LayoutMetrics.desktop-icon-button-size; height: LayoutMetrics.desktop-icon-button-size;
-                                    icon: @image-url("../icons/lucide/outline/trash.svg");
-                                    icon-color: AppTheme.destructive;
-                                    ghost: true;
-                                    hover-background: AppTheme.destructive.with-alpha(0.12);
-                                    tooltip-text: @tr("Delete profile");
-                                    clicked => { root.confirm-profile-removal(profile); }
                                 }
                             }
                             Rectangle {
@@ -4041,29 +3865,27 @@ export component SettingsDialog inherits Rectangle {
                                                     }
                                                 }
                                             }
-                                            profile-row := Rectangle {
+                                            color-row := Rectangle {
                                                 x: drop-target.content-x;
                                                 y: drop-target.contacts-end + drop-target.gap - (root.compact ? drop-target.plain-lead : 5px);
                                                 width: parent.width - self.x - 16px;
-                                                height: 12px + profile-label.height + profile-description.height;
+                                                height: 12px + color-label.height + color-description.height;
                                                 background: transparent;
-                                                profile-label := Text {
+                                                color-label := Text {
                                                     x: 0px; y: drop-target.plain-top;
                                                     width: parent.width - 152px; height: max(20px, self.preferred-height);
-                                                    text: @tr("Profile");
+                                                    text: @tr("Account color");
                                                     color: root.body-text;
                                                     font-size: TypeScale.body;
                                                     font-weight: 600;
                                                     vertical-alignment: center;
                                                 }
-                                                profile-description := Text {
-                                                    x: 0px; y: profile-label.y + profile-label.height + 1px;
+                                                color-description := Text {
+                                                    x: 0px; y: color-label.y + color-label.height + 1px;
                                                     width: parent.width - 152px; height: max(18px, self.preferred-height);
-                                                    text: account.has_profile
-                                                        ? @tr("Uses the {} color in the mail list", account.profile_name)
-                                                        : account.has_account_color
-                                                            ? @tr("Uses a custom account color")
-                                                            : @tr("Uses a generated account color");
+                                                    text: account.has_account_color
+                                                        ? @tr("Uses a custom account color")
+                                                        : @tr("Uses a generated account color");
                                                     color: root.faint-text;
                                                     font-size: TypeScale.caption;
                                                     overflow: elide;
@@ -4074,21 +3896,21 @@ export component SettingsDialog inherits Rectangle {
                                                     y: drop-target.plain-control-y;
                                                     width: 136px;
                                                     height: LayoutMetrics.medium-control-height;
-                                                    text: account.has_profile ? account.profile_name : @tr("No profile");
-                                                    clicked => { root.open-account-profile-picker(account, account-index); }
+                                                    text: @tr("Change");
+                                                    clicked => { root.open-account-color-picker(account, account-index); }
                                                 }
                                                 Rectangle {
                                                     x: parent.width - 126px;
                                                     y: drop-target.plain-control-y + 12px;
                                                     width: 10px; height: 10px;
                                                     border-radius: self.height / 2;
-                                                    background: account.profile_color;
+                                                    background: account.marker_color;
                                                 }
                                             }
                                             calendars := AccountCalendars {
                                                 x: drop-target.content-x;
                                                 // Its title sits 1px into its line.
-                                                y: profile-row.y + profile-row.height - drop-target.plain-end + drop-target.gap - 1px;
+                                                y: color-row.y + color-row.height - drop-target.plain-end + drop-target.gap - 1px;
                                                 width: parent.width - self.x - 16px;
                                                 height: self.preferred-height;
                                                 account: account;
@@ -5416,153 +5238,6 @@ export component SettingsDialog inherits Rectangle {
             }
         }
 
-        Rectangle {
-            visible: root.profile-editor-open;
-            width: parent.width;
-            height: parent.height;
-            background: AppTheme.scrim;
-            z: 950;
-            accessible-role: groupbox;
-            accessible-label: root.profile-editor-id == "" ? @tr("Create profile") : @tr("Edit profile");
-
-            TouchArea { clicked => { root.close-profile-editor(); } }
-
-            profile-panel := Rectangle {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                width: min(480px, parent.width - 24px);
-                // Up to the content's height; taller content scrolls.
-                height: min(profile-content.preferred-height, parent.height - 24px);
-                background: root.surface;
-                border-radius: LayoutMetrics.corner-base * 1.2;
-                border-width: 1px;
-                border-color: root.border-subtle;
-                drop-shadow-blur: 24px;
-                drop-shadow-offset-y: 8px;
-                drop-shadow-color: #00000055;
-                clip: true;
-
-                profile-focus := FocusScope {
-                    forward-focus: profile-name-field;
-                    key-pressed(event) => {
-                        if event.text == Key.Escape {
-                            root.close-profile-editor();
-                            return accept;
-                        }
-                        reject
-                    }
-                    ScrollView {
-                        width: parent.width;
-                        height: parent.height;
-                        content-width: self.visible-width;
-                        mouse-drag-pan-enabled: root.compact;
-                    profile-content := VerticalLayout {
-                        width: profile-panel.width;
-                        padding-top: 20px;
-                        padding-right: 20px;
-                        padding-bottom: 18px;
-                        padding-left: 20px;
-                        spacing: 14px;
-                        HorizontalLayout {
-                            spacing: 12px;
-                            Rectangle {
-                                width: 40px;
-                                height: 40px;
-                                border-radius: LayoutMetrics.corner-base * 1.1;
-                                background: root.profile-editor-color.transparentize(0.82);
-                                Rectangle {
-                                    x: 15px; y: 7px; width: 10px; height: 26px;
-                                    border-radius: self.width / 2;
-                                    background: root.profile-editor-color;
-                                }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 1px;
-                                Text { text: root.profile-editor-id == "" ? @tr("Create profile") : @tr("Edit profile"); color: root.title-color; font-size: TypeScale.heading; font-weight: 700; overflow: elide; }
-                                Text { text: @tr("Its color marks its accounts' mail, and choosing it shows only their mail."); color: root.faint-text; font-size: TypeScale.caption; wrap: word-wrap; }
-                            }
-                            IconButton { width: LayoutMetrics.desktop-icon-button-size; height: LayoutMetrics.desktop-icon-button-size; icon: @image-url("../icons/lucide/outline/x.svg"); icon-color: root.secondary-text; ghost: true; hover-background: root.accent-soft; tooltip-text: @tr("Close"); clicked => { root.close-profile-editor(); } }
-                        }
-                        profile-name-field := FormField {
-                            label: @tr("Profile name");
-                            value <=> root.profile-editor-name;
-                            placeholder: @tr("Personal or Work");
-                            label-color: root.secondary-text;
-                            edited(value) => { root.profile-editor-error = ""; }
-                        }
-                        VerticalLayout {
-                            spacing: 8px;
-                            Text { text: @tr("Color"); color: root.secondary-text; font-size: TypeScale.caption; font-weight: 600; }
-                            HorizontalLayout {
-                                spacing: profile-panel.width < 400px ? 5px : 8px;
-                                alignment: start;
-                                for swatch[index] in ProfilePalette.colors : ProfileColorChoice {
-                                    width: profile-panel.width < 400px ? 28px : 32px;
-                                    height: self.width;
-                                    value: swatch;
-                                    selected: !root.profile-editor-custom-color && root.profile-editor-color == swatch;
-                                    label: @tr("Profile color {}", index + 1);
-                                    chosen => {
-                                        root.profile-editor-color = swatch;
-                                        root.profile-editor-custom-color = false;
-                                    }
-                                }
-                            }
-                            Button {
-                                height: LayoutMetrics.medium-control-height;
-                                text: @tr("Custom color…");
-                                selected: root.profile-editor-custom-color;
-                                clicked => { root.profile-editor-custom-color = true; }
-                            }
-                            if root.profile-editor-custom-color : RuntimeColorPicker {
-                                height: 222px;
-                                value: root.profile-editor-color;
-                                edited(value) => { root.profile-editor-color = value; }
-                            }
-                        }
-                        VerticalLayout {
-                            spacing: 6px;
-                            Text { text: @tr("Accounts"); color: root.secondary-text; font-size: TypeScale.caption; font-weight: 600; }
-                            VerticalLayout {
-                                spacing: 2px;
-                                accessible-role: list;
-                                accessible-label: @tr("Accounts");
-                                for member in root.profile_members : ProfileMemberChoice {
-                                    member: member;
-                                    toggled => { member.checked = !member.checked; }
-                                }
-                            }
-                        }
-                        if root.profile-editor-error != "" : Text { text: root.profile-editor-error; color: AppTheme.destructive; font-size: TypeScale.caption; wrap: word-wrap; }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            padding-top: 2px;
-                            // A phone gives both actions the whole row, which
-                            // their labels need at larger platform fonts.
-                            if !root.compact : Rectangle { horizontal-stretch: 1; }
-                            Button { height: root.compact ? LayoutMetrics.touch-target : LayoutMetrics.medium-control-height; text: @tr("Cancel"); clicked => { root.close-profile-editor(); } }
-                            Button {
-                                height: root.compact ? LayoutMetrics.touch-target : LayoutMetrics.medium-control-height;
-                                text: root.profile-editor-id == "" ? @tr("Create profile") : @tr("Save profile");
-                                primary: true;
-                                enabled: root.profile-editor-name != "";
-                                clicked => {
-                                    let saved-id = root.save_mail_profile(root.profile-editor-id, root.profile-editor-name, root.profile-editor-color);
-                                    if saved-id != "" {
-                                        root.close-profile-editor();
-                                    } else {
-                                        root.profile-editor-error = @tr("Could not save this profile. Check the name and try again.");
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    }
-                }
-            }
-        }
-
         if MailRules.editing : Rectangle {
             width: parent.width;
             height: parent.height;
@@ -5583,36 +5258,27 @@ export component SettingsDialog inherits Rectangle {
             }
         }
 
-        if root.account-profile-picker-open
-            && root.account-profile-picker-account.id == root.account-profile-picker-id : Rectangle {
+        if root.account-color-picker-open
+            && root.account-color-picker-account.id == root.account-color-picker-id : Rectangle {
             width: parent.width;
             height: parent.height;
             background: AppTheme.scrim;
             z: 950;
             accessible-role: groupbox;
-            accessible-label: @tr("Choose a profile for {}", root.account-profile-picker-account.name);
+            accessible-label: @tr("Account color for {}", root.account-color-picker-account.name);
 
-            TouchArea { clicked => { root.close-account-profile-picker(); } }
-            AccountProfilePicker {
+            TouchArea { clicked => { root.close-account-color-picker(); } }
+            AccountColorPicker {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 width: min(460px, parent.width - 24px);
                 height: min(self.content-height, parent.height - 24px);
                 compact: root.compact;
-                profiles: root.mail_profiles;
-                account: root.account-profile-picker-account;
-                choose-profile(profile-id) => {
-                    root.assign_account_profile(root.account-profile-picker-id, profile-id);
-                }
+                account: root.account-color-picker-account;
                 choose-color(color, generated) => {
-                    root.save_account_color(root.account-profile-picker-id, color, generated);
+                    root.save_account_color(root.account-color-picker-id, color, generated);
                 }
-                create-profile => {
-                    let account-id = root.account-profile-picker-id;
-                    root.close-account-profile-picker();
-                    root.open-new-profile(account-id);
-                }
-                close => { root.close-account-profile-picker(); }
+                close => { root.close-account-color-picker(); }
             }
         }
 
@@ -5844,26 +5510,6 @@ export component SettingsDialog inherits Rectangle {
             body-color: root.body-text;
             muted-color: root.secondary-text;
             confirmed => { root.delete_account(root.delete_account_id); }
-        }
-
-        ConfirmationDialog {
-            z: 1000;
-            width: parent.width;
-            height: parent.height;
-            open <=> root.delete-profile-confirmation;
-            title: @tr("Delete profile?");
-            subject: root.delete-profile-name;
-            description: @tr("Accounts assigned to this profile will return to their individual or generated account colors.");
-            detail: @tr("Accounts and provider data are not changed.");
-            confirm-label: @tr("Delete profile");
-            cancel-label: @tr("Keep profile");
-            icon: @image-url("../icons/lucide/outline/trash.svg");
-            surface: root.surface;
-            dialog-border-color: root.border-subtle;
-            title-color: root.title-color;
-            body-color: root.body-text;
-            muted-color: root.secondary-text;
-            confirmed => { root.delete_mail_profile(root.delete-profile-id); }
         }
 
         ConfirmationDialog {

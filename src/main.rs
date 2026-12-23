@@ -206,7 +206,7 @@ use flectar_mail_core::models::{
     Account, AccountConfig, AddPasswordAccountArgs, CalendarConnection, CardDavConnection,
     CheckInterval, ConnectionSecurity, ContactRecord, ContactRecordCursor, ContactRecordPage,
     CreateEventArgs, DraftAttachmentIn, JmapContacts, Label, ListOrder, LoginMethod,
-    MailConnectionSettings, MailGrouping, MailProfile, MailProtocol, Provider, Settings, Snippet,
+    MailConnectionSettings, MailGrouping, MailProtocol, Provider, Settings, Snippet,
     UpdateEventArgs,
 };
 #[cfg(test)]
@@ -220,7 +220,7 @@ use mail_groups::{
     same_mail_list_entry, server_only_entry,
 };
 use mail_render_projection::*;
-use mail_scope::{Scope, StandardMailbox, accounts_to_check, spans_accounts};
+use mail_scope::{Scope, StandardMailbox, spans_accounts};
 use mail_view_model::*;
 use reader_host::{PerReader, ReaderHost, ReaderKey, ReaderRef};
 use renderer::{EmailRenderer, RenderedEmail};
@@ -642,9 +642,6 @@ struct UiTaskUpdate {
 
 #[derive(Clone, Default, PartialEq, Eq)]
 struct AccountPresentationSettings {
-    profiles: Vec<MailProfile>,
-    /// The profile whose accounts the mail view shows.
-    active_profile: Option<String>,
     show_markers: bool,
     account_colors: HashMap<String, String>,
 }
@@ -652,48 +649,15 @@ struct AccountPresentationSettings {
 impl AccountPresentationSettings {
     fn from_settings(settings: &Settings) -> Self {
         Self {
-            profiles: settings.mail_profiles.clone(),
-            active_profile: settings.active_mail_profile.clone(),
             show_markers: settings.show_account_badges,
             account_colors: settings.account_colors.clone(),
         }
     }
 
-    /// The profile the mail view shows, if it has accounts.
-    fn active_profile(&self) -> Option<&MailProfile> {
-        let active = self.active_profile.as_deref()?;
-        self.profiles
-            .iter()
-            .find(|profile| profile.id == active && !profile.account_ids.is_empty())
-    }
-
-    /// The accounts the mail view shows, sorted, while a profile is active.
-    fn active_profile_accounts(&self) -> Option<Vec<i64>> {
-        self.active_profile().map(|profile| {
-            let mut accounts = profile.account_ids.clone();
-            accounts.sort_unstable();
-            accounts.dedup();
-            accounts
-        })
-    }
-
-    fn profile(&self, account_id: i64) -> Option<&MailProfile> {
-        self.profiles
-            .iter()
-            .find(|profile| profile.account_ids.contains(&account_id))
-    }
-
     fn marker_color(&self, account_id: i64) -> slint::Color {
-        let configured = self
-            .profile(account_id)
-            .map(|profile| profile.color.as_str())
-            .or_else(|| {
-                self.account_colors
-                    .get(&account_id.to_string())
-                    .map(String::as_str)
-            });
-        configured
-            .and_then(parse_marker_color)
+        self.account_colors
+            .get(&account_id.to_string())
+            .and_then(|color| parse_marker_color(color))
             .unwrap_or_else(|| fallback_account_color(account_id))
     }
 
@@ -702,13 +666,6 @@ impl AccountPresentationSettings {
     }
 
     fn remove_account(&mut self, account_id: i64) {
-        for profile in &mut self.profiles {
-            profile.account_ids.retain(|id| *id != account_id);
-        }
-        // Like the core, stop showing a profile left without accounts.
-        if self.active_profile().is_none() {
-            self.active_profile = None;
-        }
         self.account_colors.remove(&account_id.to_string());
     }
 }
@@ -834,9 +791,6 @@ struct InboxState {
     /// later one.
     local_mail_reloads: u64,
     account_presentation: AccountPresentationSettings,
-    /// The active profile's accounts, sorted. The mail view shows only these;
-    /// `None` shows every connected account.
-    profile_accounts: Option<Vec<i64>>,
     calendar_connections: Vec<CalendarConnection>,
     carddav_connections: Vec<CardDavConnection>,
     jmap_contacts: Vec<JmapContacts>,
@@ -1483,7 +1437,6 @@ impl InboxState {
             local_mail: None,
             local_mail_reloads: 0,
             account_presentation: AccountPresentationSettings::default(),
-            profile_accounts: None,
             calendar_connections: Vec::new(),
             carddav_connections: Vec::new(),
             jmap_contacts: Vec::new(),
@@ -1520,35 +1473,9 @@ impl InboxState {
     }
 
     /// Select `scope`, or the equivalent mailbox the sidebar shows for the
-    /// mail view's accounts. A mailbox of an account outside the active
-    /// profile gives way to the profile's own.
+    /// connected accounts.
     fn set_scope(&mut self, scope: Scope) {
-        let scope = if self.shows_scope(scope) {
-            scope
-        } else {
-            scope.unified()
-        };
-        self.scope = scope.visible_for(&self.mail_accounts());
-    }
-
-    /// Whether the mail view shows this account's mail: every account's
-    /// unless a profile is active. Every profile shows local mail.
-    fn shows_account(&self, account_id: i64) -> bool {
-        self.local_mail
-            .is_some_and(|local| local.account_id == account_id)
-            || self
-                .profile_accounts
-                .as_ref()
-                .is_none_or(|accounts| accounts.binary_search(&account_id).is_ok())
-    }
-
-    /// The connected accounts the mail view shows.
-    fn mail_accounts(&self) -> Vec<Account> {
-        self.connected_accounts
-            .iter()
-            .filter(|account| self.shows_account(account.id))
-            .cloned()
-            .collect()
+        self.scope = scope.visible_for(&self.connected_accounts);
     }
 
     /// Takes the sidebar's mailboxes and badges from fresh metadata.
@@ -1614,30 +1541,25 @@ impl InboxState {
     }
 
     /// The accounts a manual check for new mail covers in the current view:
-    /// the account whose mailbox, folder or label it shows, otherwise the
-    /// shown accounts. `None` stands for every account.
+    /// the account whose mailbox, folder or label it shows. `None` stands for
+    /// every account. Mail kept on this device has no server to check, so its
+    /// folders check every account too.
     fn accounts_in_view(&self) -> Option<Vec<i64>> {
-        let owner = self.scope_account();
-        let connected = self
-            .connected_accounts
-            .iter()
-            .map(|account| account.id)
-            .collect::<Vec<_>>();
-        accounts_to_check(owner, &connected, self.profile_accounts.as_deref())
+        self.scope_account()
+            .filter(|owner| {
+                self.connected_accounts
+                    .iter()
+                    .any(|account| account.id == *owner)
+            })
+            .map(|owner| vec![owner])
     }
 
     /// Whether the mail view can hold more than one account's mail, so its
     /// rows name each message's account.
     fn view_spans_accounts(&self) -> bool {
-        let connected = self
-            .connected_accounts
-            .iter()
-            .map(|account| account.id)
-            .collect::<Vec<_>>();
         spans_accounts(
             self.scope_account(),
-            &connected,
-            self.profile_accounts.as_deref(),
+            self.connected_accounts.len(),
             self.local_mail.is_some(),
         )
     }
@@ -1646,45 +1568,6 @@ impl InboxState {
     /// device.
     fn has_mail(&self) -> bool {
         !self.connected_accounts.is_empty() || self.local_mail.is_some()
-    }
-
-    /// Whether `scope` belongs to a shown account, or to none. Folders and
-    /// labels not loaded yet count as shown; their page falls back to the
-    /// inbox if they are not.
-    fn shows_scope(&self, scope: Scope) -> bool {
-        match scope {
-            Scope::Unified(_)
-            | Scope::Important
-            | Scope::Other
-            | Scope::Snoozed
-            | Scope::Scheduled => true,
-            Scope::Account { account_id, .. } => self.shows_account(account_id),
-            Scope::Folder(_) => self
-                .mailboxes
-                .iter()
-                .find(|mailbox| mailbox.scope == Some(scope))
-                .is_none_or(|mailbox| self.shows_account(mailbox.account_id)),
-            Scope::Label { id, .. } => self
-                .labels
-                .iter()
-                .find(|label| label.id == id)
-                .and_then(|label| label.owner_account_id)
-                .is_none_or(|owner| self.shows_account(owner)),
-        }
-    }
-
-    /// Show the active profile's accounts, as the presentation settings name
-    /// them. Returns whether the mail view's accounts changed; the caller
-    /// then reloads the list and counts.
-    #[must_use]
-    fn sync_profile_accounts(&mut self) -> bool {
-        let accounts = self.account_presentation.active_profile_accounts();
-        if let Some(core) = &self.core {
-            core.set_profile_accounts(accounts.clone());
-        }
-        let changed = self.profile_accounts != accounts;
-        self.profile_accounts = accounts;
-        changed
     }
 
     /// Replace the account inventory. Returns whether the selection moved to
@@ -1724,7 +1607,6 @@ impl InboxState {
                 order: self.list_order,
                 next_cursor: self.next_cursor.and_then(WarmStartCursor::of),
                 accounts: &self.connected_accounts,
-                profile_accounts: self.profile_accounts.as_deref(),
                 messages: &self.messages,
                 mailboxes: &self.mailboxes,
                 unified_mailboxes: &self.unified_mailboxes,
@@ -5329,13 +5211,10 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                     {
                         let mut state = startup_state.borrow_mut();
                         state.core = Some(core.clone());
-                        // The first page already shows the saved profile's
-                        // accounts; the scope and sidebar follow them too.
                         if let Some(settings) = settings.as_ref() {
                             state.account_presentation =
                                 AccountPresentationSettings::from_settings(settings);
                         }
-                        let _ = state.sync_profile_accounts();
                         // The startup scope was already validated for these
                         // accounts, which also become the source of truth.
                         let _ = state.set_connected_accounts(accounts);
@@ -7017,25 +6896,11 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                 (_, Scope::Account { account_id, mailbox: StandardMailbox::Trash }) => Some(account_id),
                 _ => return,
             };
-            // Every account's trash means every shown account's while a
-            // profile is active.
-            let operations = match (account_id, &state.profile_accounts) {
-                (None, Some(accounts)) => accounts
-                    .iter()
-                    .map(|account| {
-                        (
-                            -1,
-                            MailTarget::Thread(0),
-                            mail_work::Operation::EmptyTrash(Some(*account)),
-                        )
-                    })
-                    .collect(),
-                (account_id, _) => vec![(
-                    -1,
-                    MailTarget::Thread(0),
-                    mail_work::Operation::EmptyTrash(account_id),
-                )],
-            };
+            let operations = vec![(
+                -1,
+                MailTarget::Thread(0),
+                mail_work::Operation::EmptyTrash(account_id),
+            )];
             state.core.clone().map(|core| (core, operations))
         };
         let Some((core, operations)) = request else {
@@ -8384,63 +8249,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
             app.set_render_status(UiMessage::detail("Mail refresh failed: {}", error));
         }
         mail_metadata_refresh_requested_for_scope.set(true);
-        app.invoke_drain_core_updates();
-    });
-
-    let app_weak = app.as_weak();
-    let state_for_profile = Rc::clone(&state);
-    let runtime_for_profile = runtime.clone();
-    let mail_metadata_refresh_requested_for_profile = Rc::clone(&mail_metadata_refresh_requested);
-    let mail_pagination_generation_for_profile = Rc::clone(&mail_pagination_generation);
-    let mail_pagination_in_progress_for_profile = Rc::clone(&mail_pagination_in_progress);
-    // Showing another profile's accounts is like choosing a mailbox: the list
-    // starts over, and the sidebar and counts follow.
-    app.on_mail_profile_changed(move || {
-        let Some(app) = app_weak.upgrade() else {
-            return;
-        };
-        {
-            let mut state = state_for_profile.borrow_mut();
-            // With one account, the unified mailboxes go by its name.
-            let single_account = state.mail_accounts().len() == 1;
-            if !state.sync_profile_accounts() {
-                return;
-            }
-            let scope = match state.scope {
-                Scope::Account { mailbox, .. } if single_account => Scope::Unified(mailbox),
-                scope => scope,
-            };
-            state.set_scope(scope);
-            state.pending_selection = None;
-            state.pending_selection_opens = false;
-            state.restore_thread_message = None;
-            state.mail_groups.clear();
-            state.page = 1;
-            state.next_cursor = None;
-            state.selected_id = None;
-            state.checked_ids.clear();
-            state.preview_closed = false;
-            // Accounts the profile leaves out leave the sidebar at once; those
-            // it adds arrive with the counts.
-            let shown = state.profile_accounts.clone();
-            state.mailboxes.retain(|mailbox| {
-                shown
-                    .as_ref()
-                    .is_none_or(|accounts| accounts.binary_search(&mailbox.account_id).is_ok())
-            });
-            prefer_shown_compose_account(&app, &state);
-        }
-        mail_pagination_generation_for_profile
-            .set(mail_pagination_generation_for_profile.get().wrapping_add(1));
-        mail_pagination_in_progress_for_profile.set(false);
-        app.set_mail_loading_more(false);
-        if let Err(error) =
-            refresh_from_source(&app, &state_for_profile, &runtime_for_profile, false, &[])
-        {
-            app.set_render_status(UiMessage::detail("Mail refresh failed: {}", error));
-        }
-        refresh_sidebar(&state_for_profile);
-        mail_metadata_refresh_requested_for_profile.set(true);
         app.invoke_drain_core_updates();
     });
 

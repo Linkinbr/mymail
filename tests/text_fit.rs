@@ -19,9 +19,8 @@ use flectar_mail::{
     ContactAccountRow, ContactRow, ContactSidebarRow, ContactSidebarRowKind, ContactSyncState,
     ContactValueRow, EmailRow, ImportAccountRow, ImportFailureRow, ImportFindingRow,
     ImportProfileRow, LocalizedMessage, MailAttachment, MailAttachments, MailLabelRow,
-    MailListEntry, MailProfileRow, MailboxRole, MailboxRow, MotionSettings, ProfileMemberRow,
-    ReaderUi, SidebarRow, SidebarRowKind, SidebarViewChoice, SidebarViewsUi, SidebarVisibility,
-    StorageUsageRow, ThreadMessageRow,
+    MailListEntry, MailboxRole, MailboxRow, MotionSettings, ReaderUi, SidebarRow, SidebarRowKind,
+    SidebarViewChoice, SidebarViewsUi, SidebarVisibility, StorageUsageRow, ThreadMessageRow,
 };
 use i_slint_core::accessibility::{
     AccessibilityAction, AccessibleStringProperty, SupportedAccessibilityAction,
@@ -126,10 +125,8 @@ fn accounts() -> Vec<AccountRow> {
             mail_protocol: "imap".into(),
             status: "Synced".into(),
             initials: "AM".into(),
-            profile_id: "work".into(),
-            profile_name: "Work".into(),
-            profile_color: slint::Color::from_rgb_u8(0x8b, 0x5c, 0xf6),
-            has_profile: true,
+            marker_color: slint::Color::from_rgb_u8(0x8b, 0x5c, 0xf6),
+            has_account_color: true,
             username: "alex.morgan@example.com".into(),
             incoming_security: "tls".into(),
             smtp_security: "tls".into(),
@@ -366,15 +363,6 @@ fn calendar_event(id: i32, title: &str, day_index: i32) -> CalendarEventRow {
     }
 }
 
-fn work_profile() -> MailProfileRow {
-    MailProfileRow {
-        id: "work".into(),
-        name: "Work".into(),
-        color: slint::Color::from_rgb_u8(0x8b, 0x5c, 0xf6),
-        account_count: 1,
-    }
-}
-
 fn apply_fixture(app: &AppWindow) {
     app.global::<MotionSettings>().set_enabled(false);
     // Linux shows the app icon card with its longest description and note.
@@ -404,26 +392,6 @@ fn apply_fixture(app: &AppWindow) {
     app.set_startup_ready(true);
     app.set_startup_hydrated(true);
     app.set_connected_accounts(model(accounts()));
-    app.set_mail_profiles(model(vec![work_profile()]));
-    // The profile editor's checklist; the app fills it as the editor opens.
-    app.set_profile_members(model(
-        accounts()
-            .into_iter()
-            .map(|account| ProfileMemberRow {
-                id: account.id,
-                checked: account.has_profile,
-                other_profile: if account.id == 3 {
-                    "Personal".into()
-                } else {
-                    Default::default()
-                },
-                name: account.name,
-                email: account.email,
-                initials: account.initials,
-                ..Default::default()
-            })
-            .collect(),
-    ));
     app.set_mail_list_entries(model(mail_entries(false)));
     app.set_emails(model(emails()));
     app.set_sidebar_rows(model(sidebar_rows()));
@@ -495,8 +463,7 @@ fn apply_fixture(app: &AppWindow) {
         [
             ("mail", "9.84 GB", 0.53, 0.0),
             ("attachments", "5.21 GB", 0.28, 0.53),
-            ("files", "1.76 GB", 0.1, 0.81),
-            ("databases", "1.34 GB", 0.07, 0.91),
+            ("databases", "3.10 GB", 0.17, 0.81),
             ("other", "279.6 MB", 0.02, 0.98),
         ]
         .into_iter()
@@ -749,7 +716,6 @@ fn reset(app: &AppWindow) {
     app.set_mail_list_entries(model(mail_entries(false)));
     app.set_active_view("mail".into());
     app.set_mail_sidebar_collapsed(false);
-    app.set_active_mail_profile(MailProfileRow::default());
     app.invoke_close_settings();
     app.set_settings_open_account(-1);
     app.global::<AccountMailPreferences>().set_account_id(-1);
@@ -994,30 +960,17 @@ fn states() -> Vec<State> {
             desktop_only: true,
             ..state("mail labels", |app| press(app, "Manage labels"))
         },
-        // The tab strip with the sidebar closed, its pill before the tabs.
+        // The tab strip with the sidebar closed.
         State {
             desktop_only: true,
             ..state("mail sidebar collapsed", |app| {
-                app.set_active_mail_profile(work_profile());
                 app.set_mail_sidebar_collapsed(true);
-            })
-        },
-        State {
-            desktop_only: true,
-            ..state("profile menu", |app| press(app, "Profile"))
-        },
-        State {
-            desktop_only: true,
-            ..state("profile menu with a profile", |app| {
-                app.set_active_mail_profile(work_profile());
-                press(app, "Profile");
             })
         },
         State {
             dismiss: Some("Close folders"),
             phone_only: true,
             ..state("mail folders", |app| {
-                app.set_active_mail_profile(work_profile());
                 press(app, "Hide folders");
             })
         },
@@ -1093,7 +1046,6 @@ fn states() -> Vec<State> {
             );
             press(app, "New contact");
         }),
-        state("files", |app| app.set_active_view("files".into())),
         state("compose", |app| {
             let composer = app.global::<ComposerUi>();
             composer.set_to("jamie.rivera@example.com".into());
@@ -1109,11 +1061,6 @@ fn states() -> Vec<State> {
             app.set_settings_tab("General".into());
             app.invoke_open_settings();
         }),
-        state("settings profile editor", |app| {
-            app.set_settings_tab("Accounts".into());
-            app.invoke_open_settings();
-            press(app, "Add profile");
-        }),
         State {
             dismiss: Some("Keep my data"),
             ..state("settings delete confirmation", |app| {
@@ -1126,13 +1073,11 @@ fn states() -> Vec<State> {
         state("import review", |app| open_import(app, "review")),
         state("import done", |app| open_import(app, "done")),
         state("import error", |app| open_import(app, "error")),
-        state("settings profile picker", |app| {
+        state("settings account color picker", |app| {
             app.set_settings_tab("Accounts".into());
-            // The second account's card, which has no profile, shows its
-            // settings.
             app.set_settings_open_account(2);
             app.invoke_open_settings();
-            press(app, "No profile");
+            press(app, "Change");
         }),
         state("settings caldav form", |app| {
             app.set_settings_tab("Accounts".into());

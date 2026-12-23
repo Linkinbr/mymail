@@ -3210,24 +3210,6 @@ pub struct SavedSearch {
     pub name: String,
     /// What it searches for, as typed in the search field.
     pub query: String,
-    /// The mail profile whose accounts it covers. Without one it covers the
-    /// accounts the mail view shows.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub profile_id: Option<String>,
-}
-
-/// A local, user-owned grouping for connected mail accounts.
-///
-/// Profiles organize account provenance in Flectar Mail only. They never map
-/// to a provider object and therefore cannot mutate remote mailboxes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MailProfile {
-    pub id: String,
-    pub name: String,
-    pub color: String,
-    #[serde(default)]
-    pub account_ids: Vec<i64>,
 }
 
 /// The reading surface follows the application unless explicitly overridden.
@@ -4063,17 +4045,9 @@ pub struct Settings {
     /// Missing = the UI derives a stable hue from the address.
     #[serde(default)]
     pub account_colors: std::collections::HashMap<String, String>,
-    /// Optional local groups such as Personal and Work. An account may belong
-    /// to at most one profile; provider state is never affected.
-    #[serde(default)]
-    pub mail_profiles: Vec<MailProfile>,
     /// Searches kept in the sidebar, in its order.
     #[serde(default)]
     pub saved_searches: Vec<SavedSearch>,
-    /// The profile whose accounts the mail view shows. `None` shows every
-    /// account. Never names a deleted or empty profile.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub active_mail_profile: Option<String>,
     /// What AI agents on this computer may do with mail through the local
     /// MCP server. Off until the user turns it on.
     #[serde(default)]
@@ -4369,9 +4343,7 @@ impl Default for Settings {
             show_account_badges: false,
             sync_sign_ins: true,
             account_colors: std::collections::HashMap::new(),
-            mail_profiles: Vec::new(),
             saved_searches: Vec::new(),
-            active_mail_profile: None,
             agent_access: AgentAccess::default(),
             translation: TranslationSettings::default(),
             proxy: crate::net::proxy::ProxySettings::default(),

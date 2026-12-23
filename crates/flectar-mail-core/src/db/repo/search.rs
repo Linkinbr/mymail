@@ -61,9 +61,6 @@ fn append_account_clauses(
         bind.push(Box::new(account_id));
         where_clauses.push(format!("m.account_id = ?{}", bind.len()));
     }
-    if let Some(account_ids) = &q.account_ids {
-        where_clauses.push(account_set_clause("m.account_id", account_ids, bind));
-    }
     if let Some(folder_ids) = &q.folder_ids {
         where_clauses.push(folder_set_clause(folder_ids, bind));
     }
@@ -130,19 +127,6 @@ pub(crate) fn agent_readable_clause(
          AND NOT EXISTS ({own} AND f.id NOT IN ({placeholders}))
          AND NOT EXISTS ({other} AND f.id NOT IN ({placeholders}))"
     )
-}
-
-/// `column IN (…)` for a set of accounts; an empty set matches nothing.
-pub(crate) fn account_set_clause(
-    column: &str,
-    account_ids: &[i64],
-    bind: &mut Vec<Box<dyn rusqlite::types::ToSql>>,
-) -> String {
-    if account_ids.is_empty() {
-        return "0".to_owned();
-    }
-    let placeholders = bound_ids(account_ids, bind);
-    format!("{column} IN ({placeholders})")
 }
 
 /// A LIKE pattern, for use with `ESCAPE '\'`, that finds `text` anywhere,
@@ -1267,25 +1251,6 @@ mod tests {
         // Scoped: only the selected account's thread.
         assert_eq!(ids(Some(1)), vec![t1]);
         assert_eq!(ids(Some(2)), vec![99]);
-
-        // A profile's account set scopes every search branch the same way.
-        let set_ids = |account_ids: Vec<i64>| {
-            let mut q = crate::search::parse("sharedterm");
-            q.account_ids = Some(account_ids);
-            let mut lexical = lexical_thread_ids(&c, &q, 20).unwrap();
-            lexical.sort();
-            let mut timeline = chronological(&c, &q, 20)
-                .unwrap()
-                .into_iter()
-                .map(|thread| thread.id)
-                .collect::<Vec<_>>();
-            timeline.sort();
-            assert_eq!(lexical, timeline);
-            lexical
-        };
-        assert_eq!(set_ids(vec![2]), vec![99]);
-        assert_eq!(set_ids(vec![1, 2]), vec![t1, 99]);
-        assert_eq!(set_ids(Vec::new()), Vec::<i64>::new());
     }
 
     #[test]
@@ -1350,19 +1315,12 @@ mod tests {
         let (_, message_id) = testutil::seed_message(&c, "a@one.dev", "anything", false);
         index_message(&c, message_id).unwrap();
 
-        for scope in [
-            ParsedQuery {
-                account_id: Some(1),
-                ..ParsedQuery::default()
-            },
-            ParsedQuery {
-                account_ids: Some(vec![1]),
-                ..ParsedQuery::default()
-            },
-        ] {
-            assert!(lexical_thread_ids(&c, &scope, 20).unwrap().is_empty());
-            assert!(chronological(&c, &scope, 20).unwrap().is_empty());
-        }
+        let scope = ParsedQuery {
+            account_id: Some(1),
+            ..ParsedQuery::default()
+        };
+        assert!(lexical_thread_ids(&c, &scope, 20).unwrap().is_empty());
+        assert!(chronological(&c, &scope, 20).unwrap().is_empty());
     }
 
     #[test]
@@ -1490,11 +1448,7 @@ mod tests {
         let mut elsewhere = query.clone();
         elsewhere.account_id = Some(2);
         assert_eq!(thread(&elsewhere, plan, false), None);
-        elsewhere.account_id = None;
-        elsewhere.account_ids = Some(vec![2, 3]);
         assert_eq!(message(&elsewhere, first, false), None);
-        elsewhere.account_ids = Some(vec![1, 2]);
-        assert_eq!(message(&elsewhere, first, false), Some(first));
 
         // A list whose rows match any of the words lists what has one.
         let query = crate::search::parse("rosterplan lunch");

@@ -216,7 +216,6 @@ export struct EmailRow {
     account_id: int,
     account: string,
     account_color: color,
-    account_profile: string,
     show_account_marker: bool,
     folder: string,
     sender: string,
@@ -283,30 +282,6 @@ export struct MailNavigationTarget {
 
 export global MailListNavigation {
     pure callback target([MailListEntry], int, string, int) -> MailNavigationTarget;
-}
-
-export struct MailProfileRow {
-    id: string,
-    name: string,
-    color: color,
-    account_count: int,
-}
-
-// An account in the profile editor's checklist; checked accounts belong to
-// the profile being edited.
-export struct ProfileMemberRow {
-    id: int,
-    name: string,
-    email: string,
-    initials: string,
-    // The color of the avatar without a picture: Avatar's color-tone,
-    // from the address (src/avatar_tone.rs).
-    avatar_tone: int,
-    avatar: image,
-    has_avatar: bool,
-    // The other profile the account is in now; empty when none.
-    other_profile: string,
-    checked: bool,
 }
 
 // Messages remain separate inside a conversation. The native side keeps the
@@ -417,10 +392,8 @@ export struct AccountRow {
     avatar: image,
     avatar_small: image,
     has_avatar: bool,
-    profile_id: string,
-    profile_name: string,
-    profile_color: color,
-    has_profile: bool,
+    // Its color in the mail list: the chosen one or a generated one.
+    marker_color: color,
     has_account_color: bool,
     username: string,
     jmap_url: string,

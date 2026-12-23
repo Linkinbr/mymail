@@ -1,5 +1,5 @@
 // Searches kept in the sidebar (src/saved_searches.rs). Opening one runs its
-// query as a search of the accounts in view.
+// query as a search of every account.
 export global SavedSearchUi {
     // The saved search the mail list shows, or -1.
     in property <int> selected-id: -1;
@@ -9,10 +9,6 @@ export global SavedSearchUi {
     in property <int> id: -1;
     in-out property <string> name;
     in-out property <string> query;
-    // Where it shows: "All profiles" first, then each profile. Empty without
-    // profiles, which hides the choice.
-    in property <[string]> profiles;
-    in-out property <int> profile-index;
     // Why saving failed, as the core put it.
     in property <string> error;
     callback open(int);

@@ -25,12 +25,7 @@ async fn searches_are_kept_changed_ordered_and_taken_out() {
     let core = core(&directory).await;
 
     let (_, invoices) = core
-        .save_search(
-            None,
-            " Invoices ".into(),
-            " invoice from:billing ".into(),
-            None,
-        )
+        .save_search(None, " Invoices ".into(), " invoice from:billing ".into())
         .await
         .unwrap();
     assert_eq!(
@@ -38,19 +33,15 @@ async fn searches_are_kept_changed_ordered_and_taken_out() {
         ("Invoices", "invoice from:billing")
     );
     let (settings, unread) = core
-        .save_search(None, "Unread".into(), "is:unread".into(), None)
+        .save_search(None, "Unread".into(), "is:unread".into())
         .await
         .unwrap();
     assert_eq!(ids(&settings), [invoices.id, unread.id]);
 
-    // A name in use, nothing to search for, or a profile that isn't there.
-    for (name, query, profile) in [
-        ("invoices", "receipt", None),
-        ("Receipts", "  ", None),
-        ("Receipts", "receipt", Some("profile-gone".to_owned())),
-    ] {
+    // A name in use, or nothing to search for.
+    for (name, query) in [("invoices", "receipt"), ("Receipts", "  ")] {
         assert!(
-            core.save_search(None, name.into(), query.into(), profile)
+            core.save_search(None, name.into(), query.into())
                 .await
                 .is_err(),
             "{name} {query:?} was saved"
@@ -58,7 +49,7 @@ async fn searches_are_kept_changed_ordered_and_taken_out() {
     }
 
     let (_, renamed) = core
-        .save_search(Some(invoices.id), "Bills".into(), "invoice".into(), None)
+        .save_search(Some(invoices.id), "Bills".into(), "invoice".into())
         .await
         .unwrap();
     assert_eq!(
@@ -78,7 +69,7 @@ async fn searches_are_kept_changed_ordered_and_taken_out() {
 }
 
 #[tokio::test]
-async fn a_saved_search_counts_its_unread_mail_where_it_looks() {
+async fn a_saved_search_counts_its_unread_mail_in_every_account() {
     let directory = tempfile::tempdir().unwrap();
     let core = core(&directory).await;
     core.db
@@ -118,44 +109,16 @@ async fn a_saved_search_counts_its_unread_mail_where_it_looks() {
         .await
         .unwrap();
     let (_, invoices) = core
-        .save_search(None, "Invoices".into(), "invoice".into(), None)
-        .await
-        .unwrap();
-    let (_, profile) = core
-        .save_mail_profile(None, "Second".into(), "#0969DA".into())
-        .await
-        .unwrap();
-    core.assign_account_profile(2, Some(profile.id.clone()))
-        .await
-        .unwrap();
-    let (_, second) = core
-        .save_search(
-            None,
-            "Second's invoices".into(),
-            "invoice".into(),
-            Some(profile.id.clone()),
-        )
+        .save_search(None, "Invoices".into(), "invoice".into())
         .await
         .unwrap();
 
-    // Both accounts' unread invoices, then only what the view shows; the
-    // profile's search keeps to its account either way.
     assert_eq!(
-        core.saved_search_counts(true, None).await.unwrap(),
-        [(invoices.id, 2), (second.id, 1)]
+        core.saved_search_counts(true).await.unwrap(),
+        [(invoices.id, 2)]
     );
     assert_eq!(
-        core.saved_search_counts(false, Some(vec![1]))
-            .await
-            .unwrap(),
-        [(invoices.id, 1), (second.id, 1)]
-    );
-
-    // Without the profile, its search covers the accounts in view.
-    let settings = core.delete_mail_profile(profile.id).await.unwrap();
-    assert_eq!(settings.saved_searches[1].profile_id, None);
-    assert_eq!(
-        core.saved_search_counts(true, None).await.unwrap(),
-        [(invoices.id, 2), (second.id, 2)]
+        core.saved_search_counts(false).await.unwrap(),
+        [(invoices.id, 2)]
     );
 }

@@ -370,11 +370,6 @@ fn minutes(at: NaiveDateTime) -> i32 {
 /// arrives, as a notification's message opens.
 fn reveal(app: &AppWindow, state: &Rc<RefCell<InboxState>>, message: LinkedMessage, id: &str) {
     app.set_active_view("mail".into());
-    // The active mail profile can leave the account out; every account's
-    // mail shows without one.
-    if !state.borrow().shows_account(message.account_id) {
-        app.invoke_select_mail_profile("".into());
-    }
     // A search keeps to the account of the list shown.
     if !matches!(state.borrow().scope, Scope::Unified(_)) {
         app.invoke_select_scope(Scope::UNIFIED_INBOX.to_string().into());

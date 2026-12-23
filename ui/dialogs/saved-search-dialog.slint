@@ -93,19 +93,6 @@ export component SavedSearchDialog inherits Rectangle {
                     }
                 }
 
-                if root.stage != "delete" && SavedSearchUi.profiles.length > 0 : VerticalLayout {
-                    spacing: 4px;
-                    Text {
-                        text: @tr("Show in");
-                        color: AppTheme.secondary;
-                        font-size: TypeScale.secondary;
-                    }
-                    SettingsSelect {
-                        choices: SavedSearchUi.profiles;
-                        selected-index <=> SavedSearchUi.profile-index;
-                    }
-                }
-
                 if SavedSearchUi.error != "" : Text {
                     text: SavedSearchUi.error;
                     color: AppTheme.destructive;

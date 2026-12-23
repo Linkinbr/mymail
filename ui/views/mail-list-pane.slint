@@ -1393,7 +1393,6 @@ export component MailListPane inherits FocusScope {
                                     accessible-label: (mail-data.unread ? @tr("state of one message" => "Unread") + ", " : "")
                                         + @tr("{}, {}", mail-data.sender, mail-data.subject == "" ? @tr("(No subject)") : mail-data.subject)
                                         + (root.spans-accounts ? ", " + mail-row.account-name : "")
-                                        + (mail-data.account_profile == "" ? "" : ", " + @tr("Profile: {}", mail-data.account_profile))
                                         + (mail-data.message_count > 1 ? ", " + @tr("{} messages", mail-data.message_count) : "")
                                         + MailboxWords.label-note(mail-data.label_categories, mail-data.label_summary)
                                         + (mail-data.verification_code == "" ? ""

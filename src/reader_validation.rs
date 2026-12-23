@@ -747,17 +747,8 @@ fn automatic_selection_hydrates_and_reader_controls_are_responsive_and_keyboard_
     draw("contacts-loading-dark", 1280, 900);
     app.set_theme_mode("light".into());
     app.set_contact_loading_more(false);
-    app.set_active_view("files".into());
-    app.global::<FilesUi>().set_rows(ModelRc::default());
-    app.global::<FilesUi>().set_list_loading(true);
-    draw("files-loading", 1280, 900);
-    draw("files-loading-phone", 390, 844);
-    app.set_theme_mode("dark".into());
-    draw("files-loading-dark", 1280, 900);
-    app.set_theme_mode("light".into());
-    app.global::<FilesUi>().set_list_loading(false);
     app.set_active_view("mail".into());
-    for view in ["calendar", "contacts", "files", "mail", "calendar", "mail"] {
+    for view in ["calendar", "contacts", "mail", "calendar", "mail"] {
         app.set_active_view(view.into());
         draw(&format!("product-switch-{view}"), 1280, 900);
         if view == "mail" {

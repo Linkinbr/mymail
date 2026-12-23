@@ -273,7 +273,7 @@ async fn changes_to_its_mail_reach_the_server() {
     );
 
     core.empty_trash(Some(account_id)).await.unwrap();
-    core.mark_all_read(View::Inbox, None, Some(account_id), None, None, None)
+    core.mark_all_read(View::Inbox, None, Some(account_id), None, None)
         .await
         .unwrap();
     account.sync().await;

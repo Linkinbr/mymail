@@ -151,17 +151,11 @@ impl Controller {
         let Some(app) = self.app.upgrade() else {
             return;
         };
-        let (query, active) = {
-            let state = self.state.borrow();
-            (
-                state.query.trim().to_owned(),
-                state.account_presentation.active_profile.clone(),
-            )
-        };
+        let query = self.state.borrow().query.trim().to_owned();
         if query.is_empty() {
             return;
         }
-        self.fill(&app, "save", -1, &query, &query, active.as_deref());
+        self.fill(&app, "save", -1, &query, &query);
     }
 
     fn start_edit(&self, id: i64) {
@@ -171,14 +165,7 @@ impl Controller {
         let Some(saved) = self.saved(id) else {
             return;
         };
-        self.fill(
-            &app,
-            "edit",
-            id,
-            &saved.name,
-            &saved.query,
-            saved.profile_id.as_deref(),
-        );
+        self.fill(&app, "edit", id, &saved.name, &saved.query);
     }
 
     fn start_delete(&self, id: i64) {
@@ -188,7 +175,7 @@ impl Controller {
         let Some(saved) = self.saved(id) else {
             return;
         };
-        self.fill(&app, "delete", id, &saved.name, &saved.query, None);
+        self.fill(&app, "delete", id, &saved.name, &saved.query);
     }
 
     fn saved(&self, id: i64) -> Option<mail::SavedSearchEntry> {
@@ -200,31 +187,9 @@ impl Controller {
             .cloned()
     }
 
-    /// Opens the dialog at `stage`, with "Show in" offering every profile
-    /// and each one, on `profile`.
-    fn fill(
-        &self,
-        app: &AppWindow,
-        stage: &str,
-        id: i64,
-        name: &str,
-        query: &str,
-        profile: Option<&str>,
-    ) {
-        let profiles = self.state.borrow().account_presentation.profiles.clone();
+    /// Opens the dialog at `stage`.
+    fn fill(&self, app: &AppWindow, stage: &str, id: i64, name: &str, query: &str) {
         let ui = app.global::<SavedSearchUi>();
-        let choices = if profiles.is_empty() {
-            Vec::new()
-        } else {
-            std::iter::once(translated(app, &UiMessage::plain("All profiles")))
-                .chain(profiles.iter().map(|profile| profile.name.as_str().into()))
-                .collect()
-        };
-        let index = profile
-            .and_then(|profile_id| profiles.iter().position(|profile| profile.id == profile_id))
-            .map_or(0, |index| index + 1);
-        ui.set_profiles(slint::ModelRc::new(slint::VecModel::from(choices)));
-        ui.set_profile_index(i32::try_from(index).unwrap_or(0));
         ui.set_id(i32::try_from(id).unwrap_or(-1));
         ui.set_name(name.into());
         ui.set_query(query.into());
@@ -251,18 +216,7 @@ impl Controller {
             ui.set_error(translated(&app, &message));
             return;
         }
-        let profile_id = usize::try_from(ui.get_profile_index())
-            .ok()
-            .and_then(|index| index.checked_sub(1))
-            .and_then(|index| {
-                self.state
-                    .borrow()
-                    .account_presentation
-                    .profiles
-                    .get(index)
-                    .map(|profile| profile.id.clone())
-            });
-        self.change(move |core| async move { core.save_search(id, name, query, profile_id).await });
+        self.change(move |core| async move { core.save_search(id, name, query).await });
     }
 
     fn confirm_delete(&self) {

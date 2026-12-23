@@ -310,9 +310,6 @@ pub(crate) struct WarmStartSnapshot {
     pub(crate) order: ListOrder,
     pub(crate) next_cursor: Option<WarmStartCursor>,
     pub(crate) accounts: Vec<Account>,
-    /// The active profile's accounts, which the saved rows show.
-    #[serde(default)]
-    pub(crate) profile_accounts: Option<Vec<i64>>,
     pub(crate) messages: Vec<WarmStartMessage>,
     pub(crate) mailboxes: Vec<WarmStartMailbox>,
     pub(crate) unified_mailboxes: Vec<WarmStartMailbox>,
@@ -330,7 +327,6 @@ pub(crate) struct WarmStartProjection<'a> {
     pub(crate) order: ListOrder,
     pub(crate) next_cursor: Option<WarmStartCursor>,
     pub(crate) accounts: &'a [Account],
-    pub(crate) profile_accounts: Option<&'a [i64]>,
     pub(crate) messages: &'a [mail::MailMessage],
     pub(crate) mailboxes: &'a [mail::MailboxEntry],
     pub(crate) unified_mailboxes: &'a [mail::MailboxEntry],
@@ -360,7 +356,6 @@ impl WarmStartSnapshot {
                 .take(MAX_WARM_START_ACCOUNTS)
                 .cloned()
                 .collect(),
-            profile_accounts: projection.profile_accounts.map(<[i64]>::to_vec),
             // A row listed for the reader alone has rows before it that
             // were not loaded, so it is no part of the page a launch shows.
             messages: projection
@@ -443,9 +438,6 @@ pub(crate) fn apply_warm_start_snapshot(
         // Core remains unset: cached rows are only a presentation until local
         // storage is ready, and the startup guard keeps actions inert.
         state.using_core = true;
-        // The saved rows show the profile's accounts; so do the sidebar and
-        // scope until settings load.
-        state.profile_accounts = snapshot.profile_accounts;
         let _ = state.set_connected_accounts(snapshot.accounts);
         state.set_scope(snapshot.scope);
         state.inbox_count = snapshot.inbox_count;
@@ -723,7 +715,6 @@ pub(crate) async fn load_startup_snapshot(
 ) -> Result<StartupSnapshot, mail::StartFailure> {
     let core = CoreMailSource::start(paths, credentials, oauth_redirects).await?;
     metrics.emit("core_opened", serde_json::Value::Null);
-    // The first page shows only the active profile's accounts.
     let settings = core.load_settings().await.ok();
     // The first page is listed the way the saved preference groups mail.
     let _ = core.set_grouping(
@@ -731,9 +722,6 @@ pub(crate) async fn load_startup_snapshot(
             .as_ref()
             .map_or(MailGrouping::Conversations, Settings::mail_grouping),
     );
-    let _ = core.set_profile_accounts(settings.as_ref().and_then(|settings| {
-        AccountPresentationSettings::from_settings(settings).active_profile_accounts()
-    }));
     let (mail, configs, local_mail) = tokio::join!(
         // Counts walk every mailbox and can dominate startup on a large local
         // store. The first useful frame only needs one bounded page; sidebar
@@ -1486,7 +1474,6 @@ mod warm_start_tests {
             order: ListOrder::NewestFirst,
             next_cursor: None,
             accounts: &[account()],
-            profile_accounts: None,
             messages: &[message()],
             mailboxes: &mailboxes,
             unified_mailboxes: &[],
@@ -1750,7 +1737,6 @@ mod warm_start_tests {
                 message_id: 9,
             })),
             accounts: &accounts,
-            profile_accounts: Some(&[7]),
             messages: &messages,
             mailboxes: &mailboxes,
             unified_mailboxes: &[],
@@ -1775,7 +1761,6 @@ mod warm_start_tests {
                 message_id: 9,
             }))
         );
-        assert_eq!(restored.profile_accounts, Some(vec![7]));
         assert_eq!(restored.messages.len(), 1);
         let restored_message = mail::MailMessage::from(restored.messages[0].clone());
         assert_eq!(restored_message.subject, "Cached subject");
@@ -1831,7 +1816,6 @@ mod warm_start_tests {
             order: ListOrder::NewestFirst,
             next_cursor: None,
             accounts: &accounts,
-            profile_accounts: None,
             messages: &messages,
             mailboxes: &mailboxes,
             unified_mailboxes: &[],
@@ -1855,8 +1839,6 @@ mod warm_start_tests {
 
         assert!(snapshot.is_valid());
         assert_eq!(snapshot.messages.len(), 3);
-        // Caches written before profiles filtered mail show every account.
-        assert_eq!(snapshot.profile_accounts, None);
         assert_eq!(snapshot.grouping, MailGrouping::Conversations);
         assert!(snapshot.messages.iter().all(|message| {
             snapshot

@@ -237,50 +237,14 @@ fn send_start_expired(now: i64, observed_at: i64, not_before: Option<i64>) -> bo
     now >= not_before.unwrap_or(observed_at).saturating_add(timeout_ms)
 }
 
-fn normalize_mail_profile_name(value: &str) -> Result<String> {
-    let value = value.trim();
-    if value.is_empty() {
-        return Err(CoreError::Other("profile name cannot be empty".into()));
-    }
-    if value.chars().count() > 48 {
-        return Err(CoreError::Other(
-            "profile name cannot be longer than 48 characters".into(),
-        ));
-    }
-    if value.chars().any(char::is_control) {
-        return Err(CoreError::Other(
-            "profile name cannot contain control characters".into(),
-        ));
-    }
-    Ok(value.to_owned())
-}
-
-/// The mail view only shows a profile that exists and has accounts. Drop it
-/// once a deletion or membership change leaves neither.
-fn retire_active_mail_profile(settings: &mut Settings) {
-    let showable = settings
-        .active_mail_profile
-        .as_deref()
-        .is_some_and(|active| {
-            settings
-                .mail_profiles
-                .iter()
-                .any(|profile| profile.id == active && !profile.account_ids.is_empty())
-        });
-    if !showable {
-        settings.active_mail_profile = None;
-    }
-}
-
-fn normalize_mail_profile_color(value: &str) -> Result<String> {
+/// `value` as an account's marker colour, in capitals.
+fn normalize_color(value: &str) -> Result<String> {
     let value = value.trim();
     let valid = value.len() == 7
         && value.starts_with('#')
         && value[1..].bytes().all(|byte| byte.is_ascii_hexdigit());
     if !valid {
-        return Err(CoreError::Other(
-            "profile color must use #RRGGBB format".into(),
-        ));
+        return Err(CoreError::Other("a color must use #RRGGBB format".into()));
     }
     Ok(value.to_ascii_uppercase())
 }
@@ -3985,10 +3949,6 @@ impl Core {
         self.db
             .write(move |conn| {
                 let mut settings = repo::settings::get(conn)?;
-                for profile in &mut settings.mail_profiles {
-                    profile.account_ids.retain(|id| *id != account_id);
-                }
-                retire_active_mail_profile(&mut settings);
                 let account_key = account_id.to_string();
                 settings.account_colors.remove(&account_key);
                 settings.account_themes.remove(&account_key);
@@ -4643,57 +4603,11 @@ impl Core {
         folder_id: Option<i64>,
         page: impl Into<ThreadPageRequest>,
     ) -> Result<ThreadPage> {
-        self.list_threads_where(
-            view,
-            split_id,
-            account_id,
-            None,
-            label_id,
-            folder_id,
-            page.into(),
-        )
-        .await
-    }
-
-    /// `list_threads` across a set of accounts, such as a mail profile's,
-    /// instead of one account or all of them. An empty set lists nothing.
-    pub async fn list_threads_for_accounts(
-        &self,
-        view: View,
-        split_id: Option<i64>,
-        account_ids: Vec<i64>,
-        label_id: Option<i64>,
-        folder_id: Option<i64>,
-        page: impl Into<ThreadPageRequest>,
-    ) -> Result<ThreadPage> {
-        self.list_threads_where(
-            view,
-            split_id,
-            None,
-            Some(account_ids),
-            label_id,
-            folder_id,
-            page.into(),
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn list_threads_where(
-        &self,
-        view: View,
-        split_id: Option<i64>,
-        account_id: Option<i64>,
-        account_ids: Option<Vec<i64>>,
-        label_id: Option<i64>,
-        folder_id: Option<i64>,
-        page: ThreadPageRequest,
-    ) -> Result<ThreadPage> {
         let ThreadPageRequest {
             cursor,
             limit,
             order,
-        } = page;
+        } = page.into();
         let tab = self.tab_filter(split_id, label_id).await?;
         self.db
             .read(move |conn| {
@@ -4703,7 +4617,6 @@ impl Core {
                         view,
                         tab,
                         account_id,
-                        account_ids,
                         folder_id,
                         cursor,
                         limit: limit.clamp(1, 200),
@@ -4725,44 +4638,6 @@ impl Core {
         folder_id: Option<i64>,
         page: MessagePageRequest,
     ) -> Result<MessagePage> {
-        self.list_messages_where(view, split_id, account_id, None, label_id, folder_id, page)
-            .await
-    }
-
-    /// `list_messages` across a set of accounts, such as a mail profile's. An
-    /// empty set lists nothing.
-    pub async fn list_messages_for_accounts(
-        &self,
-        view: View,
-        split_id: Option<i64>,
-        account_ids: Vec<i64>,
-        label_id: Option<i64>,
-        folder_id: Option<i64>,
-        page: MessagePageRequest,
-    ) -> Result<MessagePage> {
-        self.list_messages_where(
-            view,
-            split_id,
-            None,
-            Some(account_ids),
-            label_id,
-            folder_id,
-            page,
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn list_messages_where(
-        &self,
-        view: View,
-        split_id: Option<i64>,
-        account_id: Option<i64>,
-        account_ids: Option<Vec<i64>>,
-        label_id: Option<i64>,
-        folder_id: Option<i64>,
-        page: MessagePageRequest,
-    ) -> Result<MessagePage> {
         let MessagePageRequest {
             cursor,
             limit,
@@ -4777,7 +4652,6 @@ impl Core {
                         view,
                         tab,
                         account_id,
-                        account_ids,
                         folder_id,
                         cursor: None,
                         limit: limit.clamp(1, 200),
@@ -4869,7 +4743,6 @@ impl Core {
                         view,
                         tab,
                         account_id,
-                        account_ids: None,
                         folder_id,
                         cursor: None,
                         limit: 1,
@@ -6728,14 +6601,12 @@ impl Core {
     /// Starred, marks the messages this device keeps that it shows.
     ///
     /// The list is the one [`Core::list_threads`] shows for the same
-    /// arguments; `account_ids` limits it to a set of accounts, such as a
-    /// mail profile's.
+    /// arguments.
     pub async fn mark_all_read(
         &self,
         view: View,
         split_id: Option<i64>,
         account_id: Option<i64>,
-        account_ids: Option<Vec<i64>>,
         label_id: Option<i64>,
         folder_id: Option<i64>,
     ) -> Result<ActionResult> {
@@ -6743,7 +6614,6 @@ impl Core {
             view,
             tab: self.tab_filter(split_id, label_id).await?,
             account_id,
-            account_ids,
             folder_id,
             cursor: None,
             limit: 1,
@@ -11804,21 +11674,6 @@ impl Core {
             .await
     }
 
-    /// `search_chronological_page` across a set of accounts, such as a mail
-    /// profile's. An empty set matches nothing.
-    pub async fn search_chronological_page_for_accounts(
-        &self,
-        query: String,
-        account_ids: Vec<i64>,
-        cursor: Option<models::SearchCursor>,
-        limit: i64,
-    ) -> Result<models::SearchPage> {
-        let mut parsed = self.parse_search(&query);
-        parsed.account_ids = Some(account_ids);
-        self.search_chronological_parsed(parsed, cursor, limit)
-            .await
-    }
-
     /// Searches the servers of the accounts with `account_ids` for `query`,
     /// past the mail this device keeps: up to `limit` messages each, newest
     /// first, going on from `cursors`. An account without a cursor starts
@@ -11910,37 +11765,18 @@ impl Core {
         self.search_messages_parsed(parsed, cursor, limit).await
     }
 
-    /// `search_messages_page` across a set of accounts, such as a mail
-    /// profile's. An empty set matches nothing.
-    pub async fn search_messages_page_for_accounts(
-        &self,
-        query: String,
-        account_ids: Vec<i64>,
-        cursor: Option<MessageSearchCursor>,
-        limit: i64,
-    ) -> Result<MessageSearchPage> {
-        let mut parsed = self.parse_search(&query);
-        parsed.account_ids = Some(account_ids);
-        self.search_messages_parsed(parsed, cursor, limit).await
-    }
-
     /// The conversation `thread_id` as the mail list's search of `query`
     /// lists it, however far down the list, or None once nothing in it
-    /// matches. `relaxed` comes from the list's cursors. The search covers
-    /// `account_ids` when given, as
-    /// [`Self::search_chronological_page_for_accounts`] does, and otherwise
-    /// `account_id`.
+    /// matches. `relaxed` comes from the list's cursors.
     pub async fn search_thread_row(
         &self,
         query: String,
         account_id: Option<i64>,
-        account_ids: Option<Vec<i64>>,
         thread_id: i64,
         relaxed: bool,
     ) -> Result<Option<ThreadSummary>> {
         let mut parsed = self.parse_search(&query);
         parsed.account_id = account_id;
-        parsed.account_ids = account_ids;
         self.db
             .read(move |conn| repo::search::chronological_thread(conn, &parsed, thread_id, relaxed))
             .await
@@ -11953,13 +11789,11 @@ impl Core {
         &self,
         query: String,
         account_id: Option<i64>,
-        account_ids: Option<Vec<i64>>,
         message_id: i64,
         relaxed: bool,
     ) -> Result<Option<MessageSummary>> {
         let mut parsed = self.parse_search(&query);
         parsed.account_id = account_id;
-        parsed.account_ids = account_ids;
         self.db
             .read(move |conn| {
                 repo::search::chronological_message(conn, &parsed, message_id, relaxed)
@@ -12539,145 +12373,19 @@ impl Core {
         }
     }
 
-    /// Create or update a local mail profile without touching provider state.
-    /// The settings read and write share the database writer so an unrelated
-    /// preference cannot be lost to a stale read/modify/write cycle.
-    pub async fn save_mail_profile(
-        &self,
-        profile_id: Option<String>,
-        name: String,
-        color: String,
-    ) -> Result<(Settings, MailProfile)> {
-        let name = normalize_mail_profile_name(&name)?;
-        let color = normalize_mail_profile_color(&color)?;
-        self.db
-            .write(move |conn| {
-                let mut settings = repo::settings::get(conn)?;
-                let requested_id = profile_id
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|id| !id.is_empty());
-                let duplicate = settings.mail_profiles.iter().any(|profile| {
-                    Some(profile.id.as_str()) != requested_id
-                        && profile.name.eq_ignore_ascii_case(&name)
-                });
-                if duplicate {
-                    return Err(CoreError::Other(format!(
-                        "a profile named {name:?} already exists"
-                    )));
-                }
-
-                let profile = if let Some(id) = requested_id {
-                    let profile = settings
-                        .mail_profiles
-                        .iter_mut()
-                        .find(|profile| profile.id == id)
-                        .ok_or_else(|| CoreError::NotFound(format!("mail profile {id}")))?;
-                    profile.name = name;
-                    profile.color = color;
-                    profile.clone()
-                } else {
-                    if settings.mail_profiles.len() >= 50 {
-                        return Err(CoreError::Other(
-                            "no more than 50 mail profiles can be created".into(),
-                        ));
-                    }
-                    let base_id = format!(
-                        "profile-{}",
-                        std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_micros()
-                    );
-                    let mut id = base_id.clone();
-                    let mut suffix = 2u32;
-                    while settings
-                        .mail_profiles
-                        .iter()
-                        .any(|profile| profile.id == id)
-                    {
-                        id = format!("{base_id}-{suffix}");
-                        suffix += 1;
-                    }
-                    let profile = MailProfile {
-                        id,
-                        name,
-                        color,
-                        account_ids: Vec::new(),
-                    };
-                    settings.mail_profiles.push(profile.clone());
-                    profile
-                };
-                repo::settings::set(conn, &settings)?;
-                Ok((settings, profile))
-            })
-            .await
-    }
-
-    /// Assign an account to one profile, or remove its profile assignment.
-    pub async fn assign_account_profile(
-        &self,
-        account_id: i64,
-        profile_id: Option<String>,
-    ) -> Result<Settings> {
-        self.db
-            .write(move |conn| {
-                if repo::accounts::get(conn, account_id)?.is_none() {
-                    return Err(CoreError::NotFound(format!("account {account_id}")));
-                }
-                let mut settings = repo::settings::get(conn)?;
-                let profile_id = profile_id
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|id| !id.is_empty());
-                if let Some(id) = profile_id
-                    && !settings
-                        .mail_profiles
-                        .iter()
-                        .any(|profile| profile.id == id)
-                {
-                    return Err(CoreError::NotFound(format!("mail profile {id}")));
-                }
-                for profile in &mut settings.mail_profiles {
-                    profile.account_ids.retain(|id| *id != account_id);
-                }
-                if let Some(id) = profile_id {
-                    let profile = settings
-                        .mail_profiles
-                        .iter_mut()
-                        .find(|profile| profile.id == id)
-                        .expect("profile existence checked above");
-                    profile.account_ids.push(account_id);
-                    profile.account_ids.sort_unstable();
-                }
-                retire_active_mail_profile(&mut settings);
-                repo::settings::set(conn, &settings)?;
-                Ok(settings)
-            })
-            .await
-    }
-
     /// Set an account-specific marker color, or restore its generated color.
-    /// Choosing an individual color also leaves any profile in the same
-    /// settings write so the visible color has one unambiguous owner.
     pub async fn set_account_color(
         &self,
         account_id: i64,
         color: Option<String>,
     ) -> Result<Settings> {
-        let color = color
-            .map(|color| normalize_mail_profile_color(&color))
-            .transpose()?;
+        let color = color.map(|color| normalize_color(&color)).transpose()?;
         self.db
             .write(move |conn| {
                 if repo::accounts::get(conn, account_id)?.is_none() {
                     return Err(CoreError::NotFound(format!("account {account_id}")));
                 }
                 let mut settings = repo::settings::get(conn)?;
-                for profile in &mut settings.mail_profiles {
-                    profile.account_ids.retain(|id| *id != account_id);
-                }
-                retire_active_mail_profile(&mut settings);
                 let key = account_id.to_string();
                 if let Some(color) = color {
                     settings.account_colors.insert(key, color);
@@ -12690,40 +12398,13 @@ impl Core {
             .await
     }
 
-    /// Delete one local profile. Connected accounts and provider data remain.
-    pub async fn delete_mail_profile(&self, profile_id: String) -> Result<Settings> {
-        let profile_id = profile_id.trim().to_owned();
-        self.db
-            .write(move |conn| {
-                let mut settings = repo::settings::get(conn)?;
-                let before = settings.mail_profiles.len();
-                settings
-                    .mail_profiles
-                    .retain(|profile| profile.id != profile_id);
-                if settings.mail_profiles.len() == before {
-                    return Err(CoreError::NotFound(format!("mail profile {profile_id}")));
-                }
-                // Its saved searches stay, covering the accounts in view.
-                for saved in &mut settings.saved_searches {
-                    if saved.profile_id.as_deref() == Some(profile_id.as_str()) {
-                        saved.profile_id = None;
-                    }
-                }
-                retire_active_mail_profile(&mut settings);
-                repo::settings::set(conn, &settings)?;
-                Ok(settings)
-            })
-            .await
-    }
-
-    /// Keeps a search in the sidebar, or changes one kept there: its name,
-    /// what it searches for, and the profile whose accounts it covers.
+    /// Keeps a search in the sidebar, or changes one kept there: its name and
+    /// what it searches for.
     pub async fn save_search(
         &self,
         id: Option<i64>,
         name: String,
         query: String,
-        profile_id: Option<String>,
     ) -> Result<(Settings, SavedSearch)> {
         let name = name.trim().to_owned();
         if name.is_empty() {
@@ -12740,20 +12421,9 @@ impl Core {
                 "a saved search needs something to search for".into(),
             ));
         }
-        let profile_id = profile_id
-            .map(|profile_id| profile_id.trim().to_owned())
-            .filter(|profile_id| !profile_id.is_empty());
         self.db
             .write(move |conn| {
                 let mut settings = repo::settings::get(conn)?;
-                if let Some(profile_id) = &profile_id
-                    && !settings
-                        .mail_profiles
-                        .iter()
-                        .any(|profile| &profile.id == profile_id)
-                {
-                    return Err(CoreError::NotFound(format!("mail profile {profile_id}")));
-                }
                 let duplicate = settings
                     .saved_searches
                     .iter()
@@ -12771,7 +12441,6 @@ impl Core {
                         .ok_or_else(|| CoreError::NotFound(format!("saved search {id}")))?;
                     saved.name = name;
                     saved.query = query;
-                    saved.profile_id = profile_id;
                     saved.clone()
                 } else {
                     if settings.saved_searches.len() >= 100 {
@@ -12787,12 +12456,7 @@ impl Core {
                         .max()
                         .unwrap_or(0)
                         + 1;
-                    let saved = SavedSearch {
-                        id,
-                        name,
-                        query,
-                        profile_id,
-                    };
+                    let saved = SavedSearch { id, name, query };
                     settings.saved_searches.push(saved.clone());
                     saved
                 };
@@ -12840,78 +12504,21 @@ impl Core {
 
     /// Each saved search's unread conversations, or with `conversations`
     /// false its unread messages, as (saved search, count), from the mail
-    /// kept here. A search with a profile covers that profile's accounts, and
-    /// one without covers `shown`, the accounts the mail view shows, or every
-    /// account with `None`. Mail kept only on this device counts in each.
-    pub async fn saved_search_counts(
-        &self,
-        conversations: bool,
-        shown: Option<Vec<i64>>,
-    ) -> Result<Vec<(i64, i64)>> {
+    /// kept here.
+    pub async fn saved_search_counts(&self, conversations: bool) -> Result<Vec<(i64, i64)>> {
         self.db
             .read(move |conn| {
-                let settings = repo::settings::get(conn)?;
-                let local_mail = repo::accounts::list(conn)?
-                    .into_iter()
-                    .find(|account| account.mail_protocol == MailProtocol::Local)
-                    .map(|account| account.id);
-                settings
+                repo::settings::get(conn)?
                     .saved_searches
                     .iter()
                     .map(|saved| {
-                        let mut parsed = search::parse(&saved.query);
-                        let profile = saved.profile_id.as_ref().and_then(|profile_id| {
-                            settings
-                                .mail_profiles
-                                .iter()
-                                .find(|profile| &profile.id == profile_id)
-                        });
-                        parsed.account_ids = match profile {
-                            Some(profile) => Some(
-                                profile
-                                    .account_ids
-                                    .iter()
-                                    .copied()
-                                    .chain(local_mail)
-                                    .collect(),
-                            ),
-                            None => shown.clone(),
-                        };
+                        let parsed = search::parse(&saved.query);
                         Ok((
                             saved.id,
                             repo::search::unread_matches(conn, &parsed, conversations)?,
                         ))
                     })
                     .collect()
-            })
-            .await
-    }
-
-    /// Show only one profile's accounts in the mail view, or every account
-    /// with `None`. The profile must have at least one account.
-    pub async fn set_active_mail_profile(&self, profile_id: Option<String>) -> Result<Settings> {
-        let profile_id = profile_id
-            .map(|id| id.trim().to_owned())
-            .filter(|id| !id.is_empty());
-        self.db
-            .write(move |conn| {
-                let mut settings = repo::settings::get(conn)?;
-                if let Some(id) = &profile_id {
-                    let profile = settings
-                        .mail_profiles
-                        .iter()
-                        .find(|profile| &profile.id == id)
-                        .ok_or_else(|| CoreError::NotFound(format!("mail profile {id}")))?;
-                    if profile.account_ids.is_empty() {
-                        return Err(CoreError::Other(format!(
-                            "mail profile {:?} has no accounts",
-                            profile.name
-                        )));
-                    }
-                }
-                settings.active_mail_profile = profile_id;
-                repo::settings::set(conn, &settings)?;
-                Ok(settings)
             })
             .await
     }

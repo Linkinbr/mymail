@@ -87,13 +87,7 @@ pub(crate) fn apply(conn: &mut Connection, args: &ListArgs, now: i64) -> Result<
 
 /// The whole mailboxes a list is, or `None` when it shows part of one.
 fn whole_mailboxes(conn: &Connection, args: &ListArgs) -> Result<Option<Vec<Mailbox>>> {
-    let in_scope = |account_id: i64| {
-        args.account_id.is_none_or(|only| only == account_id)
-            && args
-                .account_ids
-                .as_ref()
-                .is_none_or(|accounts| accounts.contains(&account_id))
-    };
+    let in_scope = |account_id: i64| args.account_id.is_none_or(|only| only == account_id);
     let role = match args.view {
         View::Inbox => Some(crate::models::roles::INBOX),
         View::Sent => Some(crate::models::roles::SENT),
@@ -298,7 +292,6 @@ mod tests {
             view,
             tab: None,
             account_id: None,
-            account_ids: None,
             folder_id: None,
             cursor: None,
             limit: 50,
