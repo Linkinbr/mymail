@@ -38,7 +38,6 @@ async fn sample(core: &Core) -> Result<serde_json::Value, Box<dyn std::error::Er
             .map(|row| json!({"role": row.role, "cache_bytes": row.usage.cache_bytes}))
             .collect::<Vec<_>>(),
         "calendar_open": core.calendar_db.is_open(),
-        "files_open": core.files_db.is_open(),
     }))
 }
 

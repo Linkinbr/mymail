@@ -8,7 +8,7 @@ use crate::error::{CoreError, Result};
 use crate::file_io;
 use rusqlite::{Connection, MAIN_DB, OpenFlags};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc;
 
 const SNAPSHOT_FORMAT: &str = "flectar-mail-database-snapshot";
@@ -18,7 +18,6 @@ const MAIL_FILE: &str = "mail.sqlite3";
 /// `mail/<account id>/<file>`.
 const DEVICE_MAIL_DIR: &str = "mail";
 const CALENDAR_FILE: &str = "calendar.sqlite3";
-const FILES_FILE: &str = "files.sqlite3";
 const MANIFEST_FILE: &str = "manifest.json";
 const GATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const BACKUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
@@ -48,10 +47,6 @@ pub struct DatabaseSnapshotManifest {
     pub core_version: String,
     pub mail: DatabaseSnapshotStore,
     pub calendar: DatabaseSnapshotStore,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub files: Option<DatabaseSnapshotStore>,
-    #[serde(default)]
-    pub file_transfer_payloads: bool,
     /// The snapshot holds the originals of mail that exists only on this
     /// device (POP3 accounts) in [`DEVICE_MAIL_DIR`].
     #[serde(default)]
@@ -170,8 +165,6 @@ fn verify_store(path: &Path, expected: &DatabaseSnapshotStore, store: &str) -> R
 pub async fn create(
     mail_db: &Db,
     calendar_db: &Db,
-    files_db: &Db,
-    payload_root: Option<PathBuf>,
     destination: &Path,
 ) -> Result<DatabaseSnapshotManifest> {
     if destination.exists() {
@@ -193,7 +186,6 @@ pub async fn create(
 
     let mail_path = staging.join(MAIL_FILE);
     let calendar_path = staging.join(CALENDAR_FILE);
-    let files_path = staging.join(FILES_FILE);
     let (ready_tx, ready_rx) = mpsc::channel::<()>();
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let mut starts = Vec::new();
@@ -202,7 +194,6 @@ pub async fn create(
     for (db, path, name) in [
         (mail_db.clone(), mail_path.clone(), MAIL_FILE),
         (calendar_db.clone(), calendar_path.clone(), CALENDAR_FILE),
-        (files_db.clone(), files_path.clone(), FILES_FILE),
     ] {
         let ready = ready_tx.clone();
         let done = done_tx.clone();
@@ -230,7 +221,7 @@ pub async fn create(
     drop(ready_tx);
     drop(done_tx);
     let coordinator = tokio::task::spawn_blocking(move || -> Result<()> {
-        for _ in 0..3 {
+        for _ in 0..2 {
             ready_rx
                 .recv_timeout(GATE_TIMEOUT)
                 .map_err(|e| coordination_error("ready", e))?;
@@ -238,7 +229,7 @@ pub async fn create(
         for start in starts {
             start.send(()).map_err(|e| coordination_error("start", e))?;
         }
-        for _ in 0..3 {
+        for _ in 0..2 {
             done_rx
                 .recv_timeout(BACKUP_TIMEOUT)
                 .map_err(|e| coordination_error("completion", e))?;
@@ -254,14 +245,11 @@ pub async fn create(
     let mut stores = stores.into_iter();
     let mail = stores.next().unwrap();
     let calendar = stores.next().unwrap();
-    let files = stores.next().unwrap();
 
     let result = async {
         coordination.map_err(|error| coordination_error("task", error))??;
         let mail = mail?;
         let calendar = calendar?;
-        let files = files?;
-        verify_store(&files_path, &files, "files")?;
         verify_store(&mail_path, &mail, "mail")?;
         verify_store(&calendar_path, &calendar, "calendar")?;
         let manifest = DatabaseSnapshotManifest {
@@ -271,48 +259,11 @@ pub async fn create(
             core_version: env!("CARGO_PKG_VERSION").to_owned(),
             mail,
             calendar,
-            files: Some(files),
-            file_transfer_payloads: payload_root.is_some(),
             device_mail_payloads: copy_device_mail(&mail_path, &staging).await?,
         };
-        if let Some(source) = payload_root
-            && tokio::fs::try_exists(&source).await?
-        {
-            let mut queue = std::collections::VecDeque::from([(
-                source,
-                staging.join("file_transfers"),
-                0usize,
-            )]);
-            while let Some((source, target, depth)) = queue.pop_front() {
-                if depth > 3 {
-                    return Err(CoreError::Other(
-                        "Invalid transfer staging hierarchy.".into(),
-                    ));
-                }
-                tokio::fs::create_dir_all(&target).await?;
-                file_io::restrict_permissions(&target, &[])?;
-                let mut entries = tokio::fs::read_dir(source).await?;
-                while let Some(entry) = entries.next_entry().await? {
-                    let kind = entry.file_type().await?;
-                    let path = target.join(entry.file_name());
-                    if kind.is_dir() {
-                        queue.push_back((entry.path(), path, depth + 1));
-                    } else if kind.is_file() {
-                        crate::files::save_cached_file(&entry.path(), &path).await?;
-                    } else {
-                        return Err(CoreError::Other(
-                            "Unexpected link in transfer staging.".into(),
-                        ));
-                    }
-                }
-            }
-        }
         let manifest_path = staging.join(MANIFEST_FILE);
         tokio::fs::write(&manifest_path, serde_json::to_vec_pretty(&manifest)?).await?;
-        file_io::restrict_permissions(
-            &staging,
-            &[&mail_path, &calendar_path, &files_path, &manifest_path],
-        )?;
+        file_io::restrict_permissions(&staging, &[&mail_path, &calendar_path, &manifest_path])?;
         file_io::publish_directory(&staging, destination)?;
         Ok(manifest)
     }
@@ -365,16 +316,9 @@ mod tests {
             .await
             .unwrap();
 
-        let files = Db::open_files(&source.path().join("files.db")).unwrap();
         let destination = output.path().join("snapshot");
-        let manifest = create(&mail, &calendar, &files, None, &destination)
-            .await
-            .unwrap();
+        let manifest = create(&mail, &calendar, &destination).await.unwrap();
         assert_eq!(manifest.mail.schema_version, migrations::LATEST_VERSION);
-        assert_eq!(
-            manifest.files.as_ref().unwrap().schema_version,
-            crate::db::files_migrations::LATEST_VERSION
-        );
         assert_eq!(
             manifest.calendar.schema_version,
             calendar_migrations::LATEST_VERSION
@@ -401,7 +345,7 @@ mod tests {
             1
         );
 
-        let error = create(&mail, &calendar, &files, None, &destination)
+        let error = create(&mail, &calendar, &destination)
             .await
             .unwrap_err()
             .to_string();
@@ -414,7 +358,6 @@ mod tests {
         let output = tempfile::tempdir().unwrap();
         let mail = Db::open(&source.path().join("mail.db")).unwrap();
         let calendar = Db::open_calendar(&source.path().join("calendar.db")).unwrap();
-        let files = Db::open_files(&source.path().join("files.db")).unwrap();
         let kept = source.path().join("kept.pop3.eml");
         let deleted = source.path().join("deleted.pop3.eml");
         let server_copy = source.path().join("cache.eml");
@@ -450,9 +393,7 @@ mod tests {
         .unwrap();
 
         let destination = output.path().join("snapshot");
-        let manifest = create(&mail, &calendar, &files, None, &destination)
-            .await
-            .unwrap();
+        let manifest = create(&mail, &calendar, &destination).await.unwrap();
         assert!(manifest.device_mail_payloads);
         let copied = destination.join(DEVICE_MAIL_DIR).join("1");
         assert_eq!(

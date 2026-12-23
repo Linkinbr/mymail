@@ -129,8 +129,6 @@ import { ThemeDraft } from "components/theme-editor.slint";
 import { MailView } from "views/mail-view.slint";
 export { MessageColors } from "message-colors.slint";
 import { MessageColors } from "message-colors.slint";
-export { FilesUi, FileRow, OperationRow } from "views/files-view.slint";
-import { FilesView, FilesUi } from "views/files-view.slint";
 import { ContactsView } from "views/contacts-view.slint";
 import { OnboardingView } from "views/onboarding-view.slint";
 
@@ -569,7 +567,6 @@ export global I18n {
     }
 
     ui-message-system(key, argument, second-argument, third-argument) => {
-        if (key == "Opened {}") { return @tr("Opened {}", argument); }
         if (key == "Could not open link: {}") { return @tr("Could not open link: {}", argument); }
         if (key == "This email link is too long to open.") { return @tr("This email link is too long to open."); }
         if (key == "The email link will open when you close this message.") { return @tr("The email link will open when you close this message."); }
@@ -582,8 +579,6 @@ export global I18n {
         if (key == "Copied selected text") { return @tr("Copied selected text"); }
         if (key == "Copied email text") { return @tr("Copied email text"); }
         if (key == "Copied link") { return @tr("Copied link"); }
-        if (key == "Blitz software selection render failed: {}") { return @tr("Blitz software selection render failed: {}", argument); }
-        if (key == "Blitz software tile render failed: {}") { return @tr("Blitz software tile render failed: {}", argument); }
         if (key == "Message ready.") { return @tr("Message ready."); }
         if (key == "System tray behavior is unavailable in this package.") { return @tr("System tray behavior is unavailable in this package."); }
         if (key == "Close-to-tray is active for this session.") { return @tr("Close-to-tray is active for this session."); }
@@ -725,8 +720,6 @@ export global I18n {
         if (key == "No conversations in this folder") { return @tr("No conversations in this folder"); }
         if (key == "No conversations match this search") { return @tr("No conversations match this search"); }
         if (key == "Mail core is ready for account synchronization and message actions.") { return @tr("Mail core is ready for account synchronization and message actions."); }
-        if (key == "Large message rendered in compatibility mode.") { return @tr("Large message rendered in compatibility mode."); }
-        if (key == "Software email render failed: {}") { return @tr("Software email render failed: {}", argument); }
         return "";
     }
 
@@ -865,9 +858,6 @@ export global I18n {
         if (key == "Permanent deletion queued. Mail will disappear after the server confirms.") { return @tr("Permanent deletion queued. Mail will disappear after the server confirms."); }
         if (key == "Message action failed: {}") { return @tr("Message action failed: {}", argument); }
         if (key == "Your message may have gone out, but the mail server didn't confirm it. Check Sent before you send it again.") { return @tr("Your message may have gone out, but the mail server didn't confirm it. Check Sent before you send it again."); }
-        if (key == "Message action failed: message is no longer available") { return @tr("Message action failed: message is no longer available"); }
-        if (key == "Label added.") { return @tr("Label added."); }
-        if (key == "Label removed.") { return @tr("Label removed."); }
         if (key == "Label created and added.") { return @tr("Label created and added."); }
         if (key == "Label created.") { return @tr("Label created."); }
         if (key == "Label updated.") { return @tr("Label updated."); }
@@ -881,7 +871,6 @@ export global I18n {
         if (key == "Could not send the message: {}") { return @tr("Could not send the message: {}", argument); }
         if (key == "Could not cancel the send: {}") { return @tr("Could not cancel the send: {}", argument); }
         if (key == "Send cancelled. The message is a draft again.") { return @tr("Send cancelled. The message is a draft again."); }
-        if (key == "Send cancelled here, but another of your devices may still send it.") { return @tr("Send cancelled here, but another of your devices may still send it."); }
         if (key == "This message is no longer scheduled.") { return @tr("This message is no longer scheduled."); }
         if (key == "A scheduled message stays where it is until it's sent. Cancel send to move it.") { return @tr("A scheduled message stays where it is until it's sent. Cancel send to move it."); }
         if (key == "A message that is being sent can't be moved.") { return @tr("A message that is being sent can't be moved."); }
@@ -890,7 +879,6 @@ export global I18n {
         if (key == "Reminds you {} if nobody replies") { return @tr("Reminds you {} if nobody replies", argument); }
         if (key == "Could not set the reminder: {}") { return @tr("Could not set the reminder: {}", argument); }
         if (key == "Reminder removed.") { return @tr("Reminder removed."); }
-        if (key == "Save recovery code") { return @tr("Save recovery code"); }
         if (key == "Text files") { return @tr("Text files"); }
         if (key == "No folder to copy this mail to.") { return @tr("No folder to copy this mail to."); }
         if (key == "Attaching the original's files…") { return @tr("Attaching the original's files…"); }
@@ -1003,7 +991,6 @@ export global I18n {
         if (key == "Choose the account this message should be sent from.") { return @tr("Choose the account this message should be sent from."); }
         if (key == "Choose a verified sender identity for this message.") { return @tr("Choose a verified sender identity for this message."); }
         if (key == "Connect an account before saving or sending mail.") { return @tr("Connect an account before saving or sending mail."); }
-        if (key == "Message queued for delivery (action {}).") { return @tr("Message queued for delivery (action {}).", argument); }
         if (key == "Sending message…") { return @tr("Sending message…"); }
         if (key == "This message has already been sent.") { return @tr("This message has already been sent."); }
         if (key == "Could not take the message back: {}") { return @tr("Could not take the message back: {}", argument); }
@@ -1025,7 +1012,6 @@ export global I18n {
         if (key == "Email template inserted.") { return @tr("Email template inserted."); }
         if (key == "Share files by link") { return @tr("Share files by link"); }
         if (key == "Connect a storage service in Settings to send files by link.") { return @tr("Connect a storage service in Settings to send files by link."); }
-        if (key == "{} asks for the password {}. Pass it on another way.") { return @tr("{} asks for the password {}. Pass it on another way.", argument, second-argument); }
         if (key == "{} couldn't go up: {}") { return @tr("{} couldn't go up: {}", argument, second-argument); }
         if (key == "Uploading… {}%") { return @tr("Uploading… {}%", argument); }
         if (key == "{} · until {}") { return @tr("{} · until {}", argument, second-argument); }
@@ -1097,13 +1083,11 @@ export global I18n {
         if (key == "Account no longer exists.") { return @tr("Account no longer exists."); }
         if (key == "Authorize calendar access in your browser.") { return @tr("Authorize calendar access in your browser."); }
         if (key == "OAuth app keys saved.") { return @tr("OAuth app keys saved."); }
-        if (key == "{} OAuth settings saved.") { return @tr("{} OAuth settings saved.", argument); }
         if (key == "OAuth settings failed: {}") { return @tr("OAuth settings failed: {}", argument); }
         if (key == "Mail refresh failed: {}") { return @tr("Mail refresh failed: {}", argument); }
         if (key == "Mail filter failed: {}") { return @tr("Mail filter failed: {}", argument); }
         if (key == "Mail pagination failed: {}") { return @tr("Mail pagination failed: {}", argument); }
         if (key == "Could not mark message as read: {}") { return @tr("Could not mark message as read: {}", argument); }
-        if (key == "Loading message…") { return @tr("Loading message…"); }
         return "";
     }
 }
@@ -1633,7 +1617,7 @@ export component AppWindow inherits Window {
     }
     // Settings appeared, whichever way it was opened.
     callback settings-shown();
-    // The screen shown: "mail", "calendar", "contacts", "files" or "settings".
+    // The screen shown: "mail", "calendar", "contacts" or "settings".
     in-out property <string> active_view: "mail";
     // The screen closing Settings goes back to. A tab saves Settings with it.
     in-out property <string> settings_return_view: "mail";
@@ -1951,13 +1935,11 @@ export component AppWindow inherits Window {
     // The views report where their own dialogs open. Only the view on screen
     // counts, since a view that goes away can't take its report back.
     private property <DialogArea> settings-dialog;
-    private property <DialogArea> files-dialog;
     private property <DialogArea> calendar-dialog;
     private property <DialogArea> mail-dialog;
     private property <DialogArea> no-dialog;
     private property <DialogArea> view-dialog: !root.has-mail ? root.no-dialog
         : root.active_view == "settings" ? root.settings-dialog
-        : root.active_view == "files" ? root.files-dialog
         : root.active_view == "calendar" ? root.calendar-dialog
         : root.active_view == "mail" ? root.mail-dialog
         : root.no-dialog;
@@ -1979,8 +1961,7 @@ export component AppWindow inherits Window {
         && !ComposerUi.open && !root.calendar-editor-shown && !root.settings-open
         && !(root.active_view == "mail" && root.mail-compact-page == "message")
         && !(root.active_view == "mail" && root.mail-folders-open)
-        && !(root.active_view == "contacts" && root.contacts-detail-visible)
-        && !(root.active_view == "files" && (FilesUi.preview-open || FilesUi.navigation-open));
+        && !(root.active_view == "contacts" && root.contacts-detail-visible);
     private property <length> compact-primary-nav-height: LayoutMetrics.compact-navigation-height;
     // The navigation slides away with the shown view's bars while the user
     // scrolls its list down, and comes back with them. This is the view
@@ -2127,7 +2108,7 @@ export component AppWindow inherits Window {
     // mouse's back button do. "" when there's nothing to go back to, and then
     // Android leaves the app. Without `navigating` it's what the window's own
     // close button does first on a desktop: it closes what covers the window,
-    // never Settings, the open message or a Files folder.
+    // never Settings or the open message.
     pure function back-step(navigating: bool) -> string {
         // The damaged database dialog lies over whatever it shows on. The
         // window's close button leaves it for the next time the window shows.
@@ -2136,14 +2117,6 @@ export component AppWindow inherits Window {
         // be abandoned, so back waits for that step to finish.
         if AccountImport.open { return "import"; }
         if MailAttachments.open { return "attachments"; }
-        if root.active_view == "files" {
-            if FilesUi.transfers-open { return "files-transfers"; }
-            if FilesUi.dialog != "" { return "files-dialog"; }
-            if FilesUi.setup-open { return "files-setup"; }
-            if FilesUi.navigation-open { return "files-navigation"; }
-            if FilesUi.preview-open { return "files-preview"; }
-            if navigating && FilesUi.can-up && !FilesUi.busy { return "files-up"; }
-        }
         if root.folder-dialog-open { return "folder-dialog"; }
         if root.trash-delete-open { return "trash-delete"; }
         if root.send-trash-open { return "send-trash"; }
@@ -2178,20 +2151,6 @@ export component AppWindow inherits Window {
             if AccountImport.stage != "importing" { AccountImport.close(); }
         } else if step == "attachments" {
             MailAttachments.command("close", "");
-        } else if step == "files-transfers" {
-            FilesUi.transfers-open = false;
-        } else if step == "files-dialog" {
-            FilesUi.dialog = "";
-        } else if step == "files-setup" {
-            FilesUi.setup-open = false;
-        } else if step == "files-navigation" {
-            FilesUi.navigation-open = false;
-        } else if step == "files-preview" {
-            FilesUi.preview-open = false;
-            if FilesUi.busy { FilesUi.command("cancel", "", ""); }
-            FilesUi.command("release-preview", "", "");
-        } else if step == "files-up" {
-            FilesUi.command("up", "", "");
         } else if step == "folder-dialog" {
             root.folder-dialog-open = false;
         } else if step == "trash-delete" {
@@ -2746,36 +2705,6 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        }
-
-        if root.active_view == "files" && root.startup_ready : WorkspaceFrame {
-            compact: root.compact-layout;
-            available-width: parent.width;
-            available-height: parent.height;
-            files-view := FilesView {
-                init => {
-                    root.files-dialog = self.dialog-area;
-                    root.view-bars-hidden("files", self.bars-hidden);
-                }
-                changed dialog-area => { root.files-dialog = self.dialog-area; }
-                changed bars-hidden => { root.view-bars-hidden("files", self.bars-hidden); }
-                navigation-height: root.compact-nav-room;
-                navigation-cover: root.compact-nav-cover;
-                active: root.active_view == "files";
-                width: parent.width;
-                height: parent.height;
-                available-width: parent.width;
-                compact: root.compact-layout;
-                layout-mode: root.workspace_layout;
-                list-pane-width <=> root.workspace_list_pane_width;
-                account-model: root.connected_accounts;
-                list-pane-width-committed(width) => { root.save_workspace_list_pane_width(width); }
-                show-settings => { root.open-settings(); }
-                add-account => {
-                    root.settings_tab = "Accounts";
-                    root.open-settings();
-                }
-            }
         }
 
         if root.startup-slow && !root.startup_ready && root.active_view != "mail" : Rectangle {

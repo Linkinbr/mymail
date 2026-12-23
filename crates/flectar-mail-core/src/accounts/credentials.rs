@@ -50,9 +50,6 @@ pub enum Slot {
     /// This device's sync keys and its sign-in to Google Drive (stored under
     /// account id 0).
     DeviceSync,
-    /// The app password of the storage service with this id that files go by link from,
-    /// kept under account id 0 as the service belongs to no account.
-    LinkServicePassword(i64),
     /// The keys of the translation services (#240), under account id 0.
     /// Each service keeps its own, so switching services keeps them.
     DeeplKey,
@@ -81,9 +78,6 @@ impl Slot {
             }
             Slot::CarddavPassword => "carddav_password".into(),
             Slot::DeviceSync => "device_sync".into(),
-            Slot::LinkServicePassword(service_id) => {
-                format!("link_service_password:{service_id}").into()
-            }
             Slot::DeeplKey => "deepl_key".into(),
             Slot::LibreTranslateKey => "libretranslate_key".into(),
             Slot::ProxyPassword => "proxy_password".into(),

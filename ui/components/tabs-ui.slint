@@ -2,7 +2,7 @@ import { MailboxTitle } from "../models.slint";
 
 export struct TabRow {
     id: int,
-    // "mail" | "calendar" | "contacts" | "files" | "settings"
+    // "mail" | "calendar" | "contacts" | "settings"
     workspace: string,
     // Saved title for inactive tabs; empty uses the workspace name.
     title: string,
@@ -86,8 +86,6 @@ export component WorkspaceIcon inherits Image {
     in property <bool> filled;
     source: root.workspace == "calendar"
             ? (root.filled ? @image-url("../icons/lucide/filled/calendar.svg") : @image-url("../icons/lucide/outline/calendar.svg"))
-        : root.workspace == "files"
-            ? (root.filled ? @image-url("../icons/lucide/filled/files.svg") : @image-url("../icons/lucide/outline/files.svg"))
         : root.workspace == "contacts"
             ? (root.filled ? @image-url("../icons/lucide/filled/contacts.svg") : @image-url("../icons/lucide/outline/contacts.svg"))
         : root.workspace == "settings"

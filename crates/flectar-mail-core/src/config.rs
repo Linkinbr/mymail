@@ -60,23 +60,10 @@ impl Paths {
         self.data_dir.join("flectar-calendar.db")
     }
 
-    pub fn files_db_file(&self) -> PathBuf {
-        self.data_dir.join("flectar-files.db")
-    }
-
     /// Which keyring service holds this profile's secrets, on desktops.
     pub fn keyring_file(&self) -> PathBuf {
         self.data_dir.join("keyring.json")
     }
-    pub fn files_cache_dir(&self, account_id: i64) -> PathBuf {
-        self.cache_dir.join("files").join(account_id.to_string())
-    }
-    pub fn files_staging_dir(&self, account_id: i64) -> PathBuf {
-        self.data_dir
-            .join("file_transfers")
-            .join(account_id.to_string())
-    }
-
     /// Small, reconstructable projection of the last visible mailbox page.
     /// The native shell may paint this before the databases finish opening;
     /// SQLite remains authoritative and replaces it during normal startup.

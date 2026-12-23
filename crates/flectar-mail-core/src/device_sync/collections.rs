@@ -118,7 +118,6 @@ pub(crate) const SYNCED_PREFERENCES: &[&str] = &[
     "emptyTrashAfterDays",
     "emptyJunkAfterDays",
     "linkExpiryDays",
-    "linkPassword",
     "addInvitations",
     "autoAdvance",
     "selectAdvance",

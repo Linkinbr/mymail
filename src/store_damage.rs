@@ -114,7 +114,6 @@ pub(crate) fn database_lines(paths: &Paths, store: StoreKind) -> String {
     let file = match store {
         StoreKind::Mail => paths.db_file(),
         StoreKind::Calendar => paths.calendar_db_file(),
-        StoreKind::Files => paths.files_db_file(),
     };
     let bytes =
         std::fs::metadata(&file).map_or_else(|_| "unknown".into(), |file| file.len().to_string());
@@ -170,10 +169,9 @@ mod tests {
         // Heard of again, as after lost events, it is not told of again.
         notice.tell(&app, vec![(StoreKind::Mail, "malformed".into())]);
         // The dialog closes, and the window stays clear until the pause is
-        // over. A database found meanwhile waits behind the one that waits.
+        // over.
         dialog.set_open(false);
         dialog.invoke_closed();
-        notice.tell(&app, vec![(StoreKind::Files, "short".into())]);
         assert!(!dialog.get_open());
         slint::platform::update_timers_and_animations();
         assert!(dialog.get_open());
@@ -183,11 +181,6 @@ mod tests {
                 .get_diagnostics()
                 .contains("\nsqlite_error=no database\n")
         );
-        dialog.set_open(false);
-        dialog.invoke_closed();
-        slint::platform::update_timers_and_animations();
-        assert!(dialog.get_open());
-        assert_eq!(dialog.get_store(), "files");
         // After the last one nothing shows, and none is told of again.
         dialog.set_open(false);
         dialog.invoke_closed();
@@ -224,7 +217,7 @@ mod tests {
         );
         // A file that went away since says so.
         assert!(
-            diagnostics(&paths, StoreKind::Files, "gone").contains("\ndatabase_bytes=unknown\n")
+            diagnostics(&paths, StoreKind::Mail, "gone").contains("\ndatabase_bytes=unknown\n")
         );
 
         // A launch that the database stopped names it the same way, after

@@ -15,12 +15,11 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 const MAX_ACCOUNT_BACKUP_BYTES: u64 = 1024 * 1024;
-const STORAGE_CATEGORY_COUNT: usize = 5;
+const STORAGE_CATEGORY_COUNT: usize = 4;
 const STORAGE_MAIL: usize = 0;
 const STORAGE_ATTACHMENTS: usize = 1;
-const STORAGE_FILES: usize = 2;
-const STORAGE_DATABASES: usize = 3;
-const STORAGE_OTHER: usize = 4;
+const STORAGE_DATABASES: usize = 2;
+const STORAGE_OTHER: usize = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -152,7 +151,6 @@ fn storage_category(root: StorageRoot, relative: &std::path::Path) -> usize {
     match first {
         Some("mail") => STORAGE_MAIL,
         Some("attachments" | "draft_attachments") => STORAGE_ATTACHMENTS,
-        Some("files" | "file_transfers") => STORAGE_FILES,
         _ if matches!(root, StorageRoot::Data)
             && relative
                 .parent()
@@ -161,7 +159,7 @@ fn storage_category(root: StorageRoot, relative: &std::path::Path) -> usize {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| {
-                    ["flectar-mail.db", "flectar-calendar.db", "flectar-files.db"]
+                    ["flectar-mail.db", "flectar-calendar.db"]
                         .iter()
                         .any(|database| {
                             name == *database
@@ -299,11 +297,10 @@ fn storage_rows(scan: &StorageScan) -> Vec<StorageUsageRow> {
     let colors = [
         slint::Color::from_rgb_u8(0x3b, 0x82, 0xf6),
         slint::Color::from_rgb_u8(0xf5, 0x9e, 0x0b),
-        slint::Color::from_rgb_u8(0x22, 0xc5, 0x5e),
         slint::Color::from_rgb_u8(0xa8, 0x55, 0xf7),
         slint::Color::from_rgb_u8(0x94, 0xa3, 0xb8),
     ];
-    let kinds = ["mail", "attachments", "files", "databases", "other"];
+    let kinds = ["mail", "attachments", "databases", "other"];
     let mut offset = 0.0f32;
     scan.bytes
         .iter()
@@ -1949,21 +1946,19 @@ mod tests {
             paths.mail_dir(1),
             paths.attachments_dir(1),
             paths.draft_attachments_dir(),
-            paths.files_cache_dir(1),
         ] {
             std::fs::create_dir_all(directory).unwrap();
         }
         std::fs::write(paths.mail_dir(1).join("message.eml"), [0; 11]).unwrap();
         std::fs::write(paths.attachments_dir(1).join("received.bin"), [0; 13]).unwrap();
         std::fs::write(paths.draft_attachments_dir().join("draft.bin"), [0; 17]).unwrap();
-        std::fs::write(paths.files_cache_dir(1).join("offline.bin"), [0; 19]).unwrap();
         std::fs::write(paths.db_file(), [0; 23]).unwrap();
         std::fs::write(paths.data_dir.join("settings.json"), [0; 29]).unwrap();
         std::fs::write(paths.warm_start_file(), [0; 31]).unwrap();
 
         let generation = AtomicU64::new(7);
         let scan = scan_storage(&paths, &generation, 7).unwrap();
-        assert_eq!(scan.bytes, [11, 30, 19, 23, 60]);
+        assert_eq!(scan.bytes, [11, 30, 23, 60]);
         assert_eq!(scan.unreadable_entries, 0);
         assert!(scan_storage(&paths, &generation, 6).is_none());
     }
@@ -1985,7 +1980,7 @@ mod tests {
             std::fs::write(paths.attachments_dir(1).join("attachment"), [0; 13]).unwrap();
             std::fs::write(paths.db_file(), [0; 17]).unwrap();
             let scan = scan_storage(&paths, &AtomicU64::new(0), 0).unwrap();
-            assert_eq!(scan.bytes, [11, 13, 0, 17, 0]);
+            assert_eq!(scan.bytes, [11, 13, 17, 0]);
         }
     }
 
@@ -2128,9 +2123,9 @@ mod tests {
     fn snapshot_archive_keeps_the_tree_and_skips_symlinks() {
         let staging = tempfile::tempdir().unwrap();
         let snapshot = staging.path().join("snapshot");
-        std::fs::create_dir_all(snapshot.join("file_transfers")).unwrap();
+        std::fs::create_dir_all(snapshot.join("device_mail")).unwrap();
         std::fs::write(snapshot.join("mail.sqlite3"), b"mail").unwrap();
-        std::fs::write(snapshot.join("file_transfers/part"), b"part").unwrap();
+        std::fs::write(snapshot.join("device_mail/1.eml"), b"mail").unwrap();
         let outside = staging.path().join("outside");
         std::fs::write(&outside, b"private").unwrap();
         #[cfg(unix)]
@@ -2147,7 +2142,7 @@ mod tests {
         names.sort();
         assert_eq!(
             names,
-            ["file_transfers/", "file_transfers/part", "mail.sqlite3"]
+            ["device_mail/", "device_mail/1.eml", "mail.sqlite3"]
         );
         let mut contents = String::new();
         std::io::Read::read_to_string(&mut zip.by_name("mail.sqlite3").unwrap(), &mut contents)

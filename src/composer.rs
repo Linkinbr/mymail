@@ -3490,7 +3490,7 @@ impl ComposeSession {
     }
 
     /// The storage service the message's files go by link from, as its account says: the
-    /// account's own Google Drive or OneDrive, else the Nextcloud or ownCloud server.
+    /// account's own Google Drive or OneDrive.
     pub(super) fn link_service(&self) -> Option<flectar_mail_core::links::LinkService> {
         let (composers, host) = (self.composers()?, self.host()?);
         let core = composers.core()?;
@@ -5228,15 +5228,10 @@ mod tests {
             name: "plan.pdf".into(),
             size: 2048,
             expires_on: None,
-            password: None,
             share_id: "7".into(),
             folder: "Mail attachments".into(),
         };
-        let words = link_block::BlockWords {
-            header: "1 files shared by link".into(),
-            password: "password protected".into(),
-        };
-        let kept = link_block::block_html(&[&link], &words, str::to_owned, true);
+        let kept = link_block::block_html(&[&link], "1 files shared by link", str::to_owned, true);
         assert_eq!(session.restore_links(&kept), "");
         let (block_html, block_text) = session.link_blocks(false).unwrap();
         let block_text = block_text.trim_end();

@@ -7,16 +7,7 @@ use flectar_mail_core::links::SharedLink;
 const BLOCK_MARK: &str = "data-flectar-links";
 const LINK_MARK: &str = "data-flectar-link";
 
-/// The words a block of links reads with, in the app's language.
-pub(super) struct BlockWords {
-    /// "2 files shared by link".
-    pub(super) header: String,
-    /// "password protected".
-    pub(super) password: String,
-}
-
-/// What a draft keeps of a link, to reopen as the file: all but its password, which the
-/// sender passes on another way.
+/// What a draft keeps of a link, to reopen as the file.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct KeptLink {
     service_id: i64,
@@ -28,12 +19,12 @@ struct KeptLink {
     folder: String,
 }
 
-/// The links as a block for after what's written, in HTML, with `until` saying until when a
-/// link works from its `YYYY-MM-DD` date. A draft's keeps each link's details, which a sent
+/// The links as a block for after what's written, in HTML, below `header`, which says how many
+/// files they are, with `until` saying until when a link works from its `YYYY-MM-DD` date. A draft's keeps each link's details, which a sent
 /// message leaves out.
 pub(super) fn block_html(
     links: &[&SharedLink],
-    words: &BlockWords,
+    header: &str,
     until: impl Fn(&str) -> String,
     draft: bool,
 ) -> String {
@@ -47,7 +38,7 @@ pub(super) fn block_html(
         "<div{mark} style=\"margin:16px 0 8px;padding:10px 14px;border:1px solid #d0d7de;\
          border-radius:8px\"><div style=\"font-weight:600;margin-bottom:4px\">{}</div>\
          <ul style=\"margin:0;padding-left:20px\">",
-        crate::email_document::escape(&words.header)
+        crate::email_document::escape(header)
     );
     for link in links {
         html.push_str("<li");
@@ -71,7 +62,7 @@ pub(super) fn block_html(
             "><a href=\"{}\">{}</a> <span style=\"color:#57606a\">({})</span></li>",
             crate::email_document::escape(&link.url),
             crate::email_document::escape(&link.name),
-            crate::email_document::escape(&details(link, words, &until))
+            crate::email_document::escape(&details(link, &until))
         ));
     }
     html.push_str("</ul></div>");
@@ -81,29 +72,26 @@ pub(super) fn block_html(
 /// The links as a block for after what's written, in plain text.
 pub(super) fn block_text(
     links: &[&SharedLink],
-    words: &BlockWords,
+    header: &str,
     until: impl Fn(&str) -> String,
 ) -> String {
-    let mut text = format!("{}:\n", words.header);
+    let mut text = format!("{header}:\n");
     for link in links {
         text.push_str(&format!(
             "  * {} ({}): {}\n",
             link.name,
-            details(link, words, &until),
+            details(link, &until),
             link.url
         ));
     }
     text
 }
 
-/// A link's size, until when it works, and whether it asks for a password.
-fn details(link: &SharedLink, words: &BlockWords, until: &impl Fn(&str) -> String) -> String {
+/// A link's size, and until when it works.
+fn details(link: &SharedLink, until: &impl Fn(&str) -> String) -> String {
     let mut details = vec![crate::compose_controller::format_file_size(link.size)];
     if let Some(date) = &link.expires_on {
         details.push(until(date));
-    }
-    if link.password.is_some() {
-        details.push(words.password.clone());
     }
     details.join(", ")
 }
@@ -176,7 +164,6 @@ pub(super) fn take_block(html: &str) -> (String, Vec<SharedLink>) {
                 name: kept.name,
                 size: kept.size,
                 expires_on: kept.expires_on,
-                password: None,
                 share_id: kept.share_id,
                 folder: kept.folder,
             });
@@ -201,52 +188,43 @@ fn unescape(text: &str) -> String {
 mod tests {
     use super::*;
 
-    fn link(name: &str, expires_on: Option<&str>, password: Option<&str>) -> SharedLink {
+    fn link(name: &str, expires_on: Option<&str>) -> SharedLink {
         SharedLink {
             service_id: 1,
             url: format!("https://cloud.example.com/s/{name}?a=1&b=2"),
             name: name.to_owned(),
             size: 3 * 1024 * 1024 * 1024 / 2,
             expires_on: expires_on.map(str::to_owned),
-            password: password.map(str::to_owned),
             share_id: "7".to_owned(),
             folder: "Mail attachments/abc".to_owned(),
         }
     }
 
-    fn words() -> BlockWords {
-        BlockWords {
-            header: "2 files shared by link".to_owned(),
-            password: "password protected".to_owned(),
-        }
-    }
+    const HEADER: &str = "2 files shared by link";
 
     #[test]
     fn links_go_in_a_block_that_a_draft_reopens_as_the_files() {
-        let report = link("Q3 <report>.zip", Some("2026-12-14"), Some("secret"));
-        let video = link("video.mp4", None, None);
+        let report = link("Q3 <report>.zip", Some("2026-12-14"));
+        let video = link("video.mp4", None);
         let until = |date: &str| format!("available until [{date}]");
-        let sent = block_html(&[&report, &video], &words(), until, false);
+        let sent = block_html(&[&report, &video], HEADER, until, false);
         assert!(sent.contains(
             "<a href=\"https://cloud.example.com/s/Q3 &lt;report&gt;.zip?a=1&amp;b=2\">Q3 &lt;report&gt;.zip</a>"
         ));
-        assert!(sent.contains("(1.5 GB, available until [2026-12-14], password protected)"));
+        assert!(sent.contains("(1.5 GB, available until [2026-12-14])"));
         assert!(sent.contains("(1.5 GB)"));
-        // A sent message keeps no mark and no details, and never the password.
+        // A sent message keeps no mark and no details.
         assert!(!sent.contains("data-flectar"));
-        assert!(!sent.contains("secret"));
         assert_eq!(take_block(&sent).1.len(), 0);
         assert_eq!(
-            block_text(&[&report, &video], &words(), until),
-            "2 files shared by link:\n  * Q3 <report>.zip (1.5 GB, available until [2026-12-14], \
-             password protected): https://cloud.example.com/s/Q3 <report>.zip?a=1&b=2\n  * \
+            block_text(&[&report, &video], HEADER, until),
+            "2 files shared by link:\n  * Q3 <report>.zip (1.5 GB, available until [2026-12-14]): \
+             https://cloud.example.com/s/Q3 <report>.zip?a=1&b=2\n  * \
              video.mp4 (1.5 GB): https://cloud.example.com/s/video.mp4?a=1&b=2\n"
         );
 
-        // A draft's block reopens as the files, without the password, and leaves what's
-        // around it as it was.
-        let draft = block_html(&[&report, &video], &words(), until, true);
-        assert!(!draft.contains("secret"));
+        // A draft's block reopens as the files, and leaves what's around it as it was.
+        let draft = block_html(&[&report, &video], HEADER, until, true);
         let html = format!("<p>Hi</p>{draft}<blockquote>quoted</blockquote>");
         let (rest, links) = take_block(&html);
         assert_eq!(rest, "<p>Hi</p><blockquote>quoted</blockquote>");
@@ -254,7 +232,6 @@ mod tests {
         assert_eq!(links[0].name, "Q3 <report>.zip");
         assert_eq!(links[0].url, report.url);
         assert_eq!(links[0].expires_on.as_deref(), Some("2026-12-14"));
-        assert_eq!(links[0].password, None);
         assert_eq!(links[0].share_id, "7");
         assert_eq!(links[1].expires_on, None);
         // HTML without a block stays as it is.

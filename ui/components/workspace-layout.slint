@@ -224,21 +224,6 @@ export component WorkspacePaneResizeHandle inherits Rectangle {
     }
 }
 
-// Section labels use one compact typographic treatment across mail folders,
-// contact groups, and calendar sources.
-export component WorkspaceMiniHeading inherits Text {
-    in property <string> label;
-    in property <color> label-color: AppTheme.muted;
-
-    height: 18px;
-    text: root.label;
-    color: root.label-color;
-    font-size: TypeScale.micro;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-    vertical-alignment: center;
-}
-
 // Shared title row used both inside two-row list headers and standalone page
 // headers. Feature actions are injected after the title.
 export component WorkspaceTitleRow inherits Rectangle {

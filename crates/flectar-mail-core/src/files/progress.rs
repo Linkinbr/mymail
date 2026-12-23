@@ -50,6 +50,3 @@ pub(crate) fn begin(phase: u8, total: u64) -> Option<Arc<Progress>> {
         })
         .ok()
 }
-pub(crate) fn bytes() -> u64 {
-    CURRENT.try_with(|p| p.snapshot().done).unwrap_or(0)
-}

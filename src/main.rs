@@ -54,7 +54,6 @@ mod event_from_message;
 mod event_reminder_choice;
 mod exchange_setup;
 pub mod favicon;
-mod files_controller;
 #[cfg(all(linux_desktop, feature = "flatpak"))]
 mod flatpak_secrets;
 mod folder_roles;
@@ -2324,13 +2323,8 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     });
     mail_work::register(&app, &state, &runtime);
     move_picker::register(&app, &state, &runtime);
-    files_controller::register(
-        &app,
-        &state,
-        &runtime,
-        platform.documents.clone(),
-        platform.paths.temp_dir(),
-    );
+    #[cfg(mobile)]
+    platform::install_preview_lifecycle();
 
     attachment_controller::register(
         &ReaderRef::main(&app),
@@ -3244,7 +3238,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
             Local::now().date_naive(),
         );
         apply_contact_rows(&app, &contacts_for_dates);
-        files_controller::refresh_dates(&app);
         #[cfg(desktop)]
         {
             let today = Local::now().date_naive();
@@ -5650,10 +5643,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                     product_contacts_loaded.set(false);
                 }
             }
-            if previous == "files" {
-                app.global::<FilesUi>()
-                    .invoke_command("release-view".into(), "".into(), "".into());
-            }
         }
         let Some(core) = product_state.borrow().core.clone() else {
             return;
@@ -5663,9 +5652,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         product_runtime.spawn(async move {
             if active != "calendar" {
                 let _ = store_core.calendar_db.release_idle_connections().await;
-            }
-            if active != "files" {
-                let _ = store_core.files_db.release_idle_connections().await;
             }
             if active != "mail" {
                 let _ = store_core.db.release_idle_connections().await;
@@ -5709,9 +5695,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
             if !contacts::has_unsaved_edits(&app, &product_contacts.borrow()) {
                 app.invoke_load_contacts();
             }
-        } else if view == "files" {
-            app.global::<FilesUi>()
-                .invoke_command("load".into(), "".into(), "".into());
         } else if view == "mail" {
             app.invoke_drain_core_updates();
             let _ = render_current(&app, &product_state, &product_runtime);
@@ -9587,7 +9570,7 @@ mod tests {
 /// cancellation when backgrounded or under memory pressure.
 #[cfg(mobile)]
 pub fn suspend_file_preview() {
-    files_controller::suspend();
+    pdf_preview::cancel_active();
     attachment_controller::suspend();
 }
 

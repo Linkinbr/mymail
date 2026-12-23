@@ -1175,9 +1175,6 @@ pub struct Core {
     /// Events and provider calendar sync state. Kept physically separate from
     /// the mail store so mailbox backfills cannot block the calendar UI.
     pub calendar_db: Db,
-    /// Remote files, sync cursors and durable transfer operations.
-    pub files_db: Db,
-    pub(crate) file_work_lock: Arc<tokio::sync::Mutex<()>>,
     pub bus: EventBus,
     paths: Arc<Paths>,
     tokens: TokenProvider,
@@ -1237,12 +1234,7 @@ const SERVER_FOUND_SEARCHES: usize = 8;
 /// launch, as every other failure does.
 fn without_a_damaged_side_store(step: Result<()>) -> Result<()> {
     match step {
-        Err(error)
-            if matches!(
-                error.damaged_store(),
-                Some(db::StoreKind::Calendar | db::StoreKind::Files)
-            ) =>
-        {
+        Err(error) if matches!(error.damaged_store(), Some(db::StoreKind::Calendar)) => {
             tracing::warn!(%error, "core startup: going on without a damaged database");
             Ok(())
         }
@@ -1307,14 +1299,12 @@ impl Core {
         })?;
         // Product databases are opened by their first operation, not by Core construction.
         let calendar_db = Db::deferred_calendar(paths.calendar_db_file());
-        let files_db = Db::deferred_files(paths.files_db_file());
         let bus = EventBus::new();
         // A store whose file SQLite calls damaged is told of, whichever
         // statement ran into the damage (#869).
         for (store, kind) in [
             (&db, db::StoreKind::Mail),
             (&calendar_db, db::StoreKind::Calendar),
-            (&files_db, db::StoreKind::Files),
         ] {
             let bus = bus.clone();
             store.on_damage(move || bus.emit(CoreEvent::StoreDamaged { store: kind }));
@@ -1325,8 +1315,6 @@ impl Core {
         let core = Core {
             db,
             calendar_db,
-            files_db,
-            file_work_lock: Arc::new(tokio::sync::Mutex::new(())),
             bus,
             paths: Arc::new(paths),
             tokens: TokenProvider::new(credentials.clone(), oauth_redirects.clone()),
@@ -1352,21 +1340,6 @@ impl Core {
         // calendar stores, then remove calendar rows that predate the durable
         // operation journal and no longer have a mail account owner.
         without_a_damaged_side_store(core.recover_cross_store_state().await)?;
-        if core.paths.files_db_file().exists()
-            || core
-                .db
-                .read(|conn| {
-                    Ok(conn.query_row(
-                        "SELECT EXISTS(SELECT 1 FROM app_settings WHERE key LIKE 'files:%')",
-                        [],
-                        |r| r.get::<_, bool>(0),
-                    )?)
-                })
-                .await?
-        {
-            without_a_damaged_side_store(core.recover_files().await)?;
-            core.files_db.release_idle_connections().await?;
-        }
         let removed_staged_files = core.cleanup_orphaned_draft_files().await?;
         if removed_staged_files > 0 {
             tracing::info!(removed_staged_files, "removed orphaned draft staging files");
@@ -3267,8 +3240,7 @@ impl Core {
     /// (a sync, an import) is over. Stores that were never opened stay closed.
     pub async fn release_cache_memory(&self) -> Result<()> {
         self.db.release_cache_memory().await?;
-        self.calendar_db.release_cache_memory().await?;
-        self.files_db.release_cache_memory().await
+        self.calendar_db.release_cache_memory().await
     }
 
     /// Finish the rollback for an account whose process stopped after
@@ -3989,7 +3961,6 @@ impl Core {
     }
 
     async fn complete_account_removal(&self, account_id: i64) -> Result<()> {
-        let _files_guard = self.file_work_lock.lock().await;
         if let Some(h) = self.handles.write().await.remove(&account_id) {
             h.abort();
         }
@@ -4002,12 +3973,6 @@ impl Core {
         Self::forget_account_proxy(account_id);
         self.delete_calendar_passwords(account_id).await?;
         self.purge_calendar_account(account_id).await?;
-        self.files_db
-            .write(move |conn| {
-                conn.execute("DELETE FROM connections WHERE account_id=?1", [account_id])?;
-                Ok(())
-            })
-            .await?;
         // Local mail never signs in. A removal resumed after its row is gone
         // clears the credentials again.
         let protocol = self
@@ -4019,10 +3984,6 @@ impl Core {
         }
         self.db
             .write(move |conn| {
-                conn.execute(
-                    "DELETE FROM app_settings WHERE key = ?1",
-                    [format!("files:{account_id}")],
-                )?;
                 let mut settings = repo::settings::get(conn)?;
                 for profile in &mut settings.mail_profiles {
                     profile.account_ids.retain(|id| *id != account_id);
@@ -4045,8 +4006,6 @@ impl Core {
         for directory in [
             self.paths.mail_dir(account_id),
             self.paths.attachments_dir(account_id),
-            self.paths.files_cache_dir(account_id),
-            self.paths.files_staging_dir(account_id),
         ] {
             match tokio::fs::remove_dir_all(directory).await {
                 Ok(()) => {}
@@ -4120,12 +4079,6 @@ impl Core {
                     tracing::warn!(account_id, "orphaned calendar passwords stay: {error}");
                 }
                 self.purge_calendar_account(account_id).await?;
-                self.files_db
-                    .write(move |conn| {
-                        conn.execute("DELETE FROM connections WHERE account_id=?1", [account_id])?;
-                        Ok(())
-                    })
-                    .await?;
             }
         }
         let detached = self.detach_orphaned_calendar_message_links().await?;
@@ -4301,7 +4254,6 @@ impl Core {
         [
             (&self.db, db::StoreKind::Mail),
             (&self.calendar_db, db::StoreKind::Calendar),
-            (&self.files_db, db::StoreKind::Files),
         ]
         .into_iter()
         .filter_map(|(store, kind)| Some((kind, store.damage()?)))
@@ -4365,12 +4317,6 @@ impl Core {
             })
             .await?;
 
-        self.files_db
-            .write(|c| {
-                c.execute("DELETE FROM connections", [])?;
-                Ok(())
-            })
-            .await?;
         // Account id 0 owns app-level secrets such as the sync keys.
         credentials::delete_all_async(self.credentials.clone(), 0).await?;
         // Connections go back to the default proxy setting.
@@ -4382,7 +4328,7 @@ impl Core {
         Ok(())
     }
 
-    /// Export coherent, integrity-checked copies of all three SQLite stores plus a
+    /// Export coherent, integrity-checked copies of both SQLite stores plus a
     /// versioned manifest. Credentials remain in the platform keyring and are
     /// intentionally outside this database snapshot.
     pub async fn create_database_snapshot(
@@ -4390,15 +4336,7 @@ impl Core {
         destination: std::path::PathBuf,
     ) -> Result<DatabaseSnapshotManifest> {
         self.check_export_destination(&destination).await?;
-        let _files_guard = self.file_work_lock.lock().await;
-        db::snapshot::create(
-            &self.db,
-            &self.calendar_db,
-            &self.files_db,
-            Some(self.paths.data_dir.join("file_transfers")),
-            &destination,
-        )
-        .await
+        db::snapshot::create(&self.db, &self.calendar_db, &destination).await
     }
 
     /// Exports go outside the app's own directories, where nothing the app
@@ -8746,17 +8684,10 @@ impl Core {
             .await
     }
 
-    /// `file_path`, the copy of attachment `attachment_id`, while it's still
-    /// on disk.
-    async fn still_cached(&self, attachment_id: i64, file_path: Option<String>) -> Option<String> {
+    /// `file_path`, an attachment's copy, while it's still on disk.
+    async fn still_cached(file_path: Option<String>) -> Option<String> {
         let path = file_path?;
         tokio::fs::metadata(&path).await.ok()?;
-        if let Err(error) = self
-            .index_attachment_text(attachment_id, std::path::Path::new(&path))
-            .await
-        {
-            tracing::debug!(%error,"attachment text indexing deferred");
-        }
         Some(path)
     }
 
@@ -8777,7 +8708,7 @@ impl Core {
             jmap_blob_id,
             ..
         } = stored;
-        if let Some(path) = self.still_cached(attachment_id, file_path).await {
+        if let Some(path) = Self::still_cached(file_path).await {
             return Ok(path);
         }
 
@@ -8859,7 +8790,7 @@ impl Core {
             file_path,
             ..
         } = stored;
-        if let Some(path) = self.still_cached(attachment_id, file_path).await {
+        if let Some(path) = Self::still_cached(file_path).await {
             return Ok(path);
         }
         let part_id = part_id.ok_or_else(|| CoreError::NotFound("attachment part".into()))?;
@@ -8945,9 +8876,6 @@ impl Core {
                 Ok(())
             })
             .await?;
-        if let Err(error) = self.index_attachment_text(attachment_id, &path).await {
-            tracing::debug!(%error,"attachment text indexing deferred");
-        }
         Ok(path_str)
     }
 
@@ -17842,9 +17770,7 @@ mod thread_read_tests {
             .await
             .unwrap();
         assert!(!core.paths.calendar_db_file().exists());
-        assert!(!core.paths.files_db_file().exists());
         assert!(!core.calendar_db.is_open());
-        assert!(!core.files_db.is_open());
         let (thread_id, message_id) = core
             .db
             .write(|conn| {
@@ -18381,28 +18307,23 @@ mod store_damage_tests {
         assert_eq!(failed.code(), "store_damaged");
     }
 
-    /// Mail needs neither the calendar nor the files database, so a launch
-    /// goes on without a damaged one, and the store is there to be told of.
+    /// Mail doesn't need the calendar database, so a launch goes on without a
+    /// damaged one, and the store is there to be told of.
     #[tokio::test]
-    async fn a_launch_goes_on_without_a_damaged_calendar_or_files_store() {
-        for store in [StoreKind::Calendar, StoreKind::Files] {
-            let temp = tempfile::tempdir().unwrap();
-            let paths = Paths::for_tests(temp.path());
-            paths.ensure().unwrap();
-            write_garbage(&match store {
-                StoreKind::Calendar => paths.calendar_db_file(),
-                _ => paths.files_db_file(),
-            });
-            let core = start(&paths).await.unwrap();
-            assert_eq!(
-                core.damaged_stores(),
-                [(
-                    store,
-                    "file is not a database (SQLite result code 26)".to_string()
-                )]
-            );
-            assert!(core.list_accounts().await.unwrap().is_empty());
-        }
+    async fn a_launch_goes_on_without_a_damaged_calendar_store() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = Paths::for_tests(temp.path());
+        paths.ensure().unwrap();
+        write_garbage(&paths.calendar_db_file());
+        let core = start(&paths).await.unwrap();
+        assert_eq!(
+            core.damaged_stores(),
+            [(
+                StoreKind::Calendar,
+                "file is not a database (SQLite result code 26)".to_string()
+            )]
+        );
+        assert!(core.list_accounts().await.unwrap().is_empty());
     }
 
     /// An account removal that was interrupted keeps its place while the

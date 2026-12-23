@@ -1,9 +1,9 @@
-//! Files sent by link: uploaded to a storage service, such as a Nextcloud server, as they go
-//! into the message, which carries links to them in place of the files. The links go in a
+//! Files sent by link: uploaded to the account's Google Drive or OneDrive as they go into the
+//! message, which carries links to them in place of the files. The links go in a
 //! block after what's written and above the signature, and a draft keeps each link's details
 //! in the block, to reopen as the files it holds.
 
-use super::link_block::{BlockWords, block_html, block_text, take_block};
+use super::link_block::{block_html, block_text, take_block};
 use super::*;
 use flectar_mail_core::files::progress::{self, Progress};
 use flectar_mail_core::links::SharedLink;
@@ -166,31 +166,20 @@ impl ComposeSession {
                 return;
             };
             file.state = match shared {
-                Ok(link) => {
-                    if let Some(password) = &link.password {
-                        notice = Some((
-                            UiMessage::arguments(
-                                "{} asks for the password {}. Pass it on another way.",
-                                &file.name,
-                                password,
-                            ),
-                            false,
-                        ));
-                    }
-                    LinkState::Shared(link)
-                }
+                Ok(link) => LinkState::Shared(link),
                 Err(error) => {
-                    notice = Some((
-                        UiMessage::arguments("{} couldn't go up: {}", &file.name, &error),
-                        true,
+                    notice = Some(UiMessage::arguments(
+                        "{} couldn't go up: {}",
+                        &file.name,
+                        &error,
                     ));
                     LinkState::Failed(error)
                 }
             };
             file._import = None;
         }
-        if let (Some((message, error)), Some(host)) = (notice, self.host()) {
-            host.ui().set_notice(message, error);
+        if let (Some(message), Some(host)) = (notice, self.host()) {
+            host.ui().set_notice(message, true);
         }
         self.refresh_links();
     }
@@ -334,14 +323,10 @@ impl ComposeSession {
         if shared.is_empty() {
             return None;
         }
-        let words = BlockWords {
-            header: translated(
-                &app,
-                &UiMessage::detail("{} files shared by link", shared.len()),
-            )
-            .to_string(),
-            password: translated(&app, &UiMessage::plain("password protected")).to_string(),
-        };
+        let header = translated(
+            &app,
+            &UiMessage::detail("{} files shared by link", shared.len()),
+        );
         let formats = crate::date_format::current();
         let until = |date: &str| {
             let date = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
@@ -350,8 +335,8 @@ impl ComposeSession {
             translated(&app, &UiMessage::detail("available until {}", date)).to_string()
         };
         Some((
-            block_html(&shared, &words, until, draft),
-            block_text(&shared, &words, until),
+            block_html(&shared, &header, until, draft),
+            block_text(&shared, &header, until),
         ))
     }
 

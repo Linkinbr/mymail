@@ -1814,43 +1814,8 @@ impl CoreMailSource {
             .map_err(|error| error.to_string())
     }
 
-    /// Starts signing in to a storage service in the browser.
-    pub async fn start_link_service_login(
-        &self,
-        server_url: String,
-    ) -> Result<flectar_mail_core::links::LinkLogin, String> {
-        self.core
-            .start_link_service_login(&server_url)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
-    /// Waits for a sign-in in the browser to finish, and keeps the service.
-    pub async fn finish_link_service_login(
-        &self,
-        login: flectar_mail_core::links::LinkLogin,
-    ) -> Result<flectar_mail_core::links::LinkService, String> {
-        self.core
-            .finish_link_service_login(login)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
-    /// Keeps a storage service signed in with an app password.
-    pub async fn add_link_service(
-        &self,
-        server_url: String,
-        login_name: String,
-        app_password: String,
-    ) -> Result<flectar_mail_core::links::LinkService, String> {
-        self.core
-            .add_link_service(&server_url, &login_name, &app_password)
-            .await
-            .map_err(|error| error.to_string())
-    }
-
     /// The storage service a message from the account with id `account_id` sends files by
-    /// link from: the account's own when that's on, else the Nextcloud or ownCloud server.
+    /// link from: the account's own, when that's on.
     pub async fn link_service_for_account(
         &self,
         account_id: i64,
@@ -4039,18 +4004,10 @@ impl CoreMailSource {
         .await
     }
 
-    /// How many days links to files sent by link work, 0 for as long as the file is kept, and
-    /// whether they ask for a password.
-    pub async fn set_link_preferences(
-        &self,
-        expiry_days: u32,
-        password: bool,
-    ) -> Result<(), String> {
-        self.update_settings(move |settings| {
-            settings.link_expiry_days = expiry_days;
-            settings.link_password = password;
-        })
-        .await
+    /// How many days links to files sent by link work, 0 for as long as the file is kept.
+    pub async fn set_link_expiry_days(&self, days: u32) -> Result<(), String> {
+        self.update_settings(move |settings| settings.link_expiry_days = days)
+            .await
     }
 
     pub async fn set_undo_send_seconds(&self, seconds: i64) -> Result<(), String> {

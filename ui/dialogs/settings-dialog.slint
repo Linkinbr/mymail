@@ -268,7 +268,6 @@ component StorageUsageCard inherits Rectangle {
                 height: max(18px, self.preferred-height);
                 text: usage.kind == "mail" ? @tr("Mail")
                     : usage.kind == "attachments" ? @tr("Attachments")
-                    : usage.kind == "files" ? @tr("Files")
                     : usage.kind == "databases" ? @tr("Databases")
                     : @tr("Other");
                 color: root.body-text;
@@ -283,7 +282,6 @@ component StorageUsageCard inherits Rectangle {
                 height: max(15px, self.preferred-height);
                 text: usage.kind == "mail" ? @tr("Downloaded messages")
                     : usage.kind == "attachments" ? @tr("Downloaded and draft attachments")
-                    : usage.kind == "files" ? @tr("Offline file copies")
                     : usage.kind == "databases" ? @tr("Mail, calendar, contacts, and indexes")
                     : @tr("Settings and temporary data");
                 color: root.secondary-text;
@@ -971,7 +969,7 @@ export component SettingsDialog inherits Rectangle {
                 + " " + @tr("send new messages from account sender address")
             : card == 10 ? @tr("Sending") + " " + @tr("Undo send") + " " + @tr("sending undo send delay take back")
             : card == 11 ? @tr("Large files")
-                + " " + @tr("large files share by link cloud storage nextcloud owncloud google drive onedrive expiry password")
+                + " " + @tr("large files share by link cloud storage google drive onedrive expiry")
             : card == 12 ? @tr("Language and time") + " " + @tr("Display language") + " " + @tr("Time format")
                 + " " + @tr("First day of week")
                 + " " + @tr("first day of week start calendar date pickers message list sunday monday saturday")

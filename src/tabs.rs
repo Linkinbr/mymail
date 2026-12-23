@@ -57,7 +57,6 @@ pub(crate) enum Location {
         mode: String,
     },
     Contacts,
-    Files,
 }
 
 fn default_filter() -> String {
@@ -86,7 +85,6 @@ impl Location {
             Self::Mail { .. } => "mail",
             Self::Calendar { .. } => "calendar",
             Self::Contacts => "contacts",
-            Self::Files => "files",
         }
     }
 }
@@ -1127,10 +1125,6 @@ impl Tabs {
                 place.location = Location::Contacts;
                 (Some(MailTitle::default()), None)
             }
-            "files" => {
-                place.location = Location::Files;
-                (Some(MailTitle::default()), None)
-            }
             _ => {
                 let (mail, title, rows) = self.live_mail(app, with_rows);
                 place = mail;
@@ -1287,7 +1281,7 @@ impl Tabs {
                 ui.set_list_restore(-1.0);
                 self.restore_calendar(&app, date, mode, !behind_settings);
             }
-            Location::Contacts | Location::Files => {
+            Location::Contacts => {
                 ui.set_list_restore(-1.0);
                 if !behind_settings {
                     app.set_active_view(location.workspace().into());
@@ -3184,16 +3178,11 @@ mod tests {
         opens_on_saved_screen(Location::Contacts, None);
     }
 
-    #[test]
-    fn the_window_opens_on_a_saved_files_tab() {
-        opens_on_saved_screen(Location::Files, None);
-    }
-
     /// A Settings page kept over another screen than mail goes back to that
     /// screen.
     #[test]
-    fn the_window_opens_on_a_settings_page_saved_over_files() {
-        opens_on_saved_screen(Location::Files, Some("Accounts"));
+    fn the_window_opens_on_a_settings_page_saved_over_contacts() {
+        opens_on_saved_screen(Location::Contacts, Some("Accounts"));
     }
 
     /// A folder of `account_id` in the sidebar's mailbox list.

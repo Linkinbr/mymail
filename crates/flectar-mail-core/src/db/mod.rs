@@ -4,7 +4,6 @@
 //! plain synchronous rusqlite.
 
 pub mod calendar_migrations;
-pub mod files_migrations;
 pub mod migrations;
 pub mod repo;
 pub mod snapshot;
@@ -71,9 +70,6 @@ pub enum StoreKind {
     /// Mail, with the accounts and the settings.
     Mail,
     Calendar,
-    /// What the app knows of the files it keeps for offline use and of
-    /// its transfers.
-    Files,
 }
 
 impl std::fmt::Display for StoreKind {
@@ -81,7 +77,6 @@ impl std::fmt::Display for StoreKind {
         f.write_str(match self {
             StoreKind::Mail => "mail",
             StoreKind::Calendar => "calendar",
-            StoreKind::Files => "files",
         })
     }
 }
@@ -492,7 +487,6 @@ fn open_connection(path: &Path, kind: StoreKind) -> Result<Connection> {
         // Calendar queries touch a tiny working set compared with mailbox/FTS
         // scans. A smaller cache avoids paying the mail profile twice.
         StoreKind::Calendar => (0i64, 2_048i64),
-        StoreKind::Files => (0i64, 2_048i64),
     };
     conn.pragma_update(None, "mmap_size", mmap_size)?;
     conn.pragma_update(None, "cache_size", -cache_size_kib)?;
@@ -616,9 +610,6 @@ impl Db {
     pub fn deferred_calendar(path: PathBuf) -> Self {
         Self::deferred(path, StoreKind::Calendar)
     }
-    pub fn deferred_files(path: PathBuf) -> Self {
-        Self::deferred(path, StoreKind::Files)
-    }
 
     pub fn is_open(&self) -> bool {
         self.lazy
@@ -736,17 +727,12 @@ impl Db {
         Self::open_store(path, Damage::new(StoreKind::Calendar))
     }
 
-    pub fn open_files(path: &Path) -> Result<Self> {
-        Self::open_store(path, Damage::new(StoreKind::Files))
-    }
-
     /// Open the store `damage` is of. No connection thread sees a store that
     /// can't open, so SQLite's word of damage is taken here for it.
     fn open_store(path: &Path, damage: std::sync::Arc<Damage>) -> Result<Self> {
         let opened = match damage.kind {
             StoreKind::Mail => Self::mail_store(path, &damage),
             StoreKind::Calendar => Self::calendar_store(path, &damage),
-            StoreKind::Files => Self::files_store(path, &damage),
         };
         opened.map_err(|error| damage.named(error))
     }
@@ -813,35 +799,6 @@ impl Db {
         Ok(Db {
             read_tx: Some(write_tx.clone()),
             write_tx: Some(write_tx),
-            lazy: None,
-            damage: damage.clone(),
-        })
-    }
-
-    fn files_store(path: &Path, damage: &std::sync::Arc<Damage>) -> Result<Self> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        prepare_store(path, StoreKind::Files, files_migrations::run)?;
-        let read_tx = spawn_conn_thread(
-            path.to_path_buf(),
-            "files-reader",
-            StoreKind::Files,
-            Role::Reader,
-        )?;
-        let write_tx = spawn_conn_thread(
-            path.to_path_buf(),
-            "files-writer",
-            StoreKind::Files,
-            Role::Writer(StatisticsKeeper::new(
-                Some(read_tx.clone()),
-                STATISTICS_LOOK_INTERVAL,
-                damage.clone(),
-            )),
-        )?;
-        Ok(Self {
-            write_tx: Some(write_tx),
-            read_tx: Some(read_tx),
             lazy: None,
             damage: damage.clone(),
         })
@@ -1072,9 +1029,9 @@ mod connection_profile_tests {
     #[tokio::test]
     async fn cache_diagnostic_tracks_live_connections_without_reopening_them() {
         let temp = tempfile::tempdir().unwrap();
-        let deferred = Db::deferred_files(temp.path().join("files.db"));
+        let deferred = Db::deferred_calendar(temp.path().join("calendar.db"));
         assert!(deferred.cache_usage().await.unwrap().is_empty());
-        assert!(!temp.path().join("files.db").exists());
+        assert!(!temp.path().join("calendar.db").exists());
 
         let mail = Db::open(&temp.path().join("mail.db")).unwrap();
         let usage = mail.cache_usage().await.unwrap();
@@ -1159,17 +1116,17 @@ mod connection_profile_tests {
         mail.release_idle_connections().await.unwrap();
         mail.release_cache_memory().await.unwrap();
         assert!(mail.cache_usage().await.unwrap().is_empty());
-        let files = Db::deferred_files(temp.path().join("files.db"));
-        files.release_cache_memory().await.unwrap();
-        assert!(!files.is_open());
-        assert!(!temp.path().join("files.db").exists());
+        let calendar = Db::deferred_calendar(temp.path().join("calendar.db"));
+        calendar.release_cache_memory().await.unwrap();
+        assert!(!calendar.is_open());
+        assert!(!temp.path().join("calendar.db").exists());
     }
 
     #[tokio::test]
     async fn deferred_store_opens_once_and_releases_without_losing_writes() {
         let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().join("files.db");
-        let db = Db::deferred_files(path.clone());
+        let path = temp.path().join("calendar.db");
+        let db = Db::deferred_calendar(path.clone());
         db.release_idle_connections().await.unwrap();
         assert!(!path.exists());
         assert!(!db.is_open());

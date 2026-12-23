@@ -61,13 +61,11 @@ export component ProductRail inherits Rectangle {
     in property <color> muted-color;
     out property <string> tooltip-text: mail-item.hovered ? mail-item.label
         : calendar-item.hovered ? calendar-item.label
-        : files-item.hovered ? files-item.label
         : contacts-item.hovered ? contacts-item.label
         : settings-item.hovered ? settings-item.label
         : "";
     out property <length> tooltip-y: mail-item.hovered ? mail-item.y + 10px
         : calendar-item.hovered ? calendar-item.y + 10px
-        : files-item.hovered ? files-item.y + 10px
         : contacts-item.hovered ? contacts-item.y + 10px
         : settings-item.hovered ? settings-item.y + 10px
         : 0px;
@@ -115,17 +113,6 @@ export component ProductRail inherits Rectangle {
             accent-background: root.accent-background;
             muted-color: root.muted-color;
             clicked => { root.select-view("calendar"); }
-        }
-
-        files-item := ProductRailItem {
-            label: @tr("Files");
-            outline-icon: @image-url("../icons/lucide/outline/files.svg");
-            filled-icon: @image-url("../icons/lucide/filled/files.svg");
-            active: root.active-view == "files";
-            accent-color: root.accent-color;
-            accent-background: root.accent-background;
-            muted-color: root.muted-color;
-            clicked => { root.select-view("files"); }
         }
 
         contacts-item := ProductRailItem {
@@ -287,18 +274,6 @@ export component CompactProductNav inherits Rectangle {
         }
         CompactProductNavItem {
             horizontal-stretch: 1;
-            label: @tr("Files");
-            outline-icon: @image-url("../icons/lucide/outline/files.svg");
-            filled-icon: @image-url("../icons/lucide/filled/files.svg");
-            active: root.active-view == "files";
-            accent-color: root.accent-color;
-            active-background: root.accent-background;
-            muted-color: root.muted-color;
-            interactive: root.interactive;
-            clicked => { root.select-view("files"); }
-        }
-        CompactProductNavItem {
-            horizontal-stretch: 1;
             label: @tr("Contacts");
             outline-icon: @image-url("../icons/lucide/outline/contacts.svg");
             filled-icon: @image-url("../icons/lucide/filled/contacts.svg");
@@ -419,7 +394,6 @@ component TabItem inherits Rectangle {
     private property <string> workspace: root.entry.active && root.live-workspace != ""
         ? root.live-workspace : root.entry.workspace;
     private property <string> workspace-name: root.workspace == "calendar" ? @tr("Calendar")
-        : root.workspace == "files" ? @tr("Files")
         : root.workspace == "contacts" ? @tr("Contacts")
         : root.workspace == "settings" ? @tr("Settings")
         : @tr("Mail");
