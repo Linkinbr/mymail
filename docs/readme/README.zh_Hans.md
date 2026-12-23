@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="开发语言：Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="支持平台：Windows、macOS、Linux、Android、iOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="支持平台：Windows、Linux、Android、iOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-light.png">
-  <img src="../../resources/screenshots/desktop-light.png" alt="macOS 上的 Flectar Mail 统一收件箱与邮件视图">
+  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail 统一收件箱与邮件视图">
 </picture>
 
 Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、日历和联系人。它经过专门设计，能够瞬时打开、始终保持流畅，内存占用仅为常见网页版邮件客户端的一小部分。
@@ -72,7 +72,7 @@ Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、�
 
 | 邮件客户端 | 界面 | 邮件渲染方式 | 平台 |
 | --- | --- | --- | --- |
-| **Flectar Mail** | 原生 Rust 应用 | Blitz（Rust HTML/CSS 渲染器），不使用 WebView | Windows、macOS、Linux、Android、iOS（侧载） |
+| **Flectar Mail** | 原生 Rust 应用 | Blitz（Rust HTML/CSS 渲染器），不使用 WebView | Windows、Linux、Android、iOS（侧载） |
 | Thunderbird | 基于 Gecko 的桌面应用 | Gecko | Windows、macOS、Linux、Android |
 | Outlook for Windows | 带网页界面的 Windows 应用 | Microsoft Edge WebView2 | Windows |
 | Spark | Electron 应用 | Chromium | macOS、Windows、iOS、Android |
@@ -85,14 +85,14 @@ Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、�
 | --- | --- |
 | [会话线程](../features.md#conversation-threads) | 按时间顺序归组显示回复，并支持完整的键盘导航。此功能可以关闭。 |
 | [标签页](../features.md#tabs) | 浏览器式标签页，会记住各自的位置；桌面端支持快捷键，手机上提供标签页切换器。 |
-| [分组与账户颜色](../features.md#profiles-and-account-colors) | 把账户归入「工作」「个人」等分组，并为每封邮件标上颜色。 |
+| [账户名称与颜色](../features.md#account-names-and-colors) | 为每个账户设置名称和颜色，在统一收件箱中标出它的邮件。 |
 | [外观](../features.md#appearance) | 完整或极简布局、浅色或深色主题、配色、发件人头像以及应用图标颜色。 |
 | [无边框窗口](../features.md#frameless-window) | 窗口控制按钮位于工具栏中，并保留各平台的原生行为。 |
-| [日历、联系人与文件](../features.md#calendar-contacts-and-files) | CalDAV 与 CardDAV 同步、JMAP 与 WebDAV 文件、附件搜索、离线文件与文件预览。 |
-| [签名与 OpenPGP](../features.md#signatures-and-openpgp) | 具名签名，以及桌面端通过 GnuPG 实现的 OpenPGP/MIME 签名与加密。 |
+| [日历与联系人](../features.md#calendar-and-contacts) | CalDAV、CardDAV 与 JMAP 同步、附件搜索与预览。 |
+| [签名](../features.md#signatures) | 用于新邮件和回复的具名签名，支持格式和图片。 |
 | [存储与备份](../features.md#storage-and-backups) | 按类型显示的空间占用、数据库快照、账户备份以及 POP3 服务器保留规则。 |
 | [导入账户与邮件](../features.md#importing-accounts-and-mail) | 支持 Thunderbird、K-9 Mail、mbox、`.eml`、Outlook `.msg`、maildir、Apple Mail 以及 ZIP 归档。 |
-| [HTML 渲染](../features.md#html-rendering) | 使用以 Rust 编写的 Blitz 渲染邮件 HTML，可在 CPU 或 GPU 上运行。 |
+| [HTML 渲染](../features.md#html-rendering) | 使用以 Rust 编写的 Blitz 渲染邮件 HTML。 |
 
 ### 完整与极简工作区
 
@@ -123,37 +123,29 @@ Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、�
   </tbody>
 </table>
 
-### 标签页、会话与分组
+### 标签页与会话
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">标签页</th>
-      <th width="33.33%">会话</th>
-      <th width="33.33%">分组颜色</th>
+      <th width="50%">标签页</th>
+      <th width="50%">会话</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-tabs-light.png">
           <img src="../../resources/screenshots/desktop-tabs-light.png" alt="Flectar Mail 打开了多个会话、日历、联系人与文件标签页" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-thread-light.png">
           <img src="../../resources/screenshots/desktop-thread-light.png" alt="Flectar Mail 会话，包含收到的邮件与回复" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-profiles-light.png">
-          <img src="../../resources/screenshots/desktop-profiles-light.png" alt="Flectar Mail 统一收件箱，带有紫色与橙色分组色标" width="100%">
         </picture>
       </td>
     </tr>
@@ -208,40 +200,30 @@ Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、�
 ### 无边框窗口
 
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux（GNOME）</th>
+      <th width="33.33%">Linux（KDE）</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/macos-light.png">
-          <img src="../../resources/screenshots/frameless/macos-light.png" alt="macOS 上的 Flectar Mail 无边框窗口" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/windows-light.png">
           <img src="../../resources/screenshots/frameless/windows-light.png" alt="Windows 上的 Flectar Mail 无边框窗口" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux（GNOME）</th>
-      <th width="50%">Linux（KDE）</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-gnome-light.png">
           <img src="../../resources/screenshots/frameless/linux-gnome-light.png" alt="GNOME 上的 Flectar Mail 无边框窗口" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-kde-light.png">
@@ -252,37 +234,29 @@ Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、�
   </tbody>
 </table>
 
-### 日历、联系人与文件
+### 日历与联系人
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">日历</th>
-      <th width="33.33%">联系人</th>
-      <th width="33.33%">文件（WebDAV/JMAP）</th>
+      <th width="50%">日历</th>
+      <th width="50%">联系人</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-calendar-light.png">
           <img src="../../resources/screenshots/desktop-calendar-light.png" alt="Flectar Mail 日历" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-contacts-light.png">
           <img src="../../resources/screenshots/desktop-contacts-light.png" alt="Flectar Mail 联系人" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-files-light.png">
-          <img src="../../resources/screenshots/desktop-files-light.png" alt="Flectar Mail 文件" width="100%">
         </picture>
       </td>
     </tr>
@@ -300,7 +274,7 @@ Flectar Mail 是一个轻量、原生的客户端，用来承载你的邮件、�
 > [!WARNING]
 > HTML 邮件渲染目前是 Flectar Mail 中最具实验性的部分。部分邮件，尤其是标记与 CSS 复杂或特殊的邮件，可能仍无法正确渲染。
 
-Flectar Mail 使用 [Blitz](https://github.com/DioxusLabs/blitz)——Dioxus 团队开发的 Rust HTML/CSS 渲染器——来渲染邮件，而不是内嵌浏览器或 WebView。如果某封邮件渲染有误，请[提交问题](https://github.com/flectar/mail/issues)。详细了解[渲染器以及 CPU 与 GPU 选项](../features.md#html-rendering)。
+Flectar Mail 使用 [Blitz](https://github.com/DioxusLabs/blitz)——Dioxus 团队开发的 Rust HTML/CSS 渲染器——来渲染邮件，而不是内嵌浏览器或 WebView。如果某封邮件渲染有误，请[提交问题](https://github.com/flectar/mail/issues)。详细了解[渲染器](../features.md#html-rendering)。
 
 ## 📥 获取 Flectar Mail
 
@@ -317,10 +291,8 @@ Flectar Mail 目前仍在开发中，尚未稳定。预览构建发布在 [GitHu
 | --- | --- | --- |
 | Linux x64 和 arm64 | AppImage、Debian/Ubuntu `.deb`、Fedora/openSUSE/RHEL 10 `.rpm` 或 Flatpak 包 | 需要支持 Secret Service 的密钥环。Flatpak 为侧载预览版，尚未上架 Flathub。 |
 | Windows x64 和 arm64 | 安装程序 `.exe` 或 ZIP | 预览版未签名 |
-| macOS 14+（Apple 芯片或 Intel） | DMG 或应用程序 ZIP | 临时签名（ad-hoc），未经公证 |
 | Android 8.0+（arm64） | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) 或已签名的 APK | 预览版、稳定版与 Google Play 版本共用同一个应用身份。 |
 | iOS 17+（iPhone 与 iPad） | 未签名的 `.ipa` | 使用 AltStore、SideStore 或 Sideloadly 以你的 Apple ID 侧载安装。 |
-| HarmonyOS 与 OpenHarmony | 由 [springmin](https://github.com/springmin) 维护的[社区移植版](../../platform/ohos/README.md) | 不包含在 GitHub 发布版本中，需从源码构建。 |
 
 从 0.1.0-beta.2 起，GitHub Releases 和 Google Play 上的下载版本会使用 Flectar Mail 自己的 Microsoft 应用注册登录 Outlook 和 Microsoft 365。Microsoft 尚未将 Flectar 验证为发布者，因此其登录页面会将应用标记为未验证；工作或学校账户可能需要先由管理员批准该应用，详见[安装指南](../install.md#signing-in-to-gmail-and-outlook)。
 

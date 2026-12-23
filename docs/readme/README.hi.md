@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="भाषा: Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="प्लेटफ़ॉर्म: Windows, macOS, Linux, Android, iOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="प्लेटफ़ॉर्म: Windows, Linux, Android, iOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-light.png">
-  <img src="../../resources/screenshots/desktop-light.png" alt="macOS पर संयुक्त इनबॉक्स और संदेश दृश्य दिखाता Flectar Mail">
+  <img src="../../resources/screenshots/desktop-light.png" alt="संयुक्त इनबॉक्स और संदेश दृश्य दिखाता Flectar Mail">
 </picture>
 
 Flectar Mail आपके ईमेल, कैलेंडर और संपर्कों के लिए एक हल्का, नेटिव ऐप है। इसे तुरंत खुलने, तेज़ी से प्रतिक्रिया देने और आम वेब-आधारित मेल क्लाइंट की तुलना में बहुत कम मेमोरी इस्तेमाल करने के लिए बनाया गया है।
@@ -72,7 +72,7 @@ Flectar Mail आपके ईमेल, कैलेंडर और संप�
 
 | ईमेल क्लाइंट | इंटरफ़ेस | ईमेल किससे रेंडर होता है | प्लेटफ़ॉर्म |
 | --- | --- | --- | --- |
-| **Flectar Mail** | नेटिव Rust ऐप | Blitz, Rust में बना HTML/CSS रेंडरर; कोई WebView नहीं | Windows, macOS, Linux, Android, iOS (साइडलोड करके) |
+| **Flectar Mail** | नेटिव Rust ऐप | Blitz, Rust में बना HTML/CSS रेंडरर; कोई WebView नहीं | Windows, Linux, Android, iOS (साइडलोड करके) |
 | Thunderbird | Gecko-आधारित डेस्कटॉप ऐप | Gecko | Windows, macOS, Linux, Android |
 | Windows के लिए Outlook | वेब UI वाला Windows ऐप | Microsoft Edge WebView2 | Windows |
 | Spark | Electron ऐप | Chromium | macOS, Windows, iOS, Android |
@@ -85,14 +85,14 @@ Flectar Mail आपके ईमेल, कैलेंडर और संप�
 | --- | --- |
 | [बातचीत के थ्रेड](../features.md#conversation-threads) | जवाब समय के क्रम में एक साथ रहते हैं और पूरा कीबोर्ड नेविगेशन मिलता है। इसे बंद भी किया जा सकता है। |
 | [टैब](../features.md#tabs) | ब्राउज़र जैसे टैब जो अपनी जगह याद रखते हैं; डेस्कटॉप पर शॉर्टकट और फ़ोन पर टैब स्विचर। |
-| [प्रोफ़ाइल और खातों के रंग](../features.md#profiles-and-account-colors) | खाते काम या निजी जैसे प्रोफ़ाइल में रखे जाते हैं और हर संदेश रंग से चिह्नित होता है। |
+| [खातों के नाम और रंग](../features.md#account-names-and-colors) | हर खाते का अपना नाम और रंग होता है, जो संयुक्त इनबॉक्स में उसके संदेशों को चिह्नित करता है। |
 | [रूप-रंग](../features.md#appearance) | पूर्ण या मिनिमल लेआउट, हल्की या गहरी थीम, रंग-पैलेट, भेजने वालों के अवतार और ऐप आइकन के रंग। |
 | [बिना फ़्रेम की विंडो](../features.md#frameless-window) | टूलबार में विंडो कंट्रोल, जिनमें हर प्लेटफ़ॉर्म का अपना व्यवहार बना रहता है। |
-| [कैलेंडर, संपर्क और फ़ाइलें](../features.md#calendar-contacts-and-files) | CalDAV और CardDAV सिंक, JMAP और WebDAV फ़ाइलें, अटैचमेंट खोज, ऑफ़लाइन फ़ाइलें और पूर्वावलोकन। |
-| [हस्ताक्षर और OpenPGP](../features.md#signatures-and-openpgp) | नाम वाले हस्ताक्षर, और डेस्कटॉप पर GnuPG के ज़रिए OpenPGP/MIME हस्ताक्षर व एन्क्रिप्शन। |
+| [कैलेंडर और संपर्क](../features.md#calendar-and-contacts) | CalDAV, CardDAV और JMAP सिंक, अटैचमेंट खोज और पूर्वावलोकन। |
+| [हस्ताक्षर](../features.md#signatures) | नए संदेशों और जवाबों के लिए नाम, फ़ॉर्मैटिंग और चित्रों वाले हस्ताक्षर। |
 | [स्टोरेज और बैकअप](../features.md#storage-and-backups) | डेटा के प्रकार के अनुसार इस्तेमाल हुई जगह, डेटाबेस स्नैपशॉट, खाता बैकअप और POP3 के लिए सर्वर से मेल हटाने के नियम। |
 | [खातों और मेल का आयात](../features.md#importing-accounts-and-mail) | Thunderbird, K-9 Mail, mbox, `.eml`, Outlook `.msg`, maildir, Apple Mail और ZIP आर्काइव। |
-| [HTML रेंडरिंग](../features.md#html-rendering) | ईमेल HTML को Rust में Blitz से रेंडर किया जाता है, CPU या GPU पर। |
+| [HTML रेंडरिंग](../features.md#html-rendering) | ईमेल HTML को Rust में Blitz से रेंडर किया जाता है। |
 
 ### पूर्ण और मिनिमल कार्यक्षेत्र
 
@@ -123,37 +123,29 @@ Flectar Mail आपके ईमेल, कैलेंडर और संप�
   </tbody>
 </table>
 
-### टैब, बातचीत और प्रोफ़ाइल
+### टैब और बातचीत
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">टैब</th>
-      <th width="33.33%">बातचीत</th>
-      <th width="33.33%">प्रोफ़ाइल के रंग</th>
+      <th width="50%">टैब</th>
+      <th width="50%">बातचीत</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-tabs-light.png">
           <img src="../../resources/screenshots/desktop-tabs-light.png" alt="कई बातचीत, कैलेंडर, संपर्क और फ़ाइलों के टैब वाला Flectar Mail" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-thread-light.png">
           <img src="../../resources/screenshots/desktop-thread-light.png" alt="प्राप्त संदेशों और जवाबों वाली Flectar Mail बातचीत" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-profiles-light.png">
-          <img src="../../resources/screenshots/desktop-profiles-light.png" alt="बैंगनी और नारंगी प्रोफ़ाइल संकेतों वाला Flectar Mail का संयुक्त इनबॉक्स" width="100%">
         </picture>
       </td>
     </tr>
@@ -208,40 +200,30 @@ Flectar Mail आपके ईमेल, कैलेंडर और संप�
 ### बिना फ़्रेम की विंडो
 
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux (GNOME)</th>
+      <th width="33.33%">Linux (KDE)</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/macos-light.png">
-          <img src="../../resources/screenshots/frameless/macos-light.png" alt="macOS पर Flectar Mail की बिना फ़्रेम की विंडो" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/windows-light.png">
           <img src="../../resources/screenshots/frameless/windows-light.png" alt="Windows पर Flectar Mail की बिना फ़्रेम की विंडो" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux (GNOME)</th>
-      <th width="50%">Linux (KDE)</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-gnome-light.png">
           <img src="../../resources/screenshots/frameless/linux-gnome-light.png" alt="GNOME पर Flectar Mail की बिना फ़्रेम की विंडो" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-kde-light.png">
@@ -252,37 +234,29 @@ Flectar Mail आपके ईमेल, कैलेंडर और संप�
   </tbody>
 </table>
 
-### कैलेंडर, संपर्क और फ़ाइलें
+### कैलेंडर और संपर्क
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">कैलेंडर</th>
-      <th width="33.33%">संपर्क</th>
-      <th width="33.33%">फ़ाइलें (WebDAV/JMAP)</th>
+      <th width="50%">कैलेंडर</th>
+      <th width="50%">संपर्क</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-calendar-light.png">
           <img src="../../resources/screenshots/desktop-calendar-light.png" alt="Flectar Mail का कैलेंडर" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-contacts-light.png">
           <img src="../../resources/screenshots/desktop-contacts-light.png" alt="Flectar Mail के संपर्क" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-files-light.png">
-          <img src="../../resources/screenshots/desktop-files-light.png" alt="Flectar Mail की फ़ाइलें" width="100%">
         </picture>
       </td>
     </tr>
@@ -300,7 +274,7 @@ Flectar Mail आपके ईमेल, कैलेंडर और संप�
 > [!WARNING]
 > HTML ईमेल रेंडरिंग इस समय Flectar Mail का सबसे प्रयोगात्मक हिस्सा है। कुछ संदेश, खासकर जटिल या असामान्य मार्कअप और CSS वाले, अभी सही तरह से नहीं दिख सकते हैं।
 
-Flectar Mail ब्राउज़र या WebView जोड़ने के बजाय [Blitz](https://github.com/DioxusLabs/blitz) से ईमेल रेंडर करता है। Blitz, Dioxus टीम का Rust में बना HTML/CSS रेंडरर है। अगर कोई संदेश गलत दिखता है, तो कृपया [उसकी रिपोर्ट करें](https://github.com/flectar/mail/issues)। [रेंडरर और CPU व GPU विकल्पों](../features.md#html-rendering) के बारे में और पढ़ें।
+Flectar Mail ब्राउज़र या WebView जोड़ने के बजाय [Blitz](https://github.com/DioxusLabs/blitz) से ईमेल रेंडर करता है। Blitz, Dioxus टीम का Rust में बना HTML/CSS रेंडरर है। अगर कोई संदेश गलत दिखता है, तो कृपया [उसकी रिपोर्ट करें](https://github.com/flectar/mail/issues)। [रेंडरर](../features.md#html-rendering) के बारे में और पढ़ें।
 
 ## 📥 Flectar Mail पाएँ
 
@@ -317,10 +291,8 @@ Flectar Mail अभी विकास में है और स्थिर �
 | --- | --- | --- |
 | Linux x64 और arm64 | AppImage, Debian/Ubuntu के लिए `.deb`, Fedora/openSUSE/RHEL 10 के लिए `.rpm` या Flatpak पैकेज | Secret Service कीरिंग ज़रूरी है। Flatpak मैन्युअल रूप से इंस्टॉल होने वाला प्रीव्यू है और अभी Flathub पर नहीं है। |
 | Windows x64 और arm64 | `.exe` इंस्टॉलर या ZIP | प्रीव्यू हस्ताक्षरित नहीं हैं |
-| macOS 14+ (Apple silicon या Intel) | DMG या ऐप का ZIP | ad hoc हस्ताक्षरित, नोटराइज़ नहीं |
 | Android 8.0+ (arm64) | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) या हस्ताक्षरित APK | प्रीव्यू, स्थिर रिलीज़ और Google Play की ऐप पहचान एक ही है। |
 | iOS 17+ (iPhone और iPad) | बिना हस्ताक्षर वाली `.ipa` | AltStore, SideStore या Sideloadly और अपनी Apple ID से साइडलोड करें। |
-| HarmonyOS और OpenHarmony | [springmin](https://github.com/springmin) का [सामुदायिक पोर्ट](../../platform/ohos/README.md) | GitHub रिलीज़ में शामिल नहीं है; इसे स्रोत कोड से बनाएँ। |
 
 0.1.0-beta.2 से, GitHub Releases और Google Play के डाउनलोड Flectar Mail के अपने Microsoft ऐप पंजीकरण से Outlook और Microsoft 365 में साइन इन करते हैं। Microsoft ने अभी तक Flectar को प्रकाशक के रूप में सत्यापित नहीं किया है, इसलिए उसका साइन-इन पेज ऐप को असत्यापित दिखाता है, और कार्यस्थल या शिक्षण संस्थान के खाते के लिए पहले किसी व्यवस्थापक की मंज़ूरी चाहिए हो सकती है, जैसा [इंस्टॉलेशन गाइड](../install.md#signing-in-to-gmail-and-outlook) में बताया गया है।
 

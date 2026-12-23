@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Language: Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Platforms: Windows, macOS, Linux, Android, iOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Platforms: Windows, Linux, Android, iOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-light.png">
-  <img src="resources/screenshots/desktop-light.png" alt="Flectar Mail on macOS showing the unified inbox and message view">
+  <img src="resources/screenshots/desktop-light.png" alt="Flectar Mail showing the unified inbox and message view">
 </picture>
 
 Flectar Mail is a lightweight, native home for your email, calendars, and
@@ -82,7 +82,7 @@ it was closed to the tray. See
 
 | Email client | Interface | Renders email with | Platforms |
 | --- | --- | --- | --- |
-| **Flectar Mail** | Native Rust app | Blitz, a Rust HTML/CSS renderer; no WebView | Windows, macOS, Linux, Android, iOS (sideloaded) |
+| **Flectar Mail** | Native Rust app | Blitz, a Rust HTML/CSS renderer; no WebView | Windows, Linux, Android, iOS (sideloaded) |
 | Thunderbird | Gecko-based desktop app | Gecko | Windows, macOS, Linux, Android |
 | Outlook for Windows | Windows shell with a web UI | Microsoft Edge WebView2 | Windows |
 | Spark | Electron app | Chromium | macOS, Windows, iOS, Android |
@@ -95,11 +95,11 @@ it was closed to the tray. See
 | --- | --- |
 | [Conversation threads](docs/features.md#conversation-threads) | Groups replies in chronological order, with full keyboard navigation. You can turn it off. |
 | [Tabs](docs/features.md#tabs) | Browser-style tabs that remember their place, with shortcuts on desktop and a tab switcher on phones. |
-| [Profiles and account colors](docs/features.md#profiles-and-account-colors) | Groups accounts into profiles such as Work or Personal and color-codes every message. |
+| [Account names and colors](docs/features.md#account-names-and-colors) | Gives each account a name and a color, which marks its messages in the unified inbox. |
 | [Appearance](docs/features.md#appearance) | Full or minimal layout, light or dark theme, color palettes, sender avatars and app icon colors. |
 | [Frameless window](docs/features.md#frameless-window) | Window controls in the toolbar that keep each platform's behavior. |
-| [Calendar, contacts, and files](docs/features.md#calendar-contacts-and-files) | CalDAV and CardDAV sync, JMAP and WebDAV files, attachment search, offline files and previews. |
-| [Signatures and OpenPGP](docs/features.md#signatures-and-openpgp) | Named signatures, and OpenPGP/MIME signing and encryption on desktop through GnuPG. |
+| [Calendar and contacts](docs/features.md#calendar-and-contacts) | CalDAV, CardDAV and JMAP sync, attachment search and previews. |
+| [Signatures](docs/features.md#signatures) | Named signatures with formatting and pictures, for new messages and replies. |
 | [Storage and backups](docs/features.md#storage-and-backups) | Space used per type, database snapshots, account backups and POP3 server rules. |
 | [Importing accounts and mail](docs/features.md#importing-accounts-and-mail) | Thunderbird, K-9 Mail, mbox, `.eml`, Outlook `.msg`, maildir, Apple Mail and ZIP archives. |
 | [HTML rendering](docs/features.md#html-rendering) | Email HTML rendered in Rust with Blitz. |
@@ -133,37 +133,29 @@ it was closed to the tray. See
   </tbody>
 </table>
 
-### Tabs, conversations, and profiles
+### Tabs and conversations
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Tabs</th>
-      <th width="33.33%">Conversation</th>
-      <th width="33.33%">Profile colors</th>
+      <th width="50%">Tabs</th>
+      <th width="50%">Conversation</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-tabs-light.png">
           <img src="resources/screenshots/desktop-tabs-light.png" alt="Flectar Mail with tabs for several conversations, the calendar, contacts, and files" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-thread-light.png">
           <img src="resources/screenshots/desktop-thread-light.png" alt="Flectar Mail conversation with incoming and replied messages" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-profiles-light.png">
-          <img src="resources/screenshots/desktop-profiles-light.png" alt="Flectar Mail unified inbox with purple and orange profile color markers" width="100%">
         </picture>
       </td>
     </tr>
@@ -218,40 +210,30 @@ it was closed to the tray. See
 ### Frameless window
 
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux (GNOME)</th>
+      <th width="33.33%">Linux (KDE)</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/frameless/macos-light.png">
-          <img src="resources/screenshots/frameless/macos-light.png" alt="Flectar Mail frameless window on macOS" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/frameless/windows-light.png">
           <img src="resources/screenshots/frameless/windows-light.png" alt="Flectar Mail frameless window on Windows" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux (GNOME)</th>
-      <th width="50%">Linux (KDE)</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/frameless/linux-gnome-light.png">
           <img src="resources/screenshots/frameless/linux-gnome-light.png" alt="Flectar Mail frameless window on GNOME" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/frameless/linux-kde-light.png">
@@ -262,37 +244,29 @@ it was closed to the tray. See
   </tbody>
 </table>
 
-### Calendar, contacts, and files
+### Calendar and contacts
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Calendar</th>
-      <th width="33.33%">Contacts</th>
-      <th width="33.33%">Files (WebDAV/JMAP)</th>
+      <th width="50%">Calendar</th>
+      <th width="50%">Contacts</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-calendar-light.png">
           <img src="resources/screenshots/desktop-calendar-light.png" alt="Flectar Mail calendar" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-contacts-light.png">
           <img src="resources/screenshots/desktop-contacts-light.png" alt="Flectar Mail contacts" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/desktop-files-light.png">
-          <img src="resources/screenshots/desktop-files-light.png" alt="Flectar Mail files" width="100%">
         </picture>
       </td>
     </tr>
@@ -340,10 +314,8 @@ Flectar Mail is in development and not yet stable. Preview builds are on
 | --- | --- | --- |
 | Linux x64 and arm64 | AppImage, Debian/Ubuntu `.deb`, Fedora/openSUSE/RHEL 10 `.rpm`, or a Flatpak bundle | Needs a Secret Service keyring. The Flatpak is a sideloaded preview, not on Flathub yet. |
 | Windows x64 and arm64 | Setup `.exe` or ZIP | Unsigned previews |
-| macOS 14+ (Apple silicon or Intel) | DMG or application ZIP | Ad-hoc signed, not notarized |
 | Android 8.0+ (arm64) | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) or signed APK | Previews, stable releases and Google Play share one app identity. |
 | iOS 17+ (iPhone and iPad) | Unsigned `.ipa` | Sideload it with AltStore, SideStore, or Sideloadly and your Apple ID. |
-| HarmonyOS and OpenHarmony | [Community port](platform/ohos/README.md) by [springmin](https://github.com/springmin) | Not part of GitHub releases; build it from source. |
 
 Starting with 0.1.0-beta.2, downloads from GitHub Releases and Google Play
 sign in to Outlook and Microsoft 365 with Flectar Mail's own Microsoft app

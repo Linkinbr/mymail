@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="اللغة: Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="المنصات: Windows وmacOS وLinux وAndroid وiOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="المنصات: Windows وLinux وAndroid وiOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-light.png">
-  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail على macOS يعرض صندوق الوارد الموحد وواجهة الرسالة">
+  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail يعرض صندوق الوارد الموحد وواجهة الرسالة">
 </picture>
 
 يُعد Flectar Mail تطبيقًا أصيلًا وخفيفًا لبريدك الإلكتروني وتقويماتك وجهات اتصالك. صُمم ليفتح فورًا ويحافظ على سرعة الاستجابة، مع استهلاك جزء صغير من الذاكرة التي يحتاج إليها عميل بريد تقليدي مبني على تقنيات الويب.
@@ -82,7 +82,7 @@
 
 | عميل البريد | الواجهة | يعرض البريد عبر | المنصات |
 | --- | --- | --- | --- |
-| **Flectar Mail** | تطبيق Rust أصيل | Blitz، محرّك HTML/CSS بلغة Rust؛ دون WebView | Windows وmacOS وLinux وAndroid وiOS (بالتثبيت الجانبي) |
+| **Flectar Mail** | تطبيق Rust أصيل | Blitz، محرّك HTML/CSS بلغة Rust؛ دون WebView | Windows وLinux وAndroid وiOS (بالتثبيت الجانبي) |
 | Thunderbird | تطبيق سطح مكتب مبني على Gecko | Gecko | Windows وmacOS وLinux وAndroid |
 | Outlook for Windows | تطبيق Windows بواجهة ويب | Microsoft Edge WebView2 | Windows |
 | Spark | تطبيق Electron | Chromium | macOS وWindows وiOS وAndroid |
@@ -99,14 +99,14 @@
 | --- | --- |
 | [سلاسل المحادثات](../features.md#conversation-threads) | تجمع الردود بترتيب زمني، مع تنقل كامل بلوحة المفاتيح. ويمكنك إيقافها. |
 | [علامات التبويب](../features.md#tabs) | علامات تبويب تشبه المتصفح وتتذكر كل منها موقعها، مع اختصارات على سطح المكتب ومبدّل لعلامات التبويب على الهواتف. |
-| [الملفات الشخصية وألوان الحسابات](../features.md#profiles-and-account-colors) | تجمع الحسابات في ملفات شخصية مثل العمل أو الشخصي، وتميّز كل رسالة بلون. |
+| [أسماء الحسابات وألوانها](../features.md#account-names-and-colors) | لكل حساب اسم ولون يميّز رسائله في صندوق الوارد الموحد. |
 | [المظهر](../features.md#appearance) | تخطيط كامل أو مبسط، وسمة فاتحة أو داكنة، ولوحات ألوان، وصور المرسلين، وألوان أيقونة التطبيق. |
 | [نافذة بلا إطار](../features.md#frameless-window) | عناصر التحكم في النافذة داخل شريط الأدوات، مع الحفاظ على سلوك كل منصة. |
-| [التقويم وجهات الاتصال والملفات](../features.md#calendar-contacts-and-files) | مزامنة CalDAV وCardDAV، وملفات JMAP وWebDAV، والبحث في المرفقات، والاحتفاظ بالملفات دون اتصال ومعاينتها. |
-| [التوقيعات وOpenPGP](../features.md#signatures-and-openpgp) | توقيعات مسماة، وتوقيع OpenPGP/MIME وتشفيره على سطح المكتب عبر GnuPG. |
+| [التقويم وجهات الاتصال](../features.md#calendar-and-contacts) | مزامنة CalDAV وCardDAV وJMAP، والبحث في المرفقات ومعاينتها. |
+| [التوقيعات](../features.md#signatures) | توقيعات مسماة بتنسيق وصور، للرسائل الجديدة والردود. |
 | [التخزين والنسخ الاحتياطية](../features.md#storage-and-backups) | المساحة المستخدمة حسب النوع، ولقطات قواعد البيانات، والنسخ الاحتياطية للحسابات، وقواعد إزالة البريد من خادم POP3. |
 | [استيراد الحسابات والبريد](../features.md#importing-accounts-and-mail) | من Thunderbird وK-9 Mail وmbox و‎`.eml` و‎`.msg` من Outlook وmaildir وApple Mail وأرشيفات ZIP. |
-| [عرض HTML](../features.md#html-rendering) | عرض شيفرة HTML في الرسائل بلغة Rust عبر Blitz، باستخدام CPU أو GPU. |
+| [عرض HTML](../features.md#html-rendering) | عرض شيفرة HTML في الرسائل بلغة Rust عبر Blitz. |
 
 </div>
 
@@ -141,38 +141,30 @@
 </table>
 </div>
 
-### علامات التبويب والمحادثات والملفات الشخصية
+### علامات التبويب والمحادثات
 
 <div dir="rtl">
 <table>
   <thead>
     <tr>
-      <th width="33.33%">علامات التبويب</th>
-      <th width="33.33%">المحادثة</th>
-      <th width="33.33%">ألوان الملفات الشخصية</th>
+      <th width="50%">علامات التبويب</th>
+      <th width="50%">المحادثة</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-tabs-light.png">
           <img src="../../resources/screenshots/desktop-tabs-light.png" alt="Flectar Mail بعلامات تبويب لعدة محادثات والتقويم وجهات الاتصال والملفات" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-thread-light.png">
           <img src="../../resources/screenshots/desktop-thread-light.png" alt="محادثة Flectar Mail تتضمن الرسائل الواردة والردود" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-profiles-light.png">
-          <img src="../../resources/screenshots/desktop-profiles-light.png" alt="صندوق الوارد الموحد في Flectar Mail بعلامات ملفات شخصية بنفسجية وبرتقالية" width="100%">
         </picture>
       </td>
     </tr>
@@ -231,40 +223,30 @@
 
 <div dir="rtl">
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux (GNOME)</th>
+      <th width="33.33%">Linux (KDE)</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/macos-light.png">
-          <img src="../../resources/screenshots/frameless/macos-light.png" alt="نافذة Flectar Mail بلا إطار على macOS" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/windows-light.png">
           <img src="../../resources/screenshots/frameless/windows-light.png" alt="نافذة Flectar Mail بلا إطار على Windows" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux (GNOME)</th>
-      <th width="50%">Linux (KDE)</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-gnome-light.png">
           <img src="../../resources/screenshots/frameless/linux-gnome-light.png" alt="نافذة Flectar Mail بلا إطار على GNOME" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-kde-light.png">
@@ -276,38 +258,30 @@
 </table>
 </div>
 
-### التقويم وجهات الاتصال والملفات
+### التقويم وجهات الاتصال
 
 <div dir="rtl">
 <table>
   <thead>
     <tr>
-      <th width="33.33%">التقويم</th>
-      <th width="33.33%">جهات الاتصال</th>
-      <th width="33.33%">الملفات (WebDAV/JMAP)</th>
+      <th width="50%">التقويم</th>
+      <th width="50%">جهات الاتصال</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-calendar-light.png">
           <img src="../../resources/screenshots/desktop-calendar-light.png" alt="تقويم Flectar Mail" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-contacts-light.png">
           <img src="../../resources/screenshots/desktop-contacts-light.png" alt="جهات اتصال Flectar Mail" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-files-light.png">
-          <img src="../../resources/screenshots/desktop-files-light.png" alt="ملفات Flectar Mail" width="100%">
         </picture>
       </td>
     </tr>
@@ -330,7 +304,7 @@
 > [!WARNING]
 > عرض رسائل HTML هو حاليًا الجزء الأكثر تجريبية في Flectar Mail. قد لا تُعرض بعض الرسائل بصورة صحيحة بعد، خاصة التي تتضمن ترميزًا وتنسيقات CSS معقدة أو غير معتادة.
 
-يعرض Flectar Mail البريد باستخدام [Blitz](https://github.com/DioxusLabs/blitz)، وهو محرّك HTML/CSS بلغة Rust من فريق Dioxus، بدلًا من تضمين متصفح أو WebView. إذا وجدت رسالة لا تُعرض بصورة صحيحة، يرجى [الإبلاغ عنها](https://github.com/flectar/mail/issues). اقرأ المزيد عن [محرّك العرض وخيارَي CPU وGPU](../features.md#html-rendering).
+يعرض Flectar Mail البريد باستخدام [Blitz](https://github.com/DioxusLabs/blitz)، وهو محرّك HTML/CSS بلغة Rust من فريق Dioxus، بدلًا من تضمين متصفح أو WebView. إذا وجدت رسالة لا تُعرض بصورة صحيحة، يرجى [الإبلاغ عنها](https://github.com/flectar/mail/issues). اقرأ المزيد عن [محرّك العرض](../features.md#html-rendering).
 
 ## 📥 احصل على Flectar Mail
 
@@ -349,10 +323,8 @@
 | --- | --- | --- |
 | Linux x64 و arm64 | AppImage، أو ‎`.deb` لـ Debian/Ubuntu، أو ‎`.rpm` لـ Fedora/openSUSE/RHEL 10، أو حزمة Flatpak | يتطلب مخزن مفاتيح يدعم Secret Service. حزمة Flatpak نسخة معاينة للتثبيت اليدوي، وليست متاحة على Flathub بعد. |
 | Windows x64 و arm64 | مثبّت ‎`.exe` أو ملف ZIP | نسخ معاينة غير موقعة |
-| macOS 14+‎ (بمعالج Apple silicon أو Intel) | ملف DMG أو ZIP للتطبيق | تحمل توقيعًا مؤقتًا ad hoc ولم تخضع للتوثيق |
 | Android 8.0+ (arm64) | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) أو ملف APK موقّع | تشترك نسخ المعاينة والإصدارات المستقرة وGoogle Play في هوية تطبيق واحدة. |
 | iOS 17+‎ (iPhone وiPad) | ملف ‎`.ipa` غير موقّع | ثبّته تثبيتًا جانبيًا عبر AltStore أو SideStore أو Sideloadly باستخدام Apple ID الخاص بك. |
-| HarmonyOS وOpenHarmony | [نسخة مجتمعية منقولة](../../platform/ohos/README.md) يطوّرها [springmin](https://github.com/springmin) | ليست ضمن إصدارات GitHub؛ ابنِها من المصدر. |
 
 </div>
 

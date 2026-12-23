@@ -17,11 +17,11 @@ A closer look at what the [README](../README.md) summarizes.
 - [Automatic Cc and Bcc](#automatic-cc-and-bcc)
 - [New-mail notifications](#new-mail-notifications)
 - [Event reminders](#event-reminders)
-- [Profiles and account colors](#profiles-and-account-colors)
+- [Account names and colors](#account-names-and-colors)
 - [Appearance](#appearance)
 - [Frameless window](#frameless-window)
-- [Calendar, contacts, and files](#calendar-contacts-and-files)
-- [Signatures and OpenPGP](#signatures-and-openpgp)
+- [Calendar and contacts](#calendar-and-contacts)
+- [Signatures](#signatures)
 - [Automatic replies](#automatic-replies)
 - [Text formatting](#text-formatting)
 - [Spell check](#spell-check)
@@ -41,7 +41,6 @@ A closer look at what the [README](../README.md) summarizes.
 - [AI agents](#ai-agents)
 - [Sync between devices](#sync-between-devices)
 - [Storage and backups](#storage-and-backups)
-- [Network and proxies](#network-and-proxies)
 - [Importing accounts and mail](#importing-accounts-and-mail)
 - [HTML rendering](#html-rendering)
 - [Smaller screens](#smaller-screens)
@@ -68,9 +67,7 @@ and **Insert** stars it too. With messages checked, **M** marks them all read,
 or all unread when they're all read already, and **S** stars them all, or takes
 all their stars away when they all have one. **Ctrl+R** replies,
 **Ctrl+Shift+R** replies to everyone, and **Ctrl+L** or **Ctrl+Shift+F**
-forwards. On a Mac they're **Command-R**, **Shift-Command-R** and
-**Shift-Command-F**, **Shift-Command-U** marks mail read or unread too, and
-**Shift-Command-L** stars it in place of **Insert**.
+forwards.
 
 Settings → Keyboard shortcuts lists every key. Letter keys, such as **A** to
 archive or **M**, and **/** for search can be turned off there with
@@ -209,8 +206,7 @@ it finds on this device. Opening it runs the search again in the accounts in
 view, so new mail that matches shows up in it, and its list works like any
 other search. Right-click a saved search, or hold a finger on it on a phone, to
 edit its name or what it searches for, move it up or down, or delete it.
-Deleting a saved search leaves its mail where it is. With mail profiles, a saved
-search can show in one profile or in all of them.
+Deleting a saved search leaves its mail where it is.
 
 ## Checking for mail
 
@@ -265,13 +261,12 @@ for opening mail and for your other devices. A large mailbox can take some
 hours the first time.
 
 On a metered connection, such as mobile data or a hotspot, downloading ahead of
-time can wait. With **Pause downloads** on in Settings → Network, accounts
+time can wait. With **Pause downloads** on in Settings → Storage, accounts
 still check for new mail, and messages and attachments download when you open
 them until the connection isn't metered anymore. Each device keeps its own
-choice. Windows tells from the connection's data plan, macOS and iOS from
-cellular data, a hotspot or Low Data Mode, Android and HarmonyOS from mobile
-data or a network marked as metered, and Linux from the desktop portal or
-NetworkManager.
+choice. Windows tells from the connection's data plan, iOS from cellular data,
+a hotspot or Low Data Mode, Android from mobile data or a network marked as
+metered, and Linux from the desktop portal or NetworkManager.
 
 A server can ask Flectar Mail to slow down, when an account has too many
 connections open or makes too many requests, or while another app is using a
@@ -299,9 +294,8 @@ looks up its servers. It asks the address's domain for its own configuration
 file, over HTTPS first and then over plain HTTP, and otherwise looks the domain
 up in the public provider database at autoconfig.thunderbird.net. When neither
 knows the domain, it asks your device's DNS which server takes the domain's
-mail, and looks up the provider of that server the same way. That step is
-skipped while a proxy is set, because DNS questions can't go through one. Only
-the domain is sent, never the whole address. Servers it finds fill in the form
+mail, and looks up the provider of that server the same way. Only the domain
+is sent, never the whole address. Servers it finds fill in the form
 as long as you haven't changed them, and the form says where they came from.
 Settings that came over plain HTTP or through DNS could have been changed on
 the way, so **Connect account** waits until you check the server names and tick
@@ -312,8 +306,7 @@ Adding a CalDAV calendar or connecting CardDAV contacts to one of these accounts
 fills in the server address the same way. The provider's configuration file
 comes first, then the domain's CalDAV or CardDAV records in DNS (RFC 6764), and
 then the domain's own `/.well-known/caldav` or `/.well-known/carddav` address
-over HTTPS. Only servers that use TLS are filled in, and the DNS step is skipped
-while a proxy is set. A DNS record that points to a server outside the
+over HTTPS. Only servers that use TLS are filled in. A DNS record that points to a server outside the
 address's domain could have been forged, so **Connect** waits until you tick
 **I checked this server and trust it**. Google and Microsoft accounts reach
 their own calendars through their sign-in, and Google accounts their contacts
@@ -438,7 +431,7 @@ open a picker that finds an address by its name or address as you type, and
 Settings lists 50 at a time with a search for the others.
 
 New messages start from the account whose mailbox, folder or label you're
-viewing. In a view across accounts, such as the unified Inbox or a profile, they
+viewing. In a view across accounts, such as the unified Inbox, they
 start from the account you last wrote from while the view shows it. To start
 every new message from one account, choose it under **Send new messages from**
 in Settings → General → Composing, and each device keeps its own choice. Replies
@@ -518,10 +511,9 @@ notifications with the window closed, turn on **Minimize to tray on close** in
 Settings → General → System, or **Keep running in the background**
 in the Flatpak.
 
-macOS asks for permission the first time Flectar Mail has a notification to
-show. If notifications are turned off for Flectar Mail in the system's settings,
-Settings → Notifications says so, and on Windows and macOS its **Open system
-settings** button goes straight there. On Linux, the desktop's notification
+If notifications are turned off for Flectar Mail in the system's settings,
+Settings → Notifications says so, and on Windows its **Open system settings**
+button goes straight there. On Linux, the desktop's notification
 server shows them, or the notification portal in the Flatpak, where the desktop
 also decides whether they play a sound.
 
@@ -547,7 +539,7 @@ The app icon shows how many unread messages are in the Inbox, counting the
 same mail as notifications: Important mail, or every message with **All new
 mail**. The number stays until the mail is read, here or on another device;
 turn it off with **Unread count on the app icon** in Settings → Notifications.
-macOS shows it on the Dock and iOS on the Home Screen icon when badges are
+iOS shows it on the Home Screen icon when badges are
 allowed for Flectar Mail in its notification settings, Windows on the taskbar
 button, and Linux on docks that show counts, such as KDE Plasma's, Ubuntu Dock
 and Dash to Dock, elementary OS's and Plank. With **Show tray icon** on, the
@@ -557,7 +549,7 @@ as well, except in GNOME, whose top bar has no tooltips.
 
 ## Event reminders
 
-Flectar Mail reminds you of events before they start, on Windows, macOS,
+Flectar Mail reminds you of events before they start, on Windows,
 Android and iOS even when it isn't running and on Linux while it is, with a
 notification that says when the event is and where. **Join** opens the event's
 online meeting, when it has one, **Snooze** shows the reminder again a few
@@ -590,9 +582,7 @@ events in a calendar you can only read keep theirs.
 **Snooze for** sets how long a snoozed reminder waits, 5 minutes by default.
 Reminders play a sound, once when several show together, which **Reminder
 sound** turns off, and **Event reminders** turns them all off. On Windows and
-most Linux desktops a reminder stays on screen until you answer it. On macOS it
-does when Flectar Mail's notifications use the **Alerts** style in System
-Settings → Notifications. On Android it pops up at the top of the screen, in
+most Linux desktops a reminder stays on screen until you answer it. On Android it pops up at the top of the screen, in
 the **Event reminders** channel when it may play the sound and in **Event
 reminders without sound** otherwise, which you can each change in Android's
 settings. Flectar Mail checks your calendars in the background about every 15
@@ -606,7 +596,7 @@ closed. It checks your calendars when iOS lets it, as it checks for new mail, so
 an event added, moved or cancelled on another device reminds you as it now is
 once it has checked. While Low Power Mode is on or Background App Refresh is off
 for Flectar Mail, the reminders it scheduled still come, and the rest wait until
-you open the app. On Windows and macOS, Flectar Mail schedules its next 56
+you open the app. On Windows, Flectar Mail schedules its next 56
 reminders with the system, which shows each at its time even after you quit the
 app, and answering one then starts Flectar Mail to carry out your answer. The
 system shows them as they were when Flectar Mail last ran, so an event added,
@@ -617,30 +607,16 @@ On Linux, to get reminders with the window closed, turn on **Minimize to tray
 on close** in Settings → General → System, or **Keep running in the
 background** in the Flatpak.
 
-## Profiles and account colors
+## Account names and colors
 
-Group related accounts into named profiles such as Work or Personal, then give
-each profile its own color. Create a profile from the profile menu at the start
-of the tab bar, or in Settings → Accounts → Profiles, and check the accounts
-that belong to it. Choose a profile in that menu to focus the mail view on its
-accounts: the unified inbox, search, counts, and sidebar show only their mail,
-while your tabs stay the same. **All accounts** shows everything again.
-
-Each account can also have a name of its own, such as Office or Shop. Type it
-in **Account name** under the account in Settings → Accounts. The sidebar, the
+Each account can have a name of its own, such as Office or Shop. Type it in
+**Account name** under the account in Settings → Accounts. The sidebar, the
 unified inbox and every list of accounts then show it instead of the address,
 and it never appears on the mail you send.
 
-You can also override an individual account's color and show the effective
-color along the left edge of every message. The markers make accounts easy to
-tell apart while working in the unified inbox; the example below uses purple
-for Work and orange for Support.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../resources/screenshots/desktop-profiles-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="../resources/screenshots/desktop-profiles-light.png">
-  <img src="../resources/screenshots/desktop-profiles-light.png" alt="Flectar Mail unified inbox with purple and orange profile color markers">
-</picture>
+Each account also has a color, shown along the left edge of its messages, which
+makes accounts easy to tell apart while working in the unified inbox. Choose
+another one in Settings → Accounts.
 
 ## Appearance
 
@@ -648,7 +624,7 @@ Choose the workspace that fits the way you handle email. Keep the detailed
 three-pane layout, switch to a streamlined minimal view, choose a light or dark
 theme, select a built-in color palette or create a custom one, and show or hide
 sender avatars. You can also give the app icon a different color: on the
-taskbar or Dock, in the system tray, in the Linux app launcher, and on Android
+taskbar, in the system tray, in the Linux app launcher, and on Android
 and iOS home screens. On Windows, Flectar Mail's Start menu shortcut, taskbar
 pins and desktop shortcuts change color with it.
 
@@ -684,9 +660,9 @@ address** or **Copy name and email address**, and click the sender to see whom
 the message went to, where every address can be selected and copied too.
 
 Turn on **Reduce motion** in Settings → General → Appearance, or leave it on
-System to follow Animation effects on Windows, Reduce motion on macOS and iOS,
-the desktop's reduced motion setting on Linux, Remove animations on Android, or
-animation reduction on HarmonyOS. Panels, rows and dialogs then appear at once
+System to follow Animation effects on Windows, Reduce motion on iOS,
+the desktop's reduced motion setting on Linux, or Remove animations on Android.
+Panels, rows and dialogs then appear at once
 instead of sliding or growing, and only fades remain.
 
 **Interface text size**, in the same place, makes the text in menus, lists and
@@ -708,13 +684,12 @@ account beside the time.
 
 Flectar Mail replaces the system title bar with window controls in the toolbar
 by default; turn off **Frameless window** in Settings → General → Appearance to
-bring the system title bar back. Each platform keeps its own behavior: macOS
-keeps the native traffic lights, Windows keeps Snap Layouts and the system menu,
-and Linux follows the button order and title-bar actions configured for GNOME or
+bring the system title bar back. Each platform keeps its own behavior:
+Windows keeps Snap Layouts and the system menu, and Linux follows the button order and title-bar actions configured for GNOME or
 KDE.
 
 The window opens at the size it had when you last closed it, and maximized
-again if it was. Windows and macOS also put it back where it was, as long as
+again if it was. Windows also puts it back where it was, as long as
 that is still on a screen, while on Linux the window manager places it. A
 message moved into a window of its own opens at the size the last one had. With
 **Write in a new window** on in Settings → General → Composing, new messages,
@@ -724,8 +699,7 @@ in view while you write.
 ## System integration
 
 **Show tray icon** in Settings → General → System keeps a Flectar
-Mail icon in the system tray, or in the menu bar on macOS. On Windows and Linux,
-clicking the icon hides the window you're looking at, and brings it back
+Mail icon in the system tray. Clicking the icon hides the window you're looking at, and brings it back
 otherwise. Its menu shows the window or quits Flectar Mail. With **Minimize to
 tray on close** on, closing the window keeps Flectar Mail running in the tray,
 so mail keeps syncing and notifications keep coming until you choose **Quit**
@@ -747,10 +721,9 @@ window back.
 
 **Make default** under **Default email app** has Flectar Mail open the email
 links in browsers and other apps, as a new message for you to review. Windows
-opens Default apps in Windows Settings for you to choose Flectar Mail there, and
-macOS asks you to confirm the change.
+opens Default apps in Windows Settings for you to choose Flectar Mail there.
 
-## Calendar, contacts, and files
+## Calendar and contacts
 
 Mail, calendars, and contacts sit side by side, synced over Google, Microsoft,
 CalDAV, CardDAV, and JMAP. Mailbox and calendar data are stored locally, so
@@ -810,13 +783,12 @@ this device has no attendees. The event keeps a link to the message, so its
 details have **Open email**, which shows the message in whatever folder it's
 in, or says it's no longer on this device.
 
-The Files view browses JMAP and WebDAV storage, searches mail attachments, keeps
-files offline, and previews PDFs, images and text.
+Attachments that are PDFs, images or text open in a preview.
 
 Outlook sometimes sends a message's files packed in one `winmail.dat`
 attachment. Opening the message unpacks it, up to 16 MB in all, and lists the
 files inside in its place with their own names and types, so they open,
-preview, forward and show in the Files view like any other. A larger one says
+preview and forward like any other. A larger one says
 **Open to see the files inside** until you open it, and one with no files
 inside, such as one that only carries formatting, stays a file.
 
@@ -852,21 +824,17 @@ leave the ones you have as they are, add what's new to them, or import them
 again as copies. With an account's contacts open, new contacts go to its
 address book. **Export contacts…** saves every contact to one vCard file.
 
-To check for changes now on a phone, pull the calendar, your contacts or your
-files down from the top of the list. The calendar checks your calendars with
-their servers, the contacts check your address books, and the Files view lists
-its folder again. On the desktop, the refresh button beside the search field
-does this for contacts and files. On a phone it gives way to **Reload
-contacts** or **Refresh** at the end of the search field's menu.
+To check for changes now on a phone, pull the calendar or your contacts down
+from the top of the list. The calendar checks your calendars with their
+servers, and the contacts check your address books. On the desktop, the refresh
+button beside the search field does this for contacts. On a phone it gives way
+to **Reload contacts** at the end of the search field's menu.
 
-## Signatures and OpenPGP
+## Signatures
 
 The **Signatures** tab of an account's card in Settings → Accounts provides
 named signatures, separate new-message and reply defaults, and a composer
-signature selector, and its **OpenPGP** tab sets up message protection. Desktop
-OpenPGP/MIME signing and encryption use installed GnuPG 2.x with pinentry for
-private-key passphrases. Required encryption blocks delivery when recipient keys
-are missing or invalid; protected drafts remain local until Send.
+signature selector.
 
 Signatures are written in the composer, with the formatting, links and
 pictures a message can have. **Edit signature** and **New signature** open it
@@ -896,7 +864,7 @@ wide as they show. Nothing is loaded from the web when the signature is shown
 or sent, and CSS that would load something from the web, such as a background
 picture, is left out.
 
-S/MIME and mobile OpenPGP are not currently supported.
+OpenPGP and S/MIME are not supported.
 
 ## Automatic replies
 
@@ -945,15 +913,13 @@ highlight** takes a color off. New messages, replies and forwards start in the
 font and size set in Settings → General → Composing. **Remove formatting**
 returns the selection to that style and keeps its links and alignment. From
 the keyboard, Ctrl+Shift+L, Ctrl+Shift+E and Ctrl+Shift+R align paragraphs
-left, center and right, and Ctrl+\\ removes formatting (Command instead of
-Ctrl on a Mac).
+left, center and right, and Ctrl+\\ removes formatting.
 
 Text pasted from web pages, documents and other messages keeps the formatting
 the composer has: bold and the other marks, links, lists, quotes, headings,
 colors and highlights. Its usual font, size and color give way to the message's,
 as do backgrounds that only belonged to the page. Copying and pasting within a
-message keeps its formatting exactly. Ctrl+Shift+V (Command-Shift-V on a Mac),
-or **Paste as plain text** in the editor menu, pastes the text alone, in the
+message keeps its formatting exactly. Ctrl+Shift+V or **Paste as plain text** in the editor menu, pastes the text alone, in the
 style of the text around it. On phones, text pastes as plain text.
 
 **Insert image** in the toolbar puts pictures in the text at the cursor, and
@@ -1047,24 +1013,18 @@ one asks once to send it as it is.
 
 **Large files** go by link. In Settings → General → Composing, turn on a Gmail
 account's Google Drive or a Microsoft account's OneDrive, which asks the account
-to let the app reach the files it makes there, or connect a Nextcloud or
-ownCloud server, signed in to in the browser or with an app password. A Google
-app of your own needs the Google Drive API turned on in its Cloud project first.
-A message uses its account's Google Drive or OneDrive when that's on, and the
-server otherwise. Files too large for a message go up as they're added, as do
+to let the app reach the files it makes there. A Google app of your own needs
+the Google Drive API turned on in its Cloud project first. Files too large for a message go up as they're added, as do
 files shared with **Share files by link** beside **Attach files**, into a Mail
 attachments folder, and the message carries a block listing them above the
 signature, with their sizes and until when their links work, 30 days unless
-that's changed, or less where the server limits links. Google Drive links, and OneDrive ones without
-Microsoft 365, last until the file is deleted. A Nextcloud or ownCloud link can
-ask for a password, which the message leaves out for you to pass on another
-way. Sending waits for the uploads, removing a file before sending takes its
+that's changed, or less where the server limits links. Google Drive links, and
+OneDrive ones without Microsoft 365, last until the file is deleted. Sending waits for the uploads, removing a file before sending takes its
 upload back, and a draft keeps its links.
 
 ## Spell check
 
-Flectar Mail underlines misspelled words as you write. On Windows, macOS, iOS
-and Android it uses the system's own spell checker, and on Linux the Hunspell
+Flectar Mail underlines misspelled words as you write. On Windows, iOS and Android it uses the system's own spell checker, and on Linux the Hunspell
 dictionaries installed on your system, the ones other apps there use too.
 Right-click an underlined word for corrections, **Add to dictionary**, or
 **Ignore**, which accepts it in that message. With the keyboard, the menu key
@@ -1082,14 +1042,11 @@ Flectar Mail starts with the display language you chose in Settings, if any,
 and the languages your system is set to, and a word passes when any of the
 chosen languages has it, so mail in two languages needs no switching. On iOS it
 checks in the same display language and your preferred languages, from Settings
-under General, Language & Region, the same way. On macOS, the system picks the
-language of what you write from the ones set in System Settings, under
-Keyboard, Text Input. On Android, the spell checker chosen in Android's
+under General, Language & Region, the same way. On Android, the spell checker chosen in Android's
 settings checks, usually the keyboard's, in the language set there.
 
 Words you add go where the system keeps them, so other apps share them. On
-Windows that's the list in Windows Settings, and on macOS the dictionary
-**Learn Spelling** adds to. On Linux it's the lists GNOME apps use, in
+Windows that's the list in Windows Settings. On Linux it's the lists GNOME apps use, in
 `~/.config/enchant/<language>.dic`, and the Flatpak keeps its own. On iOS the
 system learns the word. On Android, **Add to dictionary** opens Android's own
 dialog for the personal dictionary, as its text fields do. Windows checks the
@@ -1099,20 +1056,19 @@ Flatpak, English comes with the runtime, and other languages come with the
 translations Flatpak installs for the languages your system uses.
 
 Checking keeps no dictionary in memory, and nothing is set up until you write.
-Windows and macOS check in a system process, and Android in the spell
+Windows checks in a system process, and Android in the spell
 checker's own process, usually the keyboard's. On Linux, the first time a
 dictionary is used, a short-lived Flectar Mail process indexes its words into
 the app's cache, and each check reads them from that file and lets go when it's
 done. Closing the last message lets go of the rest, except where the system
-keeps its spell checker in each app that has used it: on macOS about 0.4 MiB,
-and on iOS, which checks in the app, about 3 MiB for English and 4 MiB with
+keeps its spell checker in the app that has used it: on iOS about 3 MiB for English and 4 MiB with
 Spanish too in the iOS Simulator, until the app quits.
 
 ## Undo
 
 After you archive, delete, move or mark mail as spam, mark it as read or unread,
 or star it, a notice at the bottom of the window says what changed, with
-**Undo**. Undo, or Ctrl+Z (Command-Z on a Mac) while the notice shows, puts the
+**Undo**. Undo, or Ctrl+Z while the notice shows, puts the
 mail back as it was, also when the change already reached the server. Permanent
 deletion, labels, and moving or copying mail to another account can't be undone.
 
@@ -1130,7 +1086,7 @@ English ones always count.
 
 When you send a message, its composer closes and the message waits ten seconds
 before it leaves, while a notice at the bottom of the window says **Sending
-message…** with **Undo**. Undo, or Ctrl+Z (Command-Z on a Mac) while the notice
+message…** with **Undo**. Undo, or Ctrl+Z while the notice
 shows, takes the message back and opens it again as the draft it was,
 attachments included. Choose 5, 10, 20 or 30 seconds, or turn the delay off,
 with **Undo send** in Settings → General → Composing. With it off, the composer
@@ -1495,8 +1451,7 @@ C:\, and Flectar Mail copies the file into the draft at once. Later changes
 to the file don't change the draft. When you open the draft, you see its
 attachments. Examine them before you send the draft. Gmail and JMAP accounts
 keep drafts on the mail server too. Thus an agent's draft goes to the server
-with its attachments when the agent saves it, unless the account signs or
-encrypts its mail with OpenPGP.
+with its attachments when the agent saves it.
 
 Agents can't attach a link, a folder or a device, hidden files and the files
 in hidden folders, files in the folders where apps keep their settings, the
@@ -1528,7 +1483,7 @@ is immune to instructions hidden in mail, so give agents only what they need.
 
 ## Sync between devices
 
-Settings → Sync keeps your accounts, preferences, signatures, profiles,
+Settings → Sync keeps your accounts, preferences, signatures,
 templates and blocked senders the same on all your devices, through your own
 Google Drive. Messages, contacts and calendars never go there, nor do snoozes,
 reply reminders and scheduled messages, which name the mail they're about.
@@ -1552,7 +1507,7 @@ they are. When two devices change the same setting, the latest change wins.
 
 Each device keeps its own mail checking, how much mail history it downloads and
 what it downloads ahead of time, which folders of an IMAP account it syncs, its
-proxy and server timeout, its notifications and event reminders, and settings
+server timeout, its notifications and event reminders, and settings
 that belong to the device itself, such as reduced motion and text size.
 
 Accounts arrive with their passwords, so they work on a new device at once.
@@ -1585,8 +1540,7 @@ has been imported there, since mail kept only on a phone is easily lost.
 
 ## Storage and backups
 
-Settings → Storage shows how much space mail, attachments, offline files, and
-databases use on the device. From the same page, you can export verified database
+Settings → Storage shows how much space mail, attachments, and databases use on the device. From the same page, you can export verified database
 snapshots or transfer connected-account setup and preferences through a backup.
 Passwords and OAuth tokens stay in the system keyring, so a restored device asks
 you to sign in again.
@@ -1604,37 +1558,6 @@ can import.
   <source media="(prefers-color-scheme: light)" srcset="../resources/screenshots/desktop-storage-light.png">
   <img src="../resources/screenshots/desktop-storage-light.png" alt="Flectar Mail Storage settings with local usage, mail on this device, database snapshot, and account backup controls">
 </picture>
-
-## Network and proxies
-
-Settings → Network chooses how Flectar Mail reaches its servers. By default it
-follows the system's proxy settings. Mail servers then go through the system's
-SOCKS proxy, if one is set, and everything else through the system's web
-proxy. Web proxies often refuse connections to mail servers, so mail goes
-through one only when you enter it yourself.
-
-The system's settings are Internet Options on Windows, the network settings on
-macOS and iOS, the desktop's own settings on Linux (GNOME's, KDE's and others,
-read through the desktop portal) and the Wi-Fi settings on Android, with
-automatic proxy configuration scripts too. Proxy environment variables such as
-`https_proxy` and `ALL_PROXY` come first when they're set, so a program started
-with a proxy of its own keeps it.
-
-You can also turn proxies off, or enter one by hand. A SOCKS5 proxy also looks
-up the servers' names, so the network you're on doesn't see them. An HTTP
-proxy carries every connection through CONNECT tunnels. A proxy's password
-stays in the system keyring. Names and addresses you list skip the proxy, and
-servers on this computer, such as a mail bridge, never use it.
-
-Each account can follow the app's choice, connect without a proxy, or use a
-proxy of its own, which its calendars, contacts and files follow too. A shared
-mailbox you add starts with the choice of the Outlook account it opens with.
-
-With a proxy in use, every connection goes through it, from mail, calendars,
-contacts, files and signing in to pictures in messages, sender icons,
-translation and the update check. When the proxy can't be reached, or turns a
-connection down, Flectar Mail says so and doesn't connect without it. Proxy
-settings belong to the network a device is on, so backups leave them out.
 
 ## Importing accounts and mail
 
@@ -1679,7 +1602,7 @@ lightweight compared with WebView-based clients built with frameworks such as
 Tauri or Wails.
 
 A message's menu has **Show HTML source**, the message's HTML to copy into such
-a report, and **Show message source** (Ctrl+U, or Cmd+U on a Mac), the whole
+a report, and **Show message source** (Ctrl+U), the whole
 message as it arrived with every header field, as the server delivered it, to
 copy or save as a file. A conversation shows its newest message, and a long
 message shows its first 512 KB, with all of it in the saved file.

@@ -113,7 +113,6 @@ prepare() {
     --arg tab_strip default \
     --arg window_frame "" \
     --arg favicon_dir "$senders" \
-    --arg pdf_preview "$repo_dir/resources/screenshots/demo-pdf-preview.svg" \
     --argjson show_threads false \
     --argjson show_account_markers false \
     --argjson email "$email" \

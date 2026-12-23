@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Язык: Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Платформы: Windows, macOS, Linux, Android, iOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Платформы: Windows, Linux, Android, iOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-light.png">
-  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail в macOS с общей папкой входящих и просмотром письма">
+  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail с общей папкой входящих и просмотром письма">
 </picture>
 
 Flectar Mail — лёгкое нативное приложение для почты, календарей и контактов. Оно мгновенно запускается, быстро реагирует на действия и использует лишь небольшую часть памяти, необходимой обычному почтовому клиенту на веб-технологиях.
@@ -72,7 +72,7 @@ Flectar Mail — лёгкое нативное приложение для по�
 
 | Почтовый клиент | Интерфейс | Отображение писем | Платформы |
 | --- | --- | --- | --- |
-| **Flectar Mail** | Нативное приложение на Rust | Blitz, движок HTML/CSS на Rust; без WebView | Windows, macOS, Linux, Android, iOS (сторонняя установка) |
+| **Flectar Mail** | Нативное приложение на Rust | Blitz, движок HTML/CSS на Rust; без WebView | Windows, Linux, Android, iOS (сторонняя установка) |
 | Thunderbird | Настольное приложение на основе Gecko | Gecko | Windows, macOS, Linux, Android |
 | Outlook для Windows | Приложение Windows с веб-интерфейсом | Microsoft Edge WebView2 | Windows |
 | Spark | Приложение на Electron | Chromium | macOS, Windows, iOS, Android |
@@ -85,14 +85,14 @@ Flectar Mail — лёгкое нативное приложение для по�
 | --- | --- |
 | [Цепочки писем](../features.md#conversation-threads) | Ответы группируются в хронологическом порядке, поддерживается полная навигация с клавиатуры. Группировку можно отключить. |
 | [Вкладки](../features.md#tabs) | Вкладки как в браузере, которые помнят своё место; на компьютере — сочетания клавиш, на телефоне — переключатель вкладок. |
-| [Профили и цвета аккаунтов](../features.md#profiles-and-account-colors) | Аккаунты объединяются в профили, например «Работа» или «Личное», а каждое письмо помечается цветом. |
+| [Имена и цвета аккаунтов](../features.md#account-names-and-colors) | У каждого аккаунта есть имя и цвет, которым помечены его письма в общей папке входящих. |
 | [Оформление](../features.md#appearance) | Полный или минималистичный интерфейс, светлая или тёмная тема, цветовые палитры, аватары отправителей и цвет значка приложения. |
 | [Окно без рамки](../features.md#frameless-window) | Кнопки окна на панели инструментов с привычным поведением каждой платформы. |
-| [Календарь, контакты и файлы](../features.md#calendar-contacts-and-files) | Синхронизация CalDAV и CardDAV, файлы JMAP и WebDAV, поиск по вложениям, офлайн-файлы и предпросмотр. |
-| [Подписи и OpenPGP](../features.md#signatures-and-openpgp) | Именованные подписи, а также подписание и шифрование OpenPGP/MIME на компьютере через GnuPG. |
+| [Календарь и контакты](../features.md#calendar-and-contacts) | Синхронизация CalDAV, CardDAV и JMAP, поиск по вложениям и предпросмотр. |
+| [Подписи](../features.md#signatures) | Именованные подписи с форматированием и картинками для новых писем и ответов. |
 | [Хранилище и резервные копии](../features.md#storage-and-backups) | Занятое место по типам данных, снимки баз данных, резервные копии аккаунтов и правила удаления почты POP3 с сервера. |
 | [Импорт аккаунтов и почты](../features.md#importing-accounts-and-mail) | Thunderbird, K-9 Mail, mbox, `.eml`, `.msg` из Outlook, maildir, Apple Mail и ZIP-архивы. |
-| [Отображение HTML](../features.md#html-rendering) | HTML писем отображается движком Blitz на Rust — на CPU или GPU. |
+| [Отображение HTML](../features.md#html-rendering) | HTML писем отображается движком Blitz на Rust. |
 
 ### Полное и минималистичное рабочие пространства
 
@@ -123,37 +123,29 @@ Flectar Mail — лёгкое нативное приложение для по�
   </tbody>
 </table>
 
-### Вкладки, переписки и профили
+### Вкладки и переписки
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Вкладки</th>
-      <th width="33.33%">Переписка</th>
-      <th width="33.33%">Цвета профилей</th>
+      <th width="50%">Вкладки</th>
+      <th width="50%">Переписка</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-tabs-light.png">
           <img src="../../resources/screenshots/desktop-tabs-light.png" alt="Flectar Mail с вкладками переписок, календаря, контактов и файлов" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-thread-light.png">
           <img src="../../resources/screenshots/desktop-thread-light.png" alt="Переписка Flectar Mail с входящими письмами и ответами" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-profiles-light.png">
-          <img src="../../resources/screenshots/desktop-profiles-light.png" alt="Общая папка входящих Flectar Mail с фиолетовыми и оранжевыми метками профилей" width="100%">
         </picture>
       </td>
     </tr>
@@ -208,40 +200,30 @@ Flectar Mail — лёгкое нативное приложение для по�
 ### Окно без рамки
 
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux (GNOME)</th>
+      <th width="33.33%">Linux (KDE)</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/macos-light.png">
-          <img src="../../resources/screenshots/frameless/macos-light.png" alt="Окно Flectar Mail без рамки в macOS" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/windows-light.png">
           <img src="../../resources/screenshots/frameless/windows-light.png" alt="Окно Flectar Mail без рамки в Windows" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux (GNOME)</th>
-      <th width="50%">Linux (KDE)</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-gnome-light.png">
           <img src="../../resources/screenshots/frameless/linux-gnome-light.png" alt="Окно Flectar Mail без рамки в GNOME" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-kde-light.png">
@@ -252,37 +234,29 @@ Flectar Mail — лёгкое нативное приложение для по�
   </tbody>
 </table>
 
-### Календарь, контакты и файлы
+### Календарь и контакты
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Календарь</th>
-      <th width="33.33%">Контакты</th>
-      <th width="33.33%">Файлы (WebDAV/JMAP)</th>
+      <th width="50%">Календарь</th>
+      <th width="50%">Контакты</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-calendar-light.png">
           <img src="../../resources/screenshots/desktop-calendar-light.png" alt="Календарь Flectar Mail" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-contacts-light.png">
           <img src="../../resources/screenshots/desktop-contacts-light.png" alt="Контакты Flectar Mail" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-files-light.png">
-          <img src="../../resources/screenshots/desktop-files-light.png" alt="Файлы Flectar Mail" width="100%">
         </picture>
       </td>
     </tr>
@@ -300,7 +274,7 @@ Flectar Mail — лёгкое нативное приложение для по�
 > [!WARNING]
 > Отображение HTML-писем — пока самая экспериментальная часть Flectar Mail. Некоторые письма, особенно со сложной или необычной разметкой и CSS, могут отображаться некорректно.
 
-Flectar Mail отображает письма с помощью [Blitz](https://github.com/DioxusLabs/blitz) — движка HTML/CSS на Rust от команды Dioxus — вместо встроенного браузера или WebView. Если письмо отображается неправильно, [сообщите об этом](https://github.com/flectar/mail/issues). Подробнее о [движке и режимах CPU и GPU](../features.md#html-rendering).
+Flectar Mail отображает письма с помощью [Blitz](https://github.com/DioxusLabs/blitz) — движка HTML/CSS на Rust от команды Dioxus — вместо встроенного браузера или WebView. Если письмо отображается неправильно, [сообщите об этом](https://github.com/flectar/mail/issues). Подробнее о [движке](../features.md#html-rendering).
 
 ## 📥 Скачать Flectar Mail
 
@@ -317,10 +291,8 @@ Flectar Mail находится в разработке и пока не явл�
 | --- | --- | --- |
 | Linux x64 и arm64 | AppImage, `.deb` для Debian/Ubuntu, `.rpm` для Fedora/openSUSE/RHEL 10 или пакет Flatpak | Нужно хранилище ключей с поддержкой Secret Service. Пакет Flatpak — предварительная версия для ручной установки; во Flathub его пока нет. |
 | Windows x64 и arm64 | Установщик `.exe` или ZIP | Предварительные сборки без подписи |
-| macOS 14+ (Apple silicon или Intel) | DMG или ZIP приложения | Подпись ad hoc, без нотарификации |
 | Android 8.0+ (arm64) | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) или подписанный APK | Предварительные и стабильные выпуски, а также Google Play используют одну идентичность приложения. |
 | iOS 17+ (iPhone и iPad) | Неподписанный `.ipa` | Устанавливается через AltStore, SideStore или Sideloadly с вашим Apple ID. |
-| HarmonyOS и OpenHarmony | [Порт сообщества](../../platform/ohos/README.md) от [springmin](https://github.com/springmin) | Не входит в выпуски на GitHub; соберите его из исходного кода. |
 
 Начиная с 0.1.0-beta.2, загрузки с GitHub Releases и Google Play входят в Outlook и Microsoft 365 через собственную регистрацию приложения Microsoft от Flectar Mail. Microsoft ещё не подтвердила Flectar как издателя, поэтому страница входа помечает приложение как непроверенное, а для рабочей или учебной учётной записи сначала может понадобиться одобрение администратора, как объясняет [руководство по установке](../install.md#signing-in-to-gmail-and-outlook).
 

@@ -37,9 +37,7 @@ user, so run it only in a disposable container.
 The display and font libraries that Slint and winit load at runtime are
 required by soname, such as `libX11.so.6()(64bit)`, rather than by package
 name. Fedora calls the package `libX11` and openSUSE `libX11-6`, but both
-provide the soname, so one RPM resolves on either. Packages without a library
-to name, such as GnuPG (`gnupg2` on Fedora, `gpg2` on openSUSE), use a rich
-dependency that accepts either name.
+provide the soname, so one RPM resolves on either.
 
 The newest glibc symbol version the executable needs decides the oldest
 distribution it can install on. The Fedora 43 build currently needs glibc

@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Langage : Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Plateformes : Windows, macOS, Linux, Android, iOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Plateformes : Windows, Linux, Android, iOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-light.png">
-  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail sur macOS avec la boîte de réception unifiée et la vue du message">
+  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail avec la boîte de réception unifiée et la vue du message">
 </picture>
 
 Flectar Mail est une application native et légère pour vos e-mails, calendriers et contacts. Elle est conçue pour s’ouvrir instantanément, rester réactive et n’utiliser qu’une fraction de la mémoire d’un client de messagerie classique basé sur des technologies web.
@@ -72,7 +72,7 @@ Mesures effectuées sur Linux avec un compte IMAP (860 messages), la boîte de r
 
 | Client de messagerie | Interface | Rendu des e-mails | Plateformes |
 | --- | --- | --- | --- |
-| **Flectar Mail** | Application native en Rust | Blitz, un moteur HTML/CSS en Rust ; aucune WebView | Windows, macOS, Linux, Android, iOS (par sideloading) |
+| **Flectar Mail** | Application native en Rust | Blitz, un moteur HTML/CSS en Rust ; aucune WebView | Windows, Linux, Android, iOS (par sideloading) |
 | Thunderbird | Application de bureau basée sur Gecko | Gecko | Windows, macOS, Linux, Android |
 | Outlook pour Windows | Application Windows à interface web | Microsoft Edge WebView2 | Windows |
 | Spark | Application Electron | Chromium | macOS, Windows, iOS, Android |
@@ -85,14 +85,14 @@ Mesures effectuées sur Linux avec un compte IMAP (860 messages), la boîte de r
 | --- | --- |
 | [Fils de discussion](../features.md#conversation-threads) | Regroupe les réponses par ordre chronologique, avec une navigation complète au clavier. Vous pouvez désactiver ce regroupement. |
 | [Onglets](../features.md#tabs) | Des onglets comme dans un navigateur, qui retiennent où vous en étiez, avec des raccourcis sur ordinateur et un sélecteur d’onglets sur mobile. |
-| [Profils et couleurs des comptes](../features.md#profiles-and-account-colors) | Regroupe les comptes dans des profils, comme Travail ou Personnel, et attribue un code couleur à chaque message. |
+| [Noms et couleurs des comptes](../features.md#account-names-and-colors) | Donne à chaque compte un nom et une couleur, qui signale ses messages dans la boîte de réception unifiée. |
 | [Apparence](../features.md#appearance) | Disposition complète ou minimaliste, thème clair ou sombre, palettes de couleurs, avatars des expéditeurs et couleurs de l’icône de l’application. |
 | [Fenêtre sans bordure](../features.md#frameless-window) | Des contrôles de fenêtre dans la barre d’outils, qui conservent le comportement propre à chaque plateforme. |
-| [Calendrier, contacts et fichiers](../features.md#calendar-contacts-and-files) | Synchronisation CalDAV et CardDAV, fichiers JMAP et WebDAV, recherche dans les pièces jointes, fichiers hors ligne et aperçus. |
-| [Signatures et OpenPGP](../features.md#signatures-and-openpgp) | Signatures nommées, ainsi que signature et chiffrement OpenPGP/MIME sur ordinateur avec GnuPG. |
+| [Calendrier et contacts](../features.md#calendar-and-contacts) | Synchronisation CalDAV, CardDAV et JMAP, recherche dans les pièces jointes et aperçus. |
+| [Signatures](../features.md#signatures) | Signatures nommées, avec mise en forme et images, pour les nouveaux messages et les réponses. |
 | [Stockage et sauvegardes](../features.md#storage-and-backups) | Espace utilisé par type de données, instantanés des bases de données, sauvegardes des comptes et règles de suppression sur le serveur POP3. |
 | [Importation des comptes et des e-mails](../features.md#importing-accounts-and-mail) | Thunderbird, K-9 Mail, mbox, `.eml`, `.msg` d’Outlook, maildir, Apple Mail et archives ZIP. |
-| [Rendu HTML](../features.md#html-rendering) | Affiche le HTML des e-mails en Rust avec Blitz, sur le CPU ou le GPU. |
+| [Rendu HTML](../features.md#html-rendering) | Affiche le HTML des e-mails en Rust avec Blitz. |
 
 ### Espaces de travail complet et minimaliste
 
@@ -123,37 +123,29 @@ Mesures effectuées sur Linux avec un compte IMAP (860 messages), la boîte de r
   </tbody>
 </table>
 
-### Onglets, conversations et profils
+### Onglets et conversations
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Onglets</th>
-      <th width="33.33%">Conversation</th>
-      <th width="33.33%">Couleurs des profils</th>
+      <th width="50%">Onglets</th>
+      <th width="50%">Conversation</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-tabs-light.png">
           <img src="../../resources/screenshots/desktop-tabs-light.png" alt="Flectar Mail avec des onglets pour plusieurs conversations, le calendrier, les contacts et les fichiers" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-thread-light.png">
           <img src="../../resources/screenshots/desktop-thread-light.png" alt="Conversation Flectar Mail avec les messages reçus et les réponses" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-profiles-light.png">
-          <img src="../../resources/screenshots/desktop-profiles-light.png" alt="Boîte de réception unifiée de Flectar Mail avec des repères de profil violets et orange" width="100%">
         </picture>
       </td>
     </tr>
@@ -208,40 +200,30 @@ Mesures effectuées sur Linux avec un compte IMAP (860 messages), la boîte de r
 ### Fenêtre sans bordure
 
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux (GNOME)</th>
+      <th width="33.33%">Linux (KDE)</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/macos-light.png">
-          <img src="../../resources/screenshots/frameless/macos-light.png" alt="Fenêtre sans bordure de Flectar Mail sur macOS" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/windows-light.png">
           <img src="../../resources/screenshots/frameless/windows-light.png" alt="Fenêtre sans bordure de Flectar Mail sur Windows" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux (GNOME)</th>
-      <th width="50%">Linux (KDE)</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-gnome-light.png">
           <img src="../../resources/screenshots/frameless/linux-gnome-light.png" alt="Fenêtre sans bordure de Flectar Mail sur GNOME" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-kde-light.png">
@@ -252,37 +234,29 @@ Mesures effectuées sur Linux avec un compte IMAP (860 messages), la boîte de r
   </tbody>
 </table>
 
-### Calendrier, contacts et fichiers
+### Calendrier et contacts
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Calendrier</th>
-      <th width="33.33%">Contacts</th>
-      <th width="33.33%">Fichiers (WebDAV/JMAP)</th>
+      <th width="50%">Calendrier</th>
+      <th width="50%">Contacts</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-calendar-light.png">
           <img src="../../resources/screenshots/desktop-calendar-light.png" alt="Calendrier de Flectar Mail" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-contacts-light.png">
           <img src="../../resources/screenshots/desktop-contacts-light.png" alt="Contacts de Flectar Mail" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-files-light.png">
-          <img src="../../resources/screenshots/desktop-files-light.png" alt="Fichiers de Flectar Mail" width="100%">
         </picture>
       </td>
     </tr>
@@ -300,7 +274,7 @@ Mesures effectuées sur Linux avec un compte IMAP (860 messages), la boîte de r
 > [!WARNING]
 > Le rendu des e-mails HTML est actuellement la partie la plus expérimentale de Flectar Mail. Certains messages, notamment ceux dont le balisage et le CSS sont complexes ou inhabituels, peuvent encore s’afficher incorrectement.
 
-Flectar Mail affiche les e-mails avec [Blitz](https://github.com/DioxusLabs/blitz), un moteur HTML/CSS en Rust de l’équipe Dioxus, plutôt qu’en intégrant un navigateur ou une WebView. Si un message s’affiche incorrectement, [signalez-le](https://github.com/flectar/mail/issues). En savoir plus sur [le moteur de rendu et les options CPU et GPU](../features.md#html-rendering).
+Flectar Mail affiche les e-mails avec [Blitz](https://github.com/DioxusLabs/blitz), un moteur HTML/CSS en Rust de l’équipe Dioxus, plutôt qu’en intégrant un navigateur ou une WebView. Si un message s’affiche incorrectement, [signalez-le](https://github.com/flectar/mail/issues). En savoir plus sur [le moteur de rendu](../features.md#html-rendering).
 
 ## 📥 Obtenir Flectar Mail
 
@@ -317,10 +291,8 @@ Flectar Mail est en cours de développement et n’est pas encore stable. Les ve
 | --- | --- | --- |
 | Linux x64 et arm64 | AppImage, `.deb` pour Debian/Ubuntu, `.rpm` pour Fedora/openSUSE/RHEL 10 ou paquet Flatpak | Nécessite un trousseau compatible Secret Service. Le Flatpak est une version de test à installer manuellement, pas encore disponible sur Flathub. |
 | Windows x64 et arm64 | Installateur `.exe` ou ZIP | Préversions non signées |
-| macOS 14+ (Apple silicon ou Intel) | DMG ou ZIP de l’application | Préversions avec signature ad hoc, non notariées |
 | Android 8.0+ (arm64) | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) ou APK signé | Préversions, versions stables et Google Play partagent une même identité d’application. |
 | iOS 17+ (iPhone et iPad) | `.ipa` non signé | À installer avec AltStore, SideStore ou Sideloadly et votre identifiant Apple. |
-| HarmonyOS et OpenHarmony | [Portage communautaire](../../platform/ohos/README.md) par [springmin](https://github.com/springmin) | Ne fait pas partie des publications GitHub ; à compiler à partir des sources. |
 
 À partir de la 0.1.0-beta.2, les téléchargements de GitHub Releases et de Google Play se connectent à Outlook et à Microsoft 365 avec l’inscription d’application Microsoft propre à Flectar Mail. Microsoft n’a pas encore vérifié Flectar en tant qu’éditeur, si bien que sa page de connexion signale l’application comme non vérifiée, et un compte professionnel ou scolaire peut d’abord nécessiter l’approbation d’un administrateur, comme l’explique le [guide d’installation](../install.md#signing-in-to-gmail-and-outlook).
 

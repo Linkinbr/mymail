@@ -27,14 +27,14 @@
   </p>
   <p>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Lenguaje: Rust 1.95+"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Plataformas: Windows, macOS, Linux, Android, iOS">
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Plataformas: Windows, Linux, Android, iOS">
   </p>
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-light.png">
-  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail en macOS con la bandeja de entrada unificada y la vista de mensajes">
+  <img src="../../resources/screenshots/desktop-light.png" alt="Flectar Mail con la bandeja de entrada unificada y la vista de mensajes">
 </picture>
 
 Flectar Mail es una aplicación nativa y ligera para tu correo, calendarios y
@@ -83,7 +83,7 @@ sistema. Consulta [cómo lo medimos y cómo comprobarlo por tu cuenta](../perfor
 
 | Cliente de correo | Interfaz | Renderiza el correo con | Plataformas |
 | --- | --- | --- | --- |
-| **Flectar Mail** | Aplicación nativa en Rust | Blitz, un renderizador HTML/CSS en Rust; sin WebView | Windows, macOS, Linux, Android, iOS (mediante sideloading) |
+| **Flectar Mail** | Aplicación nativa en Rust | Blitz, un renderizador HTML/CSS en Rust; sin WebView | Windows, Linux, Android, iOS (mediante sideloading) |
 | Thunderbird | Aplicación de escritorio basada en Gecko | Gecko | Windows, macOS, Linux, Android |
 | Outlook para Windows | Aplicación de Windows con interfaz web | Microsoft Edge WebView2 | Windows |
 | Spark | Aplicación Electron | Chromium | macOS, Windows, iOS, Android |
@@ -96,14 +96,14 @@ sistema. Consulta [cómo lo medimos y cómo comprobarlo por tu cuenta](../perfor
 | --- | --- |
 | [Conversaciones](../features.md#conversation-threads) | Agrupa las respuestas en orden cronológico, con navegación completa por teclado. Puedes desactivar esta función. |
 | [Pestañas](../features.md#tabs) | Pestañas como las de un navegador que recuerdan dónde estabas, con atajos en el escritorio y un selector de pestañas en el móvil. |
-| [Perfiles y colores de cuenta](../features.md#profiles-and-account-colors) | Agrupa las cuentas en perfiles, como Trabajo o Personal, e identifica cada mensaje con un color. |
+| [Nombres y colores de cuenta](../features.md#account-names-and-colors) | Da a cada cuenta un nombre y un color, que identifica sus mensajes en la bandeja unificada. |
 | [Apariencia](../features.md#appearance) | Vista completa o minimalista, tema claro u oscuro, paletas de colores, avatares de los remitentes y colores del icono de la aplicación. |
 | [Ventana sin marco](../features.md#frameless-window) | Controles de ventana en la barra de herramientas que conservan el comportamiento de cada plataforma. |
-| [Calendario, contactos y archivos](../features.md#calendar-contacts-and-files) | Sincronización CalDAV y CardDAV, archivos JMAP y WebDAV, búsqueda de adjuntos, archivos sin conexión y vistas previas. |
-| [Firmas y OpenPGP](../features.md#signatures-and-openpgp) | Firmas con nombre, además de firma y cifrado OpenPGP/MIME en el escritorio mediante GnuPG. |
+| [Calendario y contactos](../features.md#calendar-and-contacts) | Sincronización CalDAV, CardDAV y JMAP, búsqueda de adjuntos y vistas previas. |
+| [Firmas](../features.md#signatures) | Firmas con nombre, formato e imágenes, para mensajes nuevos y respuestas. |
 | [Almacenamiento y copias de seguridad](../features.md#storage-and-backups) | Espacio ocupado por tipo, instantáneas de las bases de datos, copias de seguridad de cuentas y reglas para eliminar del servidor el correo POP3. |
 | [Importación de cuentas y correo](../features.md#importing-accounts-and-mail) | Thunderbird, K-9 Mail, mbox, `.eml`, `.msg` de Outlook, maildir, Apple Mail y archivos ZIP. |
-| [Renderizado HTML](../features.md#html-rendering) | El HTML del correo se renderiza en Rust con Blitz, por CPU o por GPU. |
+| [Renderizado HTML](../features.md#html-rendering) | El HTML del correo se renderiza en Rust con Blitz. |
 
 ### Vistas completa y minimalista
 
@@ -134,37 +134,29 @@ sistema. Consulta [cómo lo medimos y cómo comprobarlo por tu cuenta](../perfor
   </tbody>
 </table>
 
-### Pestañas, conversaciones y perfiles
+### Pestañas y conversaciones
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Pestañas</th>
-      <th width="33.33%">Conversación</th>
-      <th width="33.33%">Colores de perfil</th>
+      <th width="50%">Pestañas</th>
+      <th width="50%">Conversación</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-tabs-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-tabs-light.png">
           <img src="../../resources/screenshots/desktop-tabs-light.png" alt="Flectar Mail con pestañas para varias conversaciones, el calendario, los contactos y los archivos" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-thread-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-thread-light.png">
           <img src="../../resources/screenshots/desktop-thread-light.png" alt="Conversación de Flectar Mail con mensajes recibidos y respuestas" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-profiles-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-profiles-light.png">
-          <img src="../../resources/screenshots/desktop-profiles-light.png" alt="Bandeja de entrada unificada de Flectar Mail con indicadores de perfil morados y naranjas" width="100%">
         </picture>
       </td>
     </tr>
@@ -219,40 +211,30 @@ sistema. Consulta [cómo lo medimos y cómo comprobarlo por tu cuenta](../perfor
 ### Ventana sin marco
 
 <table>
+  <thead>
+    <tr>
+      <th width="33.33%">Windows</th>
+      <th width="33.33%">Linux (GNOME)</th>
+      <th width="33.33%">Linux (KDE)</th>
+    </tr>
+  </thead>
   <tbody>
     <tr>
-      <th width="50%">macOS</th>
-      <th width="50%">Windows</th>
-    </tr>
-    <tr>
-      <td width="50%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/macos-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/macos-light.png">
-          <img src="../../resources/screenshots/frameless/macos-light.png" alt="Ventana sin marco de Flectar Mail en macOS" width="100%">
-        </picture>
-      </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/windows-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/windows-light.png">
           <img src="../../resources/screenshots/frameless/windows-light.png" alt="Ventana sin marco de Flectar Mail en Windows" width="100%">
         </picture>
       </td>
-    </tr>
-    <tr>
-      <th width="50%">Linux (GNOME)</th>
-      <th width="50%">Linux (KDE)</th>
-    </tr>
-    <tr>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-gnome-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-gnome-light.png">
           <img src="../../resources/screenshots/frameless/linux-gnome-light.png" alt="Ventana sin marco de Flectar Mail en GNOME" width="100%">
         </picture>
       </td>
-      <td width="50%">
+      <td width="33.33%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/frameless/linux-kde-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/frameless/linux-kde-light.png">
@@ -263,37 +245,29 @@ sistema. Consulta [cómo lo medimos y cómo comprobarlo por tu cuenta](../perfor
   </tbody>
 </table>
 
-### Calendario, contactos y archivos
+### Calendario y contactos
 
 <table>
   <thead>
     <tr>
-      <th width="33.33%">Calendario</th>
-      <th width="33.33%">Contactos</th>
-      <th width="33.33%">Archivos (WebDAV/JMAP)</th>
+      <th width="50%">Calendario</th>
+      <th width="50%">Contactos</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-calendar-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-calendar-light.png">
           <img src="../../resources/screenshots/desktop-calendar-light.png" alt="Calendario de Flectar Mail" width="100%">
         </picture>
       </td>
-      <td width="33.33%">
+      <td width="50%">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-contacts-dark.png">
           <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-contacts-light.png">
           <img src="../../resources/screenshots/desktop-contacts-light.png" alt="Contactos de Flectar Mail" width="100%">
-        </picture>
-      </td>
-      <td width="33.33%">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/desktop-files-dark.png">
-          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/desktop-files-light.png">
-          <img src="../../resources/screenshots/desktop-files-light.png" alt="Archivos de Flectar Mail" width="100%">
         </picture>
       </td>
     </tr>
@@ -317,7 +291,7 @@ Flectar Mail renderiza el correo con [Blitz](https://github.com/DioxusLabs/blitz
 un renderizador HTML/CSS en Rust del equipo de Dioxus, en lugar de integrar un
 navegador o una WebView. Si un mensaje se muestra de forma incorrecta,
 [informa del problema](https://github.com/flectar/mail/issues). Más información
-sobre [el renderizador y las opciones de CPU y GPU](../features.md#html-rendering).
+sobre [el renderizador](../features.md#html-rendering).
 
 ## 📥 Consigue Flectar Mail
 
@@ -342,10 +316,8 @@ se publican en [GitHub Releases](https://github.com/flectar/mail/releases/latest
 | --- | --- | --- |
 | Linux x64 y arm64 | AppImage, `.deb` para Debian/Ubuntu, `.rpm` para Fedora/openSUSE/RHEL 10 o un paquete Flatpak | Necesita un llavero compatible con Secret Service. El Flatpak es una versión de prueba para instalar manualmente y todavía no está en Flathub. |
 | Windows x64 y arm64 | Instalador `.exe` o ZIP | Versiones de prueba sin firmar |
-| macOS 14+ (Apple silicon o Intel) | DMG o ZIP de la aplicación | Firma ad hoc, sin notarizar |
 | Android 8.0+ (arm64) | [Google Play](https://play.google.com/store/apps/details?id=com.flectar.mail) o APK firmado | Las versiones de prueba, las estables y Google Play comparten una misma identidad de aplicación. |
 | iOS 17+ (iPhone y iPad) | `.ipa` sin firmar | Se instala con AltStore, SideStore o Sideloadly usando tu ID de Apple. |
-| HarmonyOS y OpenHarmony | [Adaptación comunitaria](../../platform/ohos/README.md) de [springmin](https://github.com/springmin) | No forma parte de las publicaciones de GitHub; compílala desde el código fuente. |
 
 A partir de 0.1.0-beta.2, las descargas de GitHub Releases y Google Play
 inician sesión en Outlook y Microsoft 365 con el registro de aplicación de

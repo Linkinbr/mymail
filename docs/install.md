@@ -71,23 +71,15 @@ Drive, and signs in with the same Google app keys as Gmail. If you have none:
 Google shows a warning that it hasn't verified the app when the project also
 asks for Gmail. It's your own project, so choose **Advanced** and go on.
 
-## Windows and macOS
+## Windows
 
-Windows previews are unsigned; macOS previews are ad-hoc signed and not
-notarized, so operating-system security prompts are expected. Install updates
-manually. On macOS, move Flectar Mail to the Applications folder and open it
-from there: macOS may not show notifications from a copy anywhere else, such as
-one in a temporary folder.
+Windows previews are unsigned, so operating-system security prompts are
+expected. Install updates manually.
 
 Windows downloads come in x64 and arm64 builds. A Windows on Arm PC can run
 the x64 build through emulation, but the arm64 build runs natively. The
 [Microsoft Store package](microsoft-store.md) is built with every release and
 is not published in the Store yet.
-
-On macOS, the PDF preview runs in a sandbox that can't read the installed
-fonts. PDFs that don't embed their fonts are drawn with built-in fonts
-instead, and Chinese, Japanese or Korean text in such fonts doesn't show in
-the preview.
 
 ## Linux
 
@@ -308,12 +300,6 @@ Microsoft app registration. Gmail needs your own key in **Sign-in settings**,
 and keys there must be iOS registrations, either a Google OAuth client of type
 iOS or a Microsoft app registration with the iOS / macOS platform and the
 redirect `msauth.com.flectar.mail://auth`.
-
-## HarmonyOS and OpenHarmony
-
-HarmonyOS and OpenHarmony have a community port maintained by
-[springmin](https://github.com/springmin). It isn't part of GitHub releases;
-see [platform/ohos](../platform/ohos/README.md) to build it.
 
 ## Building from source
 

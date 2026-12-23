@@ -192,19 +192,12 @@ buffers and trims its working set, so Task Manager then shows the background
 figure. Commit size counts all the private memory the app has committed,
 whether or not it is in RAM at that moment, so it doesn't drop after a trim.
 
-### macOS
-
-Activity Monitor's **Memory** column shows the physical footprint, which also
-counts window surfaces held for the display, so it reads higher on Retina
-screens. `footprint <pid>` or `vmmap --summary <pid>` gives the breakdown.
-
 ## Test setup
 
 - **Flectar Mail:** CI AppImages with the default CPU renderer. "After" is
   `main` at 51c6aed with #191, #192, #194 and #195 merged; "before" is 81d125b,
   the same code as `main` before them. The 24 November figures are `main` at
-  791cf6b and the 11 December figures `main` at 8ed2e99. The optional GPU
-  renderer uses more memory and isn't covered here.
+  791cf6b and the 11 December figures `main` at 8ed2e99.
 - **Other clients:** the versions and builds listed under Results.
 - **System:** Debian 13, Linux 6.12, x86-64. Xvfb at 1920 × 1080 with
   Openbox, and every window at 1320 × 800 and scale 1. The scale-2 runs used a

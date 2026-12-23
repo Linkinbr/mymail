@@ -13,7 +13,6 @@ def event_defaults:
 | .screenshot_theme_preset = $theme_preset
 | .active_view = $shown_view
 | .settings_return_view = $active_view
-| .FilesUi["preview-image"] = $pdf_preview
 # The app always has at least one tab; show the same strip as the frameless
 # screenshots: the current view, a background conversation and the calendar.
 # The tabs showcase adds more conversations and every other workspace.
@@ -22,8 +21,7 @@ def event_defaults:
     {"id": 2, "workspace": "mail", "title": .emails[1].subject, "active": false},
     {"id": 3, "workspace": "mail", "title": .emails[2].subject, "active": false},
     {"id": 4, "workspace": "calendar", "title": "", "active": false},
-    {"id": 5, "workspace": "contacts", "title": "", "active": false},
-    {"id": 6, "workspace": "files", "title": "", "active": false}
+    {"id": 5, "workspace": "contacts", "title": "", "active": false}
   ] else [
     {"id": 1, "workspace": $shown_view, "title": "", "active": true},
     {"id": 2, "workspace": "mail", "title": .emails[1].subject, "active": false},
@@ -42,14 +40,13 @@ def event_defaults:
 | .show_account_markers = $show_account_markers
 | .storage_loading = false
 | .storage_loaded = true
-| .storage_total = "18.42 GB"
+| .storage_total = "16.66 GB"
 | .storage_error = ""
 | .storage_usage = [
-    {"kind": "mail", "size": "9.84 GB", "fraction": 0.5342, "offset": 0, "color": "#3b82f6"},
-    {"kind": "attachments", "size": "5.21 GB", "fraction": 0.2828, "offset": 0.5342, "color": "#f59e0b"},
-    {"kind": "files", "size": "1.76 GB", "fraction": 0.0955, "offset": 0.817, "color": "#22c55e"},
-    {"kind": "databases", "size": "1.34 GB", "fraction": 0.0727, "offset": 0.9125, "color": "#a855f7"},
-    {"kind": "other", "size": "279.6 MB", "fraction": 0.0148, "offset": 0.9852, "color": "#94a3b8"}
+    {"kind": "mail", "size": "9.84 GB", "fraction": 0.5906, "offset": 0, "color": "#3b82f6"},
+    {"kind": "attachments", "size": "5.21 GB", "fraction": 0.3127, "offset": 0.5906, "color": "#f59e0b"},
+    {"kind": "databases", "size": "1.34 GB", "fraction": 0.0804, "offset": 0.9033, "color": "#a855f7"},
+    {"kind": "other", "size": "279.6 MB", "fraction": 0.0163, "offset": 0.9837, "color": "#94a3b8"}
   ]
 # The reader's rendering of demo-email.html for this preset and scheme.
 | if $email == null then . else . + $email end

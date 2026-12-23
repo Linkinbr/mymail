@@ -36,9 +36,6 @@
     "book.svg": {
       "source": "book-open-text"
     },
-    "bot.svg": {
-      "source": "bot"
-    },
     "browser.svg": {
       "source": "app-window"
     },
@@ -111,9 +108,6 @@
     "file-directory.svg": {
       "source": "folder"
     },
-    "files.svg": {
-      "source": "files"
-    },
     "filter.svg": {
       "source": "filter"
     },
@@ -131,9 +125,6 @@
     },
     "gear.svg": {
       "source": "settings"
-    },
-    "globe.svg": {
-      "source": "globe"
     },
     "grip-vertical.svg": {
       "source": "grip-vertical"
@@ -234,9 +225,6 @@
     "search.svg": {
       "source": "search"
     },
-    "share.svg": {
-      "source": "share-2"
-    },
     "shield.svg": {
       "source": "shield"
     },
@@ -272,9 +260,6 @@
     },
     "undo.svg": {
       "source": "undo-2"
-    },
-    "upload.svg": {
-      "source": "upload"
     },
     "x.svg": {
       "source": "x"
@@ -467,10 +452,6 @@
       "path": "sources/file-text.svg",
       "sha256": "829ab7c924368e95a4aae152f89da49dde06ec209f4d598810c92c6908f87be8"
     },
-    "files": {
-      "path": "sources/files.svg",
-      "sha256": "3bcbdc614ed3ba9615417dc5bfc5f61b8744e3cd246666255810527245453f75"
-    },
     "filter": {
       "path": "sources/filter.svg",
       "sha256": "63289de0c724e33bca5e72d5374c362c387b02f0034a4f43d236fc6891d966d0"
@@ -498,10 +479,6 @@
     "forward": {
       "path": "sources/forward.svg",
       "sha256": "ea4c6a34e7af10eed97a004a490a347436680a0c41e339c60f6b9baa1bb5a431"
-    },
-    "globe": {
-      "path": "sources/globe.svg",
-      "sha256": "73213c861a1fa5edc0619b20c4cc379ab026f7bdbe05583fdb5dcdfd5af61bdb"
     },
     "grip-vertical": {
       "path": "sources/grip-vertical.svg",
@@ -663,10 +640,6 @@
       "path": "sources/settings.svg",
       "sha256": "0ada2477cd92fa2c451d2a776efdd9f61206d2b30bf982b4f92980db709bd4b1"
     },
-    "share-2": {
-      "path": "sources/share-2.svg",
-      "sha256": "79044911436f7f4ce4741ad86a207cdd8407ad4763a5e41df170edc2a73ae4ae"
-    },
     "shield": {
       "path": "sources/shield.svg",
       "sha256": "f2fd5ad159c52fe8e17b28b535ae1e74b4ef4a637c4fe12112235dc64528460f"
@@ -722,10 +695,6 @@
     "undo-2": {
       "path": "sources/undo-2.svg",
       "sha256": "a40327130a33d779512796125b90386ee78374ff01f4c227af6b41a15fc39aea"
-    },
-    "upload": {
-      "path": "sources/upload.svg",
-      "sha256": "48665b5a82c5952add7ca835810e261bad427faeb1b0179f090a52082bf6a852"
     },
     "user-plus": {
       "path": "sources/user-plus.svg",

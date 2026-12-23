@@ -582,7 +582,6 @@ jobs:
           flatpak run --command=sh --env=EXPECTED_VERSION="$EXPECTED_VERSION" com.flectar.mail -c '
             test -x /app/bin/flectar-mail
             test -f /app/lib/flectar-mail/libpdfium.so
-            test -x /usr/bin/gpg
             test -f /app/share/applications/com.flectar.mail.desktop
             test -f /app/share/metainfo/com.flectar.mail.metainfo.xml
             ! grep -q X-AppImage /app/share/applications/com.flectar.mail.desktop

@@ -41,11 +41,6 @@ def build(sources):
     # The note stands on the page's corner, so it stays solid in front.
     music = over(page, group(line(p("file-music", 2)), solid(p("file-music", 3), OUTLINE_WIDTH)))
 
-    # Close the hidden rear page. Front path ends join across its folded corner;
-    # retain the original fold curve and translate file's seam by one unit.
-    back_page = solid(p("files", 2, append="V7Z"))
-    front_page = cut(group(solid(p("files", 0, append="Z")), solid(p("files", 1))),
-                     line(p("file", 1, attrs={"transform": "translate(1 0)"}), 1.5))
     # Folder-open combines both sides in one open path. Split at the front's
     # bottom-left corner. Continue from that same point for the rear panel;
     # a closed-folder substitute is wider and leaves a stray lower-right sliver.
@@ -156,8 +151,6 @@ def build(sources):
             "Solid page; fold and text line cutouts."),
         "file-video": Recipe("file-play", typed_page("file-play", solid(p("file-play", 2))),
             "Solid page; fold and play triangle cutouts."),
-        "files": Recipe("files", over(back_page, front_page),
-            "Two solid pages in original order; separation and fold cutout."),
         "folder-open": Recipe("folder-open", over(open_back, open_front),
             "Separate front and rear panels from the same original open-folder contour."),
         "folders": Recipe("folders", over(
@@ -167,8 +160,6 @@ def build(sources):
             "Solid head; original eyes become cutouts; antenna and ears stay lines."),
         "gear": Recipe("settings", cut(solid(p("settings", 0)), solid(p("settings", 1))),
             "Solid gear; central hole."),
-        "globe": Recipe("globe", cut(solid(p("globe", 0)), line(p("globe", 1)), line(p("globe", 2))),
-            "Solid globe; meridians and equator cutouts."),
         "inbox": Recipe("inbox", cut(solid(p("inbox", 1)), line(p("inbox", 0), 1.8)),
             "Solid tray; original lip becomes a cutout."),
         "inbox-flectar": Recipe(None, inbox_flectar,
