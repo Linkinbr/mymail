@@ -165,7 +165,12 @@ pub fn platform_google_marker(scopes: &[&str]) -> std::result::Result<String, &'
 /// refresh token: it names no account and works only where it was made.
 pub(crate) fn is_platform_managed(bundle: &str) -> bool {
     serde_json::from_str::<OAuthCredentialBundle>(bundle)
-        .is_ok_and(|bundle| bundle.refresh_token.starts_with(PLATFORM_GOOGLE_PREFIX))
+        .is_ok_and(|bundle| is_platform_marker(&bundle.refresh_token))
+}
+
+/// Whether `refresh_token` stands for a sign-in Play services holds.
+pub(crate) fn is_platform_marker(refresh_token: &str) -> bool {
+    refresh_token.starts_with(PLATFORM_GOOGLE_PREFIX)
 }
 
 fn platform_google_scopes(marker: &str) -> Option<Vec<String>> {
@@ -682,6 +687,45 @@ pub async fn post_form(owner: Owner, url: &str, form: &[(String, String)]) -> Re
         ));
     }
     Ok(body)
+}
+
+/// An access token that isn't an account's, and when to renew it.
+pub(crate) struct RefreshedToken {
+    pub access_token: String,
+    pub expires_at_ms: i64,
+}
+
+impl RefreshedToken {
+    pub(crate) fn new(access_token: String, expires_in: Option<i64>) -> Self {
+        Self {
+            access_token,
+            expires_at_ms: token_expiry_ms(expires_in),
+        }
+    }
+}
+
+/// Renew a Google sign-in the app keeps apart from the accounts', at
+/// `token_url`. Google keeps the refresh token as it is.
+pub(crate) async fn refresh_google(
+    owner: Owner,
+    token_url: &str,
+    refresh_token: &str,
+    client_id: &str,
+    client_secret: Option<&str>,
+) -> Result<RefreshedToken> {
+    let mut form = vec![
+        ("grant_type".to_string(), "refresh_token".to_string()),
+        ("refresh_token".to_string(), refresh_token.to_owned()),
+        ("client_id".to_string(), client_id.to_owned()),
+    ];
+    if let Some(secret) = client_secret {
+        form.push(("client_secret".to_string(), secret.to_owned()));
+    }
+    let body = post_form(owner, token_url, &form).await?;
+    let token: TokenResponse =
+        serde_json::from_str(&body).map_err(|_| refresh_response_error(&body, false))?;
+    validate_token_fields(&token.access_token, token.expires_in, None)?;
+    Ok(RefreshedToken::new(token.access_token, token.expires_in))
 }
 
 fn refresh_response_error(body: &str, scoped: bool) -> CoreError {

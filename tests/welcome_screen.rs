@@ -71,7 +71,7 @@ fn press(app: &AppWindow, label: &str) {
 
 const FORM: &str = "Connect a mail account";
 const OTHER_PROVIDER: &str = "Connect another provider";
-const JOIN: &str = "Connect this device";
+const SYNC: &str = "Connect Google Drive";
 
 /// On a phone, Back closes the account form, which keeps its place while the
 /// account connects, and then lets the app go (#956).
@@ -118,9 +118,30 @@ fn desktop_back_closes_the_account_form_but_the_close_button_does_not() {
     app.hide().unwrap();
 }
 
+/// Opens and closes the Sync dialog as the app does, with the app keys Google
+/// sign-ins need. Counts how often it closed.
+fn answer_sync(app: &AppWindow) -> Rc<Cell<i32>> {
+    app.set_google_oauth_available(true);
+    let sync = app.global::<SyncUi>();
+    let weak = app.as_weak();
+    sync.on_connect(move || {
+        weak.unwrap()
+            .global::<SyncUi>()
+            .set_dialog("connect".into());
+    });
+    let dismissed = Rc::new(Cell::new(0));
+    let count = dismissed.clone();
+    let weak = app.as_weak();
+    sync.on_dismiss(move || {
+        count.set(count.get() + 1);
+        weak.unwrap().global::<SyncUi>().set_dialog("".into());
+    });
+    dismissed
+}
+
 /// On a phone, Back closes Sign-in settings, which stay open while the keys
-/// save, as they do for Escape, and the dialog that joins a sync, which stops
-/// the pairing as its Cancel button does.
+/// save, as they do for Escape, and the Sync dialog, which stops the sign-in
+/// as its Cancel button does.
 #[test]
 fn phone_back_closes_the_welcome_screens_dialogs() {
     let (app, draw) = welcome(390, 844);
@@ -139,17 +160,15 @@ fn phone_back_closes_the_welcome_screens_dialogs() {
     draw();
 
     let sync = app.global::<SyncUi>();
-    let cancelled = Rc::new(Cell::new(0));
-    let count = cancelled.clone();
-    sync.on_cancel_pairing(move || count.set(count.get() + 1));
-    press(&app, "Enter code");
+    let dismissed = answer_sync(&app);
+    press(&app, "Restore from Google Drive");
     draw();
-    assert!(shown(&app, JOIN).is_some());
+    assert!(shown(&app, SYNC).is_some());
     assert!(app.invoke_navigate_back());
     draw();
-    assert!(shown(&app, JOIN).is_none());
+    assert!(shown(&app, SYNC).is_none());
     assert!(sync.get_dialog().is_empty());
-    assert_eq!(cancelled.get(), 1, "closing stops the pairing");
+    assert_eq!(dismissed.get(), 1, "closing stops the sign-in");
     assert!(
         !app.invoke_navigate_back(),
         "the welcome page lets the app go"
@@ -162,16 +181,17 @@ fn phone_back_closes_the_welcome_screens_dialogs() {
 #[test]
 fn desktop_close_button_closes_the_welcome_screens_dialogs_first() {
     let (app, draw) = welcome(1320, 800);
+    answer_sync(&app);
     press(&app, "Sign-in settings");
     draw();
     assert!(app.invoke_system_back_requested());
     assert!(!app.get_oauth_setup_open());
     draw();
-    press(&app, "Enter code");
+    press(&app, "Restore from Google Drive");
     draw();
     assert!(app.invoke_system_back_requested());
     draw();
-    assert!(shown(&app, JOIN).is_none());
+    assert!(shown(&app, SYNC).is_none());
     assert!(!app.invoke_system_back_requested());
     app.hide().unwrap();
 }

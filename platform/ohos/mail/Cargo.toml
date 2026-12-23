@@ -14,8 +14,7 @@ path = "src/lib.rs"
 
 [features]
 default = ["scan-kit"]
-# Scan Kit is a HarmonyOS kit. OpenHarmony builds disable this feature and pair
-# devices through codes and displayed QR codes instead of scanning.
+# Set by the HarmonyOS build (scripts/build-hap.sh); nothing in Rust uses it.
 scan-kit = []
 
 [dependencies]

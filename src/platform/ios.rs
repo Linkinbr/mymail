@@ -2,7 +2,6 @@
 //! build.rs; this module owns their Rust side.
 mod documents;
 mod oauth;
-mod qr_scanner;
 mod security;
 mod spelling;
 
@@ -213,7 +212,6 @@ pub fn launch_context() -> Result<crate::PlatformContext, flectar_mail_core::err
         app_language: crate::AppLanguage::default(),
         // The app's own, through crate::platform::spell_checker.
         spelling: None,
-        qr_scanner: Some(Arc::new(qr_scanner::IosQrScanner)),
         paths: flectar_mail_core::config::Paths::new(
             root.join("Library/Application Support/Flectar"),
             root.join("Library/Caches/Flectar"),
@@ -296,14 +294,7 @@ pub(crate) fn clipboard_image_png() -> Option<Vec<u8>> {
     None
 }
 
-/// Whether this build may send people to the web checkout for Flectar Mail Sync.
-/// Sideloaded builds may; an App Store build would need Apple's in-app
-/// purchases.
-pub(crate) fn sells_sync() -> bool {
-    true
-}
-
-/// How this device appears in Flectar Mail Sync's device list: "iPhone" or
+/// How this device appears in Sync's device list: "iPhone" or
 /// "iPad". iOS reports no host name, and the name the user gave the device
 /// needs an entitlement Apple grants case by case.
 pub(crate) fn device_description() -> flectar_mail_core::device_sync::DeviceDescription {

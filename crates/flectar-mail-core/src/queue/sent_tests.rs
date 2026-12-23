@@ -411,40 +411,6 @@ async fn a_sent_copy_one_search_finds_counts_though_the_other_is_refused() {
     assert_eq!(row.uid, Some(99));
 }
 
-/// A send that checks first can't tell whether another device sent it when
-/// the server won't search its Sent folder. Taking the refusal for a Sent
-/// folder without the copy said it never went out, so it went again (#939).
-#[tokio::test]
-async fn a_send_cant_tell_it_went_out_where_the_server_refuses_to_search() {
-    let (_temp, core, mut config, _) = local_outgoing().await;
-    let server =
-        Server::start_searching(Reply::Receipt, true, true, false, Searches::Refused).await;
-    // The server files what goes out through it, so a Sent folder without
-    // the copy would say it didn't go out.
-    config.settings.sent_copy_policy = SentCopyPolicy::Server;
-    config.incoming_host = "127.0.0.1".into();
-    config.incoming_port = server.port;
-    config.settings.connection = MailConnectionSettings {
-        trusted_certificate_pem: CERT.into(),
-        ..MailConnectionSettings::new(ConnectionSecurity::Tls, ConnectionSecurity::Tls)
-    };
-    let ctx = core.sync_ctx();
-    crate::accounts::credentials::store_async(
-        ctx.credentials.clone(),
-        config.id,
-        crate::accounts::credentials::Slot::Password,
-        "password".into(),
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        went_out(&ctx, &config, "submission@test.dev")
-            .await
-            .unwrap(),
-        None
-    );
-}
-
 #[tokio::test]
 async fn sent_append_rejection_does_not_send_literal() {
     let (_temp, core, config, action) = local_outgoing().await;

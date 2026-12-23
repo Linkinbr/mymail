@@ -62,10 +62,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 quick-xml = { version = "0.42", features = ["encoding"] }
 async-trait = "0.1"
 
-# Flectar Mail Sync (issue #39): end-to-end encrypted sync of the app's setup
-# between the user's devices. See flectar/mail-sync-client.
-flectar-mail-sync-client = { git = "https://github.com/flectar/mail-sync-client", rev = "f09489df8b9c7c870e95a0421ec1818d0ff1eaf6" }
-flectar-mail-sync-crypto = { git = "https://github.com/flectar/mail-sync-client", rev = "f09489df8b9c7c870e95a0421ec1818d0ff1eaf6" }
+# Derives the key that protects the sync data from the sync password.
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 # Names this device in the list of synced devices.
 hostname = "0.4"
 

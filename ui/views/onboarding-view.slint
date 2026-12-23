@@ -78,9 +78,9 @@ export component OnboardingView inherits Rectangle {
     callback start-oauth(string);
     callback cancel-oauth();
     callback import-accounts();
-    // Join Flectar Mail Sync with a code from another device or the recovery
-    // code: "code" or "recovery".
-    callback join-sync(string);
+    // Sign in to Google and get the accounts and settings of the user's
+    // other devices.
+    callback restore-from-drive();
     in property <string> privacy-policy-url;
     callback open-link(string);
 
@@ -255,50 +255,23 @@ export component OnboardingView inherits Rectangle {
                     enabled: !root.account-setup-in-progress && !root.oauth-in-progress && !root.oauth-settings-saving;
                     clicked => { root.oauth-setup-open = true; }
                 }
-                // A new device can get its accounts from Flectar Mail Sync
+                // A new device can get its accounts from the user's other ones
                 // instead of setting them up again.
                 Rectangle { height: 8px; }
                 Text {
-                    text: @tr("Already syncing on another device? Add this one to it.");
+                    text: @tr("Already syncing on another device?");
                     color: root.muted-text;
                     font-size: TypeScale.caption;
                     horizontal-alignment: center;
                     wrap: word-wrap;
                 }
-                // Stacked like the buttons above: translations of these labels
-                // run long. A phone scans the code its other device shows,
-                // and a computer shows one for a phone to scan.
-                if SyncUi.can-scan : Button {
-                    height: root.button-height;
-                    text: @tr("Scan QR code");
-                    icon: @image-url("../icons/lucide/outline/scan-qr.svg");
-                    has-icon: true;
-                    enabled: !root.account-setup-in-progress && !root.oauth-in-progress && !root.oauth-settings-saving && !SyncUi.busy;
-                    clicked => { root.join-sync("scan"); }
-                }
                 Button {
                     height: root.button-height;
-                    text: @tr("Enter code");
-                    icon: @image-url("../icons/lucide/outline/link.svg");
+                    text: @tr("Restore from Google Drive");
+                    icon: @image-url("../icons/lucide/filled/cloud-sync.svg");
                     has-icon: true;
-                    enabled: !root.account-setup-in-progress && !root.oauth-in-progress && !root.oauth-settings-saving && !SyncUi.busy;
-                    clicked => { root.join-sync("code"); }
-                }
-                if SyncUi.qr-pairing && !SyncUi.can-scan : Button {
-                    height: root.button-height;
-                    text: @tr("Show QR code");
-                    icon: @image-url("../icons/lucide/outline/qr-code.svg");
-                    has-icon: true;
-                    enabled: !root.account-setup-in-progress && !root.oauth-in-progress && !root.oauth-settings-saving && !SyncUi.busy;
-                    clicked => { root.join-sync("qr"); }
-                }
-                Button {
-                    height: root.button-height;
-                    text: @tr("Recovery code");
-                    icon: @image-url("../icons/lucide/outline/key.svg");
-                    has-icon: true;
-                    enabled: !root.account-setup-in-progress && !root.oauth-in-progress && !root.oauth-settings-saving && !SyncUi.busy;
-                    clicked => { root.join-sync("recovery"); }
+                    enabled: root.google-available && !root.account-setup-in-progress && !root.oauth-in-progress && !root.oauth-settings-saving && !SyncUi.busy;
+                    clicked => { root.restore-from-drive(); }
                 }
                 Rectangle { height: 8px; }
                 Text {

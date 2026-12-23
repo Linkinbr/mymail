@@ -287,24 +287,36 @@ fn shown(app: &AppWindow, label: &str) -> Option<ItemRc> {
     })
 }
 
-/// The welcome screen's dialog that joins a sync closes on Back too, which
-/// stops the pairing as its Cancel button does.
+/// The welcome screen's Sync dialog closes on Back too, which stops the
+/// sign-in as its Cancel button does.
 #[test]
-fn back_closes_the_welcome_screens_join_dialog() {
+fn back_closes_the_welcome_screens_sync_dialog() {
     let (app, draw) = window(390, 844, false);
+    app.set_google_oauth_available(true);
+    draw();
     let sync = app.global::<SyncUi>();
-    let cancelled = Rc::new(Cell::new(0));
-    let count = cancelled.clone();
-    sync.on_cancel_pairing(move || count.set(count.get() + 1));
-    shown(&app, "Enter code")
-        .expect("the welcome screen offers Enter code")
+    let weak = app.as_weak();
+    sync.on_connect(move || {
+        weak.unwrap()
+            .global::<SyncUi>()
+            .set_dialog("connect".into())
+    });
+    let dismissed = Rc::new(Cell::new(0));
+    let count = dismissed.clone();
+    let weak = app.as_weak();
+    sync.on_dismiss(move || {
+        count.set(count.get() + 1);
+        weak.unwrap().global::<SyncUi>().set_dialog("".into());
+    });
+    shown(&app, "Restore from Google Drive")
+        .expect("the welcome screen offers Restore from Google Drive")
         .accessible_action(&AccessibilityAction::Default);
     draw();
-    assert_eq!(sync.get_dialog(), "join");
+    assert_eq!(sync.get_dialog(), "connect");
     assert!(app.invoke_navigate_back());
     draw();
     assert!(sync.get_dialog().is_empty());
-    assert_eq!(cancelled.get(), 1, "closing stops the pairing");
+    assert_eq!(dismissed.get(), 1, "closing stops the sign-in");
     assert!(
         !app.invoke_navigate_back(),
         "the welcome page lets the app go"

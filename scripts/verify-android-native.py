@@ -30,7 +30,6 @@ NATIVE_METHODS = {
     "JoinActivity": ("nativeJoin",),
     "MailCheckJob": ("nativeCheck", "nativeStop"),
     "NotificationActionReceiver": ("nativeRespond",),
-    "QrScanner": ("nativeResult",),
     "ReminderReceiver": ("nativeRemind",),
 }
 

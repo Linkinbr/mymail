@@ -22,7 +22,7 @@ import { OAuthSetupDialog } from "oauth-setup-dialog.slint";
 import { HorizontalBox, ScrollView, VerticalBox } from "std-widgets.slint";
 import { AccountProblem, AccountRow, CalendarConnectionRow, MailProfileRow, ProfileMemberRow, StorageUsageRow } from "../models.slint";
 import { AccountCalendars } from "../components/account-calendars.slint";
-import { InviteDeviceDialog, JoinDeviceDialog, RecoveryWordsDialog, RedeemCodeDialog, SyncSettingsPage, SyncUi } from "../device-sync.slint";
+import { SyncDialog, SyncSettingsPage, SyncUi } from "../device-sync.slint";
 import { AccountStatusText } from "../components/account-status.slint";
 import { ReadReceipts } from "../read-receipts.slint";
 import { Avatar } from "../components/avatar.slint";
@@ -315,200 +315,6 @@ component StorageUsageCard inherits Rectangle {
         color: root.secondary-text;
         font-size: TypeScale.caption;
         overflow: elide;
-    }
-}
-
-// A line of the Sync card while sync is on: what it tells, how that stands,
-// and a detail below. Phones put the label above, as the select rows do.
-component ServiceStatusRow inherits VerticalLayout {
-    in property <bool> compact;
-    in property <string> label;
-    // The width of the labels' column on a desktop.
-    in property <length> label-width;
-    in property <string> value;
-    in property <string> detail;
-    in property <color> label-color;
-    in property <color> value-color;
-    in property <color> detail-color;
-
-    padding-top: 10px;
-    padding-bottom: 10px;
-    spacing: 2px;
-
-    if root.compact : Text { text: root.label; color: root.label-color; font-size: TypeScale.secondary; wrap: word-wrap; }
-    HorizontalLayout {
-        spacing: 16px;
-        if !root.compact : Text { width: root.label-width; text: root.label; color: root.label-color; font-size: TypeScale.secondary; wrap: word-wrap; }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 2px;
-            Text { text: root.value; color: root.value-color; font-size: TypeScale.body; font-weight: 600; wrap: word-wrap; }
-            if root.detail != "" : Text { text: root.detail; color: root.detail-color; font-size: TypeScale.caption; wrap: word-wrap; }
-        }
-    }
-}
-
-// Flectar Mail Sync on the Services page: what it offers while it's off, and
-// how the subscription stands while it's on. Its settings are on the Sync
-// page.
-component SyncServiceCard inherits Rectangle {
-    in property <bool> compact: false;
-    in property <color> surface;
-    in property <color> card-border-color;
-    in property <color> heading;
-    in property <color> body-text;
-    in property <color> secondary-text;
-    in property <color> faint-text;
-    callback open-sync();
-
-    private property <bool> on: SyncUi.state == "idle" || SyncUi.state == "syncing" || SyncUi.state == "error" || SyncUi.state == "payment";
-    private property <bool> paused: SyncUi.state == "payment";
-    private property <color> accent: ServiceIconPalette.sync;
-    private property <color> accent-soft: ServiceIconPalette.sync.with-alpha(AppTheme.dark ? 0.16 : 0.10);
-    // As the Sync page's subscription card says it; empty on a server that
-    // doesn't charge.
-    private property <string> plan:
-        SyncUi.billing == "trial" ? @tr("Free trial until {}.", SyncUi.billing-date)
-        : SyncUi.billing == "active" && SyncUi.billing-renews ? @tr("Renews on {}.", SyncUi.billing-date)
-        : SyncUi.billing == "active" ? @tr("Ends on {}.", SyncUi.billing-date)
-        : SyncUi.billing == "past-due" ? @tr("The last payment didn't go through.")
-        : SyncUi.billing == "free" ? @tr("Free until {}.", SyncUi.billing-date)
-        : SyncUi.billing == "trial-ended" ? @tr("Your free trial has ended.")
-        : SyncUi.billing == "ended" ? @tr("Your subscription has ended.")
-        : SyncUi.billing == "free-ended" ? @tr("Your free period has ended.")
-        : "";
-
-    // While sync is on, ask the server how the group's subscription stands.
-    // While it's off, the card asks nothing: the Sync page shows the prices.
-    init => {
-        if root.on { SyncUi.opened(); }
-    }
-
-    vertical-stretch: 0;
-    background: root.surface;
-    border-radius: LayoutMetrics.container-radius;
-    border-width: 1px;
-    border-color: root.card-border-color;
-
-    VerticalBox {
-        padding-top: 18px;
-        padding-right: 20px;
-        padding-bottom: 18px;
-        padding-left: 20px;
-        spacing: 10px;
-
-        HorizontalBox {
-            padding: 0px;
-            spacing: 12px;
-            height: max(38px, self.preferred-height);
-            Rectangle {
-                width: 38px;
-                height: 38px;
-                border-radius: LayoutMetrics.corner-base * 0.9;
-                background: root.accent-soft;
-                Image { width: 24px; height: 24px; source: @image-url("../icons/lucide/filled/cloud-sync.svg"); colorize: root.accent; image-fit: contain; accessible-role: none; }
-            }
-            VerticalBox {
-                padding: 0px;
-                spacing: 1px;
-                horizontal-stretch: 1;
-                Text { height: max(20px, self.preferred-height); text: @tr("Flectar Mail Sync"); color: root.heading; font-size: TypeScale.subtitle; font-weight: 600; letter-spacing: -0.3px; vertical-alignment: center; overflow: elide; }
-                Text { height: max(17px, self.preferred-height); text: @tr("Your setup on every device"); color: root.faint-text; font-size: TypeScale.caption; vertical-alignment: center; overflow: elide; }
-            }
-            VerticalLayout {
-                alignment: center;
-                if !root.on : Badge { text: @tr("Paid"); }
-                if root.on && !root.paused : Badge { text: @tr("On"); tone: "accent"; }
-                if root.paused : Badge { text: @tr("Paused"); tone: "destructive"; }
-            }
-        }
-
-        if !root.on : VerticalBox {
-            padding: 0px;
-            spacing: 10px;
-            Text { height: max(root.compact ? 51px : 34px, self.preferred-height); text: @tr("Connect your phone and computers once. Your accounts, preferences, templates, snoozes and reply reminders stay the same on all of them, and any of them sends your scheduled emails."); color: root.body-text; font-size: TypeScale.secondary; wrap: word-wrap; }
-            VerticalBox {
-                padding: 0px;
-                spacing: 2px;
-                for feature in [
-                    @tr("Scheduled emails go out from any of your devices"),
-                    @tr("Snoozes, reply reminders and templates everywhere"),
-                    @tr("Mail accounts, profiles, signatures and preferences"),
-                    @tr("End-to-end encrypted: not even Flectar Mail can read it"),
-                    @tr("No account needed: a recovery code restores it"),
-                ] : HorizontalBox {
-                    padding: 0px;
-                    spacing: 9px;
-                    height: max(root.compact ? 34px : 22px, self.preferred-height);
-                    Image { y: 3px; width: 16px; height: 16px; source: @image-url("../icons/lucide/outline/check-circle.svg"); colorize: root.accent; image-fit: contain; accessible-role: none; }
-                    Text { horizontal-stretch: 1; text: feature; color: root.secondary-text; font-size: TypeScale.caption; wrap: word-wrap; vertical-alignment: root.compact ? top : center; }
-                }
-            }
-        }
-
-        if root.on : VerticalLayout {
-            // The labels line up in one column, as wide as the widest.
-            property <length> label-width: max(status-label.preferred-width, plan-label.preferred-width, devices-label.preferred-width);
-            Rectangle {
-                height: 0px;
-                status-label := Text { visible: false; text: @tr("Status"); font-size: TypeScale.secondary; }
-                plan-label := Text { visible: false; text: @tr("Subscription"); font-size: TypeScale.secondary; }
-                devices-label := Text { visible: false; text: @tr("Devices"); font-size: TypeScale.secondary; }
-            }
-            ServiceStatusRow {
-                compact: root.compact;
-                label: @tr("Status");
-                label-width: parent.label-width;
-                value: root.paused ? @tr("Sync is paused") : @tr("Sync is on");
-                detail: SyncUi.state == "syncing" ? @tr("Syncing…")
-                    : SyncUi.state == "error" ? @tr("Sync could not finish and will try again.")
-                    : root.paused ? @tr("Changes made here wait to upload; nothing is lost.")
-                    : SyncUi.last-synced == "" ? @tr("Not synced yet.")
-                    : SyncUi.last-synced-today ? @tr("Last synced at {}.", SyncUi.last-synced)
-                    : @tr("Last synced on {}.", SyncUi.last-synced);
-                label-color: root.secondary-text;
-                value-color: root.body-text;
-                detail-color: root.faint-text;
-            }
-            if root.plan != "" : Rectangle { height: 1px; background: root.card-border-color; }
-            if root.plan != "" : ServiceStatusRow {
-                compact: root.compact;
-                label: @tr("Subscription");
-                label-width: parent.label-width;
-                value: root.plan;
-                label-color: root.secondary-text;
-                value-color: SyncUi.billing == "past-due" || SyncUi.billing == "trial-ended" || SyncUi.billing == "ended" || SyncUi.billing == "free-ended" ? AppTheme.destructive : root.body-text;
-                detail-color: root.faint-text;
-            }
-            Rectangle { height: 1px; background: root.card-border-color; }
-            ServiceStatusRow {
-                compact: root.compact;
-                label: @tr("Devices");
-                label-width: parent.label-width;
-                value: @tr("{n} device" | "{n} devices" % SyncUi.devices.length);
-                label-color: root.secondary-text;
-                value-color: root.body-text;
-                detail-color: root.faint-text;
-            }
-        }
-
-        Rectangle { height: 1px; background: root.card-border-color; }
-
-        if root.compact : Text { height: max(34px, self.preferred-height); text: @tr("Your mail stays with your mail provider. Flectar Mail Sync carries your setup and sign-ins, and a scheduled message until it goes out."); color: root.faint-text; font-size: TypeScale.caption; wrap: word-wrap; }
-        HorizontalBox {
-            padding: 0px;
-            spacing: 16px;
-            height: 32px;
-            if !root.compact : Text { horizontal-stretch: 1; text: @tr("Your mail stays with your mail provider. Flectar Mail Sync carries your setup and sign-ins, and a scheduled message until it goes out."); color: root.faint-text; font-size: TypeScale.caption; vertical-alignment: center; overflow: elide; }
-            Button {
-                width: root.compact ? parent.width : max(140px, self.content-width);
-                text: root.on ? @tr("Manage") : @tr("Set up");
-                icon: root.on ? @image-url("../icons/lucide/outline/gear.svg") : @image-url("../icons/lucide/filled/cloud-sync.svg");
-                has-icon: true;
-                primary: !root.on;
-                clicked => { root.open-sync(); }
-            }
-        }
     }
 }
 
@@ -885,7 +691,7 @@ export component SettingsDialog inherits Rectangle {
     pure callback settings-search-matches(string, string) -> bool;
     callback open-link(string);
 
-    // Flectar Mail Sync's confirmation before deleting it everywhere.
+    // Sync's confirmation before deleting it everywhere.
     private property <bool> sync-delete-confirmation: false;
     // And before removing a device: which one.
     private property <bool> sync-remove-confirmation: false;
@@ -914,8 +720,7 @@ export component SettingsDialog inherits Rectangle {
         || root.delete_account_confirmation
         || root.delete-profile-confirmation
         || root.remove-calendar-confirmation
-        || SyncUi.recovery-words.length > 0
-        || SyncUi.dialog == "invite" || SyncUi.dialog == "join" || SyncUi.dialog == "redeem"
+        || SyncUi.dialog != ""
         || root.sync-delete-confirmation
         || root.sync-remove-confirmation
         || root.oauth-setup-open;
@@ -1138,7 +943,6 @@ export component SettingsDialog inherits Rectangle {
             : section == "Data" ? SettingsIconPalette.storage
             : section == "Network" ? SettingsIconPalette.network
             : section == "Agents" ? SettingsIconPalette.agents
-            : section == "Services" ? SettingsIconPalette.services
             : SettingsIconPalette.about;
     }
 
@@ -1248,7 +1052,7 @@ export component SettingsDialog inherits Rectangle {
             ? @tr("accounts profiles personal work colors providers gmail outlook imap pop3 jmap caldav carddav mail history server oauth security signatures")
                 + " " + @tr("signature separator line dashes --")
             : section == "Sync"
-            ? @tr("sync devices phone computer pair qr code recovery code encrypted backup setup server subscription billing trial plan price redeem passwords sign-ins")
+            ? @tr("sync devices phone computer google drive encrypted backup restore setup password sign-ins")
             : section == "Contacts"
             ? @tr("contacts people suggestions autocomplete recipients senders address book privacy clear")
             : section == "Rules"
@@ -1265,8 +1069,6 @@ export component SettingsDialog inherits Rectangle {
             ? @tr("network proxy socks http connect internet connection firewall tor vpn office no proxy")
             : section == "Agents"
             ? @tr("ai agents assistant local model llm mcp model context protocol automation connected apps access activity")
-            : section == "Services"
-            ? @tr("services flectar base account sign in subscription paid sync devices business email custom domain mailbox")
             : @tr("about version credits contributors license flectar") + " " + @tr("Privacy policy")
                 + (root.privacy-consent-withdrawable ? " " + @tr("Withdraw consent…") : "")
                 + (Updates.offered ? " " + @tr("updates new version release download check") : "");
@@ -1281,7 +1083,7 @@ export component SettingsDialog inherits Rectangle {
         || root.settings-section-visible("Shortcuts") || root.settings-section-visible("Data")
         || root.settings-section-visible("Network")
         || root.settings-section-visible("Agents")
-        || root.settings-section-visible("Services") || root.settings-section-visible("About");
+        || root.settings-section-visible("About");
 
     init => {
         if root.new-profile-requested {
@@ -1369,7 +1171,6 @@ export component SettingsDialog inherits Rectangle {
                 : root.settings-section-visible("Data") ? "Data"
                 : root.settings-section-visible("Network") ? "Network"
                 : root.settings-section-visible("Agents") ? "Agents"
-                : root.settings-section-visible("Services") ? "Services"
                 : root.settings-section-visible("About") ? "About" : root.settings_tab;
         }
     }
@@ -1725,7 +1526,6 @@ export component SettingsDialog inherits Rectangle {
         || root.delete_account_confirmation
         || root.delete-profile-confirmation
         || root.remove-calendar-confirmation
-        || SyncUi.recovery-words.length > 0
         || SyncUi.dialog != ""
         || root.sync-delete-confirmation
         || root.sync-remove-confirmation
@@ -1809,7 +1609,6 @@ export component SettingsDialog inherits Rectangle {
                         if root.settings-section-visible("Data") : SettingsNavItem { text: @tr("Storage"); icon: @image-url("../icons/lucide/filled/database.svg"); icon-color: root.settings-icon-color("Data"); selected: root.settings_tab == "Data"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Data"; } }
                         if root.settings-section-visible("Network") : SettingsNavItem { text: @tr("Network"); icon: @image-url("../icons/lucide/filled/globe.svg"); icon-color: root.settings-icon-color("Network"); selected: root.settings_tab == "Network"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Network"; } }
                         if root.settings-section-visible("Agents") : SettingsNavItem { text: @tr("AI agents"); icon: @image-url("../icons/lucide/filled/bot.svg"); icon-color: root.settings-icon-color("Agents"); selected: root.settings_tab == "Agents"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Agents"; } }
-                        if root.settings-section-visible("Services") : SettingsNavItem { text: @tr("Services"); icon: @image-url("../icons/lucide/filled/cloud.svg"); icon-color: root.settings-icon-color("Services"); selected: root.settings_tab == "Services"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Services"; } }
                         if root.settings-section-visible("About") : SettingsNavItem { text: @tr("About"); icon: @image-url("../icons/lucide/filled/info.svg"); icon-color: root.settings-icon-color("About"); selected: root.settings_tab == "About"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "About"; } }
                         }
                         Rectangle { vertical-stretch: 1; }
@@ -4760,6 +4559,9 @@ export component SettingsDialog inherits Rectangle {
                             faint-text: root.faint-text;
                             accent: root.accent;
                             accent-soft: root.accent-soft;
+                            needs-app-keys: !root.google_oauth_available;
+                            signing-in: root.oauth_in_progress || root.oauth_settings_saving;
+                            open-app-keys => { root.oauth-setup-open = true; }
                             confirm-delete => { root.sync-delete-confirmation = true; }
                             confirm-remove(id, name) => {
                                 root.sync-remove-id = id;
@@ -4793,36 +4595,6 @@ export component SettingsDialog inherits Rectangle {
                                 secondary-text: root.secondary-text;
                                 faint-text: root.faint-text;
                                 warning-text: AppTheme.destructive;
-                            }
-                        }
-                    }
-
-                    if root.settings_tab == "Services" : services-scroll := ScrollView {
-                        width: parent.width;
-                        height: parent.height;
-                        mouse-drag-pan-enabled: root.compact;
-                        content-width: self.visible-width;
-
-                        VerticalBox {
-                            x: root.compact ? 16px : max(24px, (services-scroll.visible-width - 920px) / 2);
-                            width: root.compact ? services-scroll.visible-width - 32px : min(920px, services-scroll.visible-width - 48px);
-                            padding-top: root.compact ? LayoutMetrics.compact-header-height + 16px : 28px;
-                            padding-bottom: 32px;
-                            spacing: 12px;
-                            alignment: start;
-
-                            SettingsPageTitle { label: @tr("Services"); title-color: root.title-color; }
-                            Text { height: max(root.compact ? 34px : 17px, self.preferred-height); text: @tr("Optional paid services from Flectar. Flectar Mail stays free and works without them."); color: root.secondary-text; font-size: TypeScale.secondary; vertical-alignment: center; wrap: word-wrap; }
-
-                            SyncServiceCard {
-                                compact: root.compact;
-                                surface: root.surface;
-                                card-border-color: root.border-subtle;
-                                heading: root.heading;
-                                body-text: root.body-text;
-                                secondary-text: root.secondary-text;
-                                faint-text: root.faint-text;
-                                open-sync => { root.settings_tab = "Sync"; }
                             }
                         }
                     }
@@ -5095,13 +4867,11 @@ export component SettingsDialog inherits Rectangle {
                     : root.settings_tab == "Contacts" ? @tr("Contacts")
                     : root.settings_tab == "Rules" ? @tr("Rules")
                     : root.settings_tab == "Translation" ? @tr("Translation")
-                    : root.settings_tab == "AI" ? @tr("AI")
                     : root.settings_tab == "Notifications" ? @tr("Notifications")
                     : root.settings_tab == "Shortcuts" ? @tr("Shortcuts")
                     : root.settings_tab == "Data" ? @tr("Storage")
                     : root.settings_tab == "Network" ? @tr("Network")
-                    : root.settings_tab == "Agents" ? @tr("AI agents")
-                    : root.settings_tab == "Services" ? @tr("Services") : @tr("About");
+                    : root.settings_tab == "Agents" ? @tr("AI agents") : @tr("About");
                 show-leading: true;
                 leading-icon: @image-url("../icons/lucide/filled/sliders.svg");
                 leading-tooltip: @tr("Settings sections");
@@ -5177,7 +4947,6 @@ export component SettingsDialog inherits Rectangle {
                     if root.settings-section-visible("Data") : SettingsNavItem { touch: true; text: @tr("Storage"); icon: @image-url("../icons/lucide/filled/database.svg"); icon-color: root.settings-icon-color("Data"); selected: root.settings_tab == "Data"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Data"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("Network") : SettingsNavItem { touch: true; text: @tr("Network"); icon: @image-url("../icons/lucide/filled/globe.svg"); icon-color: root.settings-icon-color("Network"); selected: root.settings_tab == "Network"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Network"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("Agents") : SettingsNavItem { touch: true; text: @tr("AI agents"); icon: @image-url("../icons/lucide/filled/bot.svg"); icon-color: root.settings-icon-color("Agents"); selected: root.settings_tab == "Agents"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Agents"; root.compact-nav-open = false; } }
-                    if root.settings-section-visible("Services") : SettingsNavItem { touch: true; text: @tr("Services"); icon: @image-url("../icons/lucide/filled/cloud.svg"); icon-color: root.settings-icon-color("Services"); selected: root.settings_tab == "Services"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Services"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("About") : SettingsNavItem { touch: true; text: @tr("About"); icon: @image-url("../icons/lucide/filled/info.svg"); icon-color: root.settings-icon-color("About"); selected: root.settings_tab == "About"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "About"; root.compact-nav-open = false; } }
                     Rectangle { vertical-stretch: 1; }
                 }
@@ -6164,9 +5933,9 @@ export component SettingsDialog inherits Rectangle {
             confirmed => { root.remove_calendar_connection(root.remove-calendar-id); }
         }
 
-        // The Sync dialogs are built only while they're open, as each one
-        // always built makes the account view's stack frame bigger.
-        if SyncUi.recovery-words.length > 0 : RecoveryWordsDialog {
+        // Built only while it's open, as each dialog always built makes the
+        // account view's stack frame bigger.
+        if SyncUi.dialog != "" : SyncDialog {
             width: parent.width;
             height: parent.height;
             compact: root.compact;
@@ -6174,60 +5943,11 @@ export component SettingsDialog inherits Rectangle {
             panel-border-color: root.border-subtle;
             title-color: root.title-color;
             body-text: root.body-text;
-            secondary-text: root.secondary-text;
-            fill: root.page-bg;
-            done => {
-                SyncUi.recovery-words = [];
-                SyncUi.recovery-text = "";
-                SyncUi.recovery-saved = false;
-                SyncUi.recovery-save-error = "";
-            }
-        }
-
-        if SyncUi.dialog == "invite" : InviteDeviceDialog {
-            width: parent.width;
-            height: parent.height;
-            compact: root.compact;
-            surface: root.surface;
-            panel-border-color: root.border-subtle;
-            title-color: root.title-color;
-            body-text: root.body-text;
-            secondary-text: root.secondary-text;
-            fill: root.page-bg;
-            accent: root.accent;
-            closed => {
-                SyncUi.dialog = "";
-                self.with-code = !SyncUi.qr-pairing;
-                SyncUi.cancel-pairing();
-            }
-        }
-
-        if SyncUi.dialog == "join" : JoinDeviceDialog {
-            width: parent.width;
-            height: parent.height;
-            compact: root.compact;
-            surface: root.surface;
-            panel-border-color: root.border-subtle;
-            title-color: root.title-color;
-            body-text: root.body-text;
-            secondary-text: root.secondary-text;
-            fill: root.page-bg;
-            closed => {
-                SyncUi.dialog = "";
-                SyncUi.cancel-pairing();
-            }
-        }
-
-        if SyncUi.dialog == "redeem" : RedeemCodeDialog {
-            width: parent.width;
-            height: parent.height;
-            compact: root.compact;
-            surface: root.surface;
-            panel-border-color: root.border-subtle;
-            title-color: root.title-color;
-            body-text: root.body-text;
-            secondary-text: root.secondary-text;
-            closed => { SyncUi.dialog = ""; }
+            authorization-url: root.oauth_authorization_url;
+            browser-error: root.oauth_browser_error;
+            retry-browser => { root.retry_oauth_browser(); }
+            copy-link => { root.copy_oauth_link(); }
+            submit-redirect(address) => { root.submit_oauth_redirect(address); }
         }
 
         ConfirmationDialog {
@@ -6236,7 +5956,7 @@ export component SettingsDialog inherits Rectangle {
             height: parent.height;
             open <=> root.sync-delete-confirmation;
             title: @tr("Delete sync for every device?");
-            description: @tr("Removes your encrypted setup from the sync server and turns sync off on all your devices.");
+            description: @tr("Removes the encrypted sync data from your Google Drive and turns sync off on all your devices.");
             detail: @tr("Each device keeps its own accounts and settings. Mail on your mail servers is not touched.");
             confirm-label: @tr("Delete sync");
             cancel-label: @tr("Keep syncing");
@@ -6249,7 +5969,7 @@ export component SettingsDialog inherits Rectangle {
             confirmed => { SyncUi.delete-everywhere(); }
         }
 
-        // Built only while it asks, like the Sync dialogs above.
+        // Built only while it asks, like the Sync dialog above.
         if root.sync-remove-confirmation : ConfirmationDialog {
             z: 1000;
             width: parent.width;
@@ -6257,9 +5977,8 @@ export component SettingsDialog inherits Rectangle {
             open <=> root.sync-remove-confirmation;
             title: @tr("Remove device?");
             subject: root.sync-remove-name != "" ? root.sync-remove-name : @tr("Unnamed device");
-            description: @tr("Removing a device stops it from reading anything new.");
-            detail: SyncUi.synced-accounts == "" ? ""
-                : @tr("It may still be signed in to {}. If it's lost or not yours, change those passwords, and remove Flectar Mail's access in each account's security settings.", SyncUi.synced-accounts);
+            description: @tr("A removed device stops syncing the next time it connects.");
+            detail: @tr("It keeps the accounts and sign-ins it has. If it's lost or not yours, change your mail passwords and the sync password, and remove Flectar Mail's access in your Google Account.");
             confirm-label: @tr("Remove");
             icon: @image-url("../icons/lucide/outline/trash.svg");
             surface: root.surface;

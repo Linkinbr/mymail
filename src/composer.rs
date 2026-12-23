@@ -1203,14 +1203,6 @@ impl Composers {
                     &app,
                     UiMessage::plain("Send cancelled. The message is a draft again."),
                 ),
-                // Another device holds the send, or can't hear of the cancel
-                // in time: the warning stays until the user closes it.
-                Ok(CancelledSend::MayStillGoOut) => crate::undo::warn(
-                    &app,
-                    UiMessage::plain(
-                        "Send cancelled here, but another of your devices may still send it.",
-                    ),
-                ),
                 // It went out, or is going out, meanwhile.
                 Ok(CancelledSend::NotScheduled) => {
                     crate::undo::tell(

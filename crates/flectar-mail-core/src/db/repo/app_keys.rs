@@ -1,4 +1,4 @@
-//! App keys Flectar Mail Sync carries between the user's devices of one kind
+//! App keys Sync carries between the user's devices of one kind
 //! (migration 070): the Google and Microsoft app registrations entered in
 //! Sign-in settings. They travel sealed for the group; this device's
 //! settings hold the keys it uses.
@@ -173,8 +173,8 @@ mod tests {
     use super::*;
     use crate::db::testutil;
 
-    const SEALED: &str = r#"{"epoch":1,"data":"AAAA"}"#;
-    const NEWER: &str = r#"{"epoch":1,"data":"BBBB"}"#;
+    const SEALED: &str = "AAAA";
+    const NEWER: &str = "BBBB";
 
     #[test]
     fn keys_saved_here_go_up_until_shared() {

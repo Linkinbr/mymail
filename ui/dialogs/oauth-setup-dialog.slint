@@ -178,7 +178,7 @@ export component OAuthSetupDialog inherits Rectangle {
                                 ? (root.flectar-key ? @tr("On Android, Google picks the Cloud project from the key that signed the app, and only one project can register each key. This copy is signed by Flectar, so it can’t use another project.")
                                     : root.signed-google ? @tr("Google sign-in goes through the Google Cloud project where this key is registered. Create an Android client there with the package and SHA-1 below, and enable the Gmail API.")
                                     : root.platform == "ios" ? @tr("Create an iOS client in Google Cloud for the bundle ID {}, and enable the Gmail API.", "com.flectar.mail")
-                                    : @tr("Create a Desktop app client in Google Cloud and enable the Gmail API. To send large files from Google Drive, enable the Google Drive API too."))
+                                    : @tr("Create a Desktop app client in Google Cloud and enable the Gmail API. For Sync, or to send large files from Google Drive, enable the Google Drive API too."))
                                 : (root.platform == "android" ? @tr("In Microsoft Entra, add an Android platform for the package {} with this app’s signature hash. No client secret is needed.", "com.flectar.mail")
                                     : root.platform == "ios" ? @tr("In Microsoft Entra, add an iOS platform for the bundle ID {}. No client secret is needed.", "com.flectar.mail")
                                     : @tr("Use a public desktop app registration in Microsoft Entra. No client secret is needed."));
@@ -214,7 +214,7 @@ export component OAuthSetupDialog inherits Rectangle {
                             color: AppTheme.secondary; font-size: TypeScale.caption; wrap: word-wrap;
                         }
                         if !root.google || !root.signed-google : Text {
-                            text: @tr("With Flectar Mail Sync, the keys you save here go to your other devices of this kind too.");
+                            text: @tr("With Sync, the keys you save here go to your other devices of this kind too.");
                             color: AppTheme.secondary; font-size: TypeScale.caption; wrap: word-wrap;
                         }
                         if root.save-error != "" : Text {

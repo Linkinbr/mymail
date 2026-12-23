@@ -206,270 +206,6 @@ msgstr ""
 msgid "Delete…"
 msgstr ""
 
-#: ui/ai-summary.slint
-msgid "Answer by AI"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Summary by AI"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "AI can be wrong. Check what matters in the messages."
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Close the summary"
-msgstr ""
-
-#: ui/ai-summary.slint
-#: ui/app.slint
-msgid "Asking the AI server…"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Summarizing the conversation…"
-msgstr ""
-
-#: ui/ai-summary.slint
-#: ui/app.slint
-msgid "Set up an AI server in Settings to use AI features."
-msgstr ""
-
-#: ui/ai-summary.slint
-#: ui/translation.slint
-msgid "AI settings"
-msgstr ""
-
-#: ui/ai-summary.slint
-#: ui/components/account-status.slint
-#: ui/dialogs/settings-dialog.slint
-#: ui/folder-refusals.slint
-#: ui/translation.slint
-#: ui/views/mail-list-pane.slint
-msgid "Try again"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "A message in this conversation tries to instruct the AI."
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Next: {}"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Not in the messages, so don't trust these:"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Leaves out the oldest message, which didn't fit."
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Leaves out the {} oldest messages, which didn't fit."
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Proposed reply"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Suggested replies"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Reply with this"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Suggest replies"
-msgstr ""
-
-#: ui/ai-summary.slint
-msgid "Suggesting replies…"
-msgstr ""
-
-#: ui/ai.slint
-msgid "The server didn't accept the key."
-msgstr ""
-
-#: ui/ai.slint
-msgid ""
-"The server can't be reached. Check the address and that the server is "
-"running."
-msgstr ""
-
-#: ui/ai.slint
-#: ui/translation.slint
-msgid ""
-"The server address has to start with https://, or with http://localhost for "
-"a server on this computer."
-msgstr ""
-
-#: ui/ai.slint
-msgid "Choose a model first."
-msgstr ""
-
-#: ui/ai.slint
-msgid ""
-"The server has no model called {}. Choose one of its models and save again."
-msgstr ""
-
-#: ui/ai.slint
-msgid "The server didn't answer as expected. It said: {}"
-msgstr ""
-
-#: ui/ai.slint
-msgid "The server didn't answer as expected."
-msgstr ""
-
-#: ui/ai.slint
-msgid ""
-"Summaries, suggested replies and help with writing come from an AI server "
-"you choose, on this computer or hosted. Nothing is sent until you use one of "
-"them."
-msgstr ""
-
-#: ui/ai.slint
-#: ui/network.slint
-msgid "Server"
-msgstr ""
-
-#: ui/ai.slint
-msgid ""
-"Any server with the OpenAI chat API works. Ollama and LM Studio run models "
-"on this computer, so what you send stays here."
-msgstr ""
-
-#: ui/ai.slint
-#: ui/dialogs/settings-dialog.slint
-#: ui/link-services.slint
-#: ui/translation.slint
-msgid "Server address"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Model"
-msgstr ""
-
-#: ui/ai.slint
-msgid "The model's name on the server"
-msgstr ""
-
-#: ui/ai.slint
-msgid "List models"
-msgstr ""
-
-#: ui/ai.slint
-#: ui/translation.slint
-msgid "A key is saved."
-msgstr ""
-
-#: ui/ai.slint
-#: ui/translation.slint
-msgid "Remove key"
-msgstr ""
-
-#: ui/ai.slint
-#: ui/translation.slint
-msgid "API key, if the server asks for one"
-msgstr ""
-
-#: ui/ai.slint
-#: ui/components/account-mail-preferences.slint
-#: ui/components/composer-actions.slint
-#: ui/components/theme-editor.slint
-#: ui/dialogs/calendar-event-dialog.slint
-#: ui/dialogs/folder-dialog.slint
-#: ui/dialogs/saved-search-dialog.slint
-#: ui/network.slint
-#: ui/translation.slint
-#: ui/views/files-view.slint
-#: ui/views/mail-reading-pane.slint
-msgid "Save"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Checking the server…"
-msgstr ""
-
-#: ui/ai.slint
-msgid "The server is ready."
-msgstr ""
-
-#: ui/ai.slint
-msgid "Your prompts"
-msgstr ""
-
-#: ui/ai.slint
-msgid ""
-"Your prompts show in the composer's writing tools, to run on what you write, "
-"and under Ask AI when you select text in a message. Proofread is always "
-"there."
-msgstr ""
-
-#. says it, now that a location can come before it.
-#: ui/ai.slint
-#: ui/components/rule-editor.slint
-#: ui/dialogs/folder-dialog.slint
-#: ui/dialogs/saved-search-dialog.slint
-#: ui/views/files-view.slint
-msgid "Name"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Shorter"
-msgstr ""
-
-#: ui/ai.slint
-msgid "What it asks for"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Make it shorter, keeping what matters."
-msgstr ""
-
-#: ui/ai.slint
-#: ui/components/account-mail-preferences.slint
-#: ui/components/composer-actions.slint
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-#: ui/link-services.slint
-#: ui/translation.slint
-#: ui/views/contacts-view.slint
-msgid "Remove"
-msgstr ""
-
-#: ui/ai.slint
-#: ui/translation.slint
-msgid "Remove {}"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Add a prompt"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Save prompts"
-msgstr ""
-
-#: ui/ai.slint
-msgid "Prompts saved."
-msgstr ""
-
-#: ui/ai.slint
-msgid "What the server gets"
-msgstr ""
-
-#: ui/ai.slint
-msgid ""
-"Only what you use an AI feature on: the conversation you summarize, or the "
-"text you ask it to work on. It gets the text a message shows, not text a "
-"sender hid in it, and never your other mail. AI text can be wrong, so "
-"Flectar Mail marks it, and nothing it writes goes out until you send it."
-msgstr ""
-
 #: ui/app-icon.slint
 #: ui/components/composer-actions.slint
 msgid "Orange"
@@ -2585,50 +2321,6 @@ msgid "Could not remove the key: {}"
 msgstr ""
 
 #: ui/app.slint
-msgid "Could not save the prompts: {}"
-msgstr ""
-
-#: ui/app.slint
-msgid ""
-"The AI server can't be reached. Check its address in Settings and that it's "
-"running."
-msgstr ""
-
-#: ui/app.slint
-msgid ""
-"The AI server's address in Settings has to start with https://, or with "
-"http://localhost for a server on this computer."
-msgstr ""
-
-#: ui/app.slint
-msgid "The AI server didn't accept the key in Settings."
-msgstr ""
-
-#: ui/app.slint
-msgid "The AI server didn't answer as expected. It said: {}"
-msgstr ""
-
-#: ui/app.slint
-msgid "Write something to improve first."
-msgstr ""
-
-#: ui/app.slint
-msgid "The AI server sent back no text, so the message stays as it is."
-msgstr ""
-
-#: ui/app.slint
-msgid "The text changed while the AI server worked, so it stays as it is."
-msgstr ""
-
-#: ui/app.slint
-msgid "Changed by AI. Check it before you send it. Undo restores your text."
-msgstr ""
-
-#: ui/app.slint
-msgid "The AI server found nothing to change."
-msgstr ""
-
-#: ui/app.slint
 msgid "System language"
 msgstr ""
 
@@ -4172,7 +3864,6 @@ msgid "Retry"
 msgstr ""
 
 #: ui/app.slint
-#: ui/device-sync.slint
 #: ui/dialogs/store-damage-dialog.slint
 msgid "Copied"
 msgstr ""
@@ -4231,7 +3922,6 @@ msgstr[1] ""
 
 #: ui/components/account-calendars.slint
 #: ui/components/calendar.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Paused"
 msgstr ""
 
@@ -4390,6 +4080,16 @@ msgstr ""
 #: ui/dialogs/calendar-details-dialog.slint
 #: ui/dialogs/settings-dialog.slint
 msgid "Edit"
+msgstr ""
+
+#: ui/components/account-mail-preferences.slint
+#: ui/components/composer-actions.slint
+#: ui/device-sync.slint
+#: ui/dialogs/settings-dialog.slint
+#: ui/link-services.slint
+#: ui/translation.slint
+#: ui/views/contacts-view.slint
+msgid "Remove"
 msgstr ""
 
 #: ui/components/account-mail-preferences.slint
@@ -4683,6 +4383,19 @@ msgid "Saving…"
 msgstr ""
 
 #: ui/components/account-mail-preferences.slint
+#: ui/components/composer-actions.slint
+#: ui/components/theme-editor.slint
+#: ui/dialogs/calendar-event-dialog.slint
+#: ui/dialogs/folder-dialog.slint
+#: ui/dialogs/saved-search-dialog.slint
+#: ui/network.slint
+#: ui/translation.slint
+#: ui/views/files-view.slint
+#: ui/views/mail-reading-pane.slint
+msgid "Save"
+msgstr ""
+
+#: ui/components/account-mail-preferences.slint
 msgid ""
 "OpenPGP protects message bodies and attachments. Digital signatures let "
 "recipients check who signed a message."
@@ -4848,11 +4561,20 @@ msgid "Account settings"
 msgstr ""
 
 #: ui/components/account-status.slint
+#: ui/device-sync.slint
 msgid "Sign in again"
 msgstr ""
 
 #: ui/components/account-status.slint
 msgid "Try now"
+msgstr ""
+
+#: ui/components/account-status.slint
+#: ui/dialogs/settings-dialog.slint
+#: ui/folder-refusals.slint
+#: ui/translation.slint
+#: ui/views/mail-list-pane.slint
+msgid "Try again"
 msgstr ""
 
 #: ui/components/agent-access-page.slint
@@ -4985,7 +4707,6 @@ msgstr ""
 #: ui/components/agent-access-page.slint
 #: ui/components/email-composer.slint
 #: ui/components/selectable-text.slint
-#: ui/device-sync.slint
 #: ui/dialogs/oauth-setup-dialog.slint
 #: ui/views/mail-reading-pane.slint
 msgid "Copy"
@@ -5232,12 +4953,10 @@ msgid "Every two weeks"
 msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
-#: ui/device-sync.slint
 msgid "Monthly"
 msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
-#: ui/device-sync.slint
 msgid "Yearly"
 msgstr ""
 
@@ -5768,26 +5487,6 @@ msgstr ""
 #. A color's shade for screen readers, 3 the darkest.
 #: ui/components/composer-actions.slint
 msgid "{0}, dark {1}"
-msgstr ""
-
-#: ui/components/composer-actions.slint
-msgid "Improving the text…"
-msgstr ""
-
-#: ui/components/composer-actions.slint
-msgid "Writing tools"
-msgstr ""
-
-#: ui/components/composer-actions.slint
-msgid "Proofread"
-msgstr ""
-
-#: ui/components/composer-actions.slint
-msgid "Translate…"
-msgstr ""
-
-#: ui/components/composer-actions.slint
-msgid "Edit prompts…"
 msgstr ""
 
 #: ui/components/composer-actions.slint
@@ -6857,7 +6556,6 @@ msgid "Accept"
 msgstr ""
 
 #: ui/components/invitation-card.slint
-#: ui/device-sync.slint
 #: ui/dialogs/calendar-details-dialog.slint
 msgid "Decline"
 msgstr ""
@@ -7100,6 +6798,7 @@ msgstr ""
 
 #: ui/components/popup-menu.slint
 #: ui/components/tab-overview.slint
+#: ui/device-sync.slint
 #: ui/dialogs/import-dialog.slint
 #: ui/views/files-view.slint
 #: ui/views/onboarding-view.slint
@@ -7432,6 +7131,14 @@ msgstr ""
 #: ui/components/rule-editor.slint
 #: ui/dialogs/settings-dialog.slint
 msgid "Edit rule"
+msgstr ""
+
+#. says it, now that a location can come before it.
+#: ui/components/rule-editor.slint
+#: ui/dialogs/folder-dialog.slint
+#: ui/dialogs/saved-search-dialog.slint
+#: ui/views/files-view.slint
+msgid "Name"
 msgstr ""
 
 #: ui/components/rule-editor.slint
@@ -8038,7 +7745,6 @@ msgid "Unsaved changes"
 msgstr ""
 
 #: ui/components/theme-editor.slint
-#: ui/device-sync.slint
 msgid "Saved"
 msgstr ""
 
@@ -8142,11 +7848,6 @@ msgstr ""
 msgid "Fit to width"
 msgstr ""
 
-#. The words on a scanner the app draws itself, as on iOS.
-#: ui/device-sync.slint
-msgid "Scan the QR code your other device shows."
-msgstr ""
-
 #: ui/device-sync.slint
 #: ui/dialogs/settings-dialog.slint
 msgid "Unnamed device"
@@ -8157,101 +7858,16 @@ msgid "This device"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Flectar Mail Sync"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "All your devices, one subscription"
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Scheduled emails go out from any of your devices"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Snoozes, reply reminders and templates on every device"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Accounts, sign-ins, signatures, profiles and preferences"
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "End-to-end encrypted: not even Flectar Mail can read it"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Subscribe"
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Subscription"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Save {}%"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "/ year"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "/ month"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Billed monthly"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "{} a month, billed yearly"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Billed yearly"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Includes tax. Cancel any time."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Tax is added where it applies. Cancel any time."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Redeem a code"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "{} a month or {} a year"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "{} a month"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "{} a year"
-msgstr ""
-
-#: ui/device-sync.slint
 msgid ""
-"Keep your accounts, preferences, templates, snoozes and reply reminders the "
-"same on all your devices, and let any of them send your scheduled emails. "
-"Everything is end-to-end encrypted, so not even Flectar Mail can read it. "
-"Your mail, contacts and calendars keep syncing with your mail provider."
+"Keep your accounts, signatures, profiles, templates and preferences the same "
+"on all your devices, through your own Google Drive. Your messages never go "
+"there: mail, contacts and calendars keep syncing with your mail provider."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
 "This device was removed from sync on another device. Its accounts and "
-"settings stay here. Set up sync again to reconnect it."
+"settings stay here. Turn sync on again to reconnect it."
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8261,19 +7877,7 @@ msgid ""
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Could not turn on sync: {}"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Enter the sync server's address, such as https://sync.example.com."
-msgstr ""
-
-#: ui/device-sync.slint
 msgid "Could not remove the device: {}"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Could not replace the recovery code: {}"
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8289,118 +7893,55 @@ msgid "Could not change password and sign-in sync: {}"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Could not open the checkout: {}"
+msgid "Google Drive"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Could not open the subscription page: {}"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Start syncing"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Sync this device's setup to your other devices."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Free for {n} day, then {}."
-msgid_plural "Free for {n} days, then {}."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/device-sync.slint
-msgctxt "the price of sync, as a sentence"
-msgid "{}."
+msgid "Turn sync on here, or connect this device to the ones that already sync."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"You get a recovery code to keep somewhere safe. Passwords sync too, and "
-"Google and Microsoft sign-ins and your own app keys go to your devices of "
-"the same kind."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Turn on sync"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Connect this device"
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/views/onboarding-view.slint
-msgid "Already syncing on another device? Add this one to it."
+"Signing in to Google needs your own app keys. Add them in Sign-in settings "
+"first, and enable the Google Drive API in the same project."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"Scan the QR code your other device shows, enter its code, or use your "
-"recovery code."
+"Flectar Mail keeps one encrypted folder in your Drive, hidden from your "
+"files, and can see nothing else there. A password you choose protects it."
 msgstr ""
 
 #: ui/device-sync.slint
-msgid ""
-"Show a QR code for your phone to scan, enter the code your other device "
-"shows, or use your recovery code."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Enter the code your other device shows, or use your recovery code."
-msgstr ""
-
-#: ui/device-sync.slint
+#: ui/dialogs/oauth-setup-dialog.slint
 #: ui/views/onboarding-view.slint
-msgid "Enter code"
+msgid "Sign-in settings"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/views/onboarding-view.slint
-msgid "Scan QR code"
+msgid "Connect Google Drive"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/views/onboarding-view.slint
-msgid "Show QR code"
+msgid "Sign in to Google again"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/views/onboarding-view.slint
-msgid "Recovery code"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Sync server"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Leave empty to use Flectar Mail Sync, or enter your own server."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Sync is paused"
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Sync is on"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Sync could not finish and will try again."
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes made here wait to upload; nothing is lost."
+msgid "Google Drive of {}"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Syncing with {}"
+msgid ""
+"Google no longer accepts this device's sign-in. Changes made here wait until "
+"you sign in again; nothing is lost."
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8409,17 +7950,14 @@ msgid "Syncing…"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Not synced yet."
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Last synced at {}."
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Last synced on {}."
 msgstr ""
 
@@ -8429,117 +7967,13 @@ msgid "Sync now"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Free trial until {}."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Your free trial has ended."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Your free period has ended."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Your subscription has ended."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Until you subscribe, changes wait on each device; nothing is lost."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Renews on {}."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Ends on {}."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "The last payment didn't go through."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Free until {}."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Your code makes sync free on all your devices."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Changes wait on each device; nothing is lost."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"A code makes sync free until {}. Turn off renewal in Manage so you aren't "
-"charged before then."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Then free until {}, with your code."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"Sync keeps going while the payment is tried again. Update your payment "
-"method to keep it."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Sync keeps going while the payment is tried again."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Turn renewal back on, or see invoices."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Change your plan or payment method, see invoices, or cancel."
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-#: ui/views/files-view.slint
-msgid "Manage"
-msgstr ""
-
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Devices"
 msgstr ""
 
 #: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-msgid "Removing a device stops it from reading anything new."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Add a device"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Brings your sync back if you lose all your devices."
-msgstr ""
-
-#: ui/device-sync.slint
 msgid ""
-"Replace it if someone else may have seen it. The old code stops working at "
-"once."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Replace code"
+"To add a device, connect it to the same Google Drive and enter the sync "
+"password."
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8547,21 +7981,13 @@ msgid "Passwords and sign-ins"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "End-to-end encrypted, for all your devices."
+msgid "Encrypted with your sync password before they leave this device."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"Accounts that were on this device before you connected it keep their "
-"passwords and sign-ins here until you share them. Share them only if every "
-"device above is yours."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"Passwords go to all your devices. Google and Microsoft sign-ins and your own "
-"app keys go to your devices of the same kind. Anyone with your recovery code "
-"can sign in to your accounts."
+"Mail passwords go to all your devices. Google and Microsoft sign-ins and "
+"your own app keys go to your devices of the same kind."
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8569,7 +7995,21 @@ msgid "Sync passwords and sign-ins"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Share"
+msgid "Sync password"
+msgstr ""
+
+#: ui/device-sync.slint
+msgid "Asked for once on each device you connect."
+msgstr ""
+
+#: ui/device-sync.slint
+msgid ""
+"Keep it somewhere safe: without it nobody can read the sync data. The "
+"devices that already sync go on when it changes."
+msgstr ""
+
+#: ui/device-sync.slint
+msgid "Change password"
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8583,183 +8023,31 @@ msgstr ""
 #: ui/device-sync.slint
 msgid ""
 "Turning off keeps this device's accounts and settings. Deleting also removes "
-"the encrypted copy from the server; each device keeps its own."
+"the encrypted copy from your Google Drive; each device keeps its own."
 msgstr ""
 
 #: ui/device-sync.slint
-msgid ""
-"Turn on camera access for Flectar Mail in your phone's settings to scan a QR "
-"code."
+msgid "That isn't the sync password. Check it and try again."
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "The QR code scanner didn't start. Try again, or use a code instead."
+msgid "The passwords don't match."
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Code redeemed"
+msgid "Choose a sync password"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid ""
-"Enter the code you were given. Flectar Mail Sync is then free on all your "
-"devices for the time the code covers."
+msgid "Enter your sync password"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Flectar Mail Sync is free until {} on all your devices."
+msgid "Start sync over?"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid ""
-"Flectar Mail Sync is free on all your devices for the time the code covers."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Code"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "That code doesn't exist. Check it and try again."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "That code was already used."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "That code has expired. Ask whoever gave it to you for a new one."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Could not redeem the code: {}"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Redeem"
-msgstr ""
-
-#. paste into another device's recovery code field.
-#: ui/device-sync.slint
-msgid "Flectar Mail Sync recovery code"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"On a new device, open Settings in Flectar Mail, then Sync, choose Recovery "
-"code and enter these 24 words in order."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"Anyone who has these words can restore your Flectar Mail Sync, with the "
-"accounts, passwords and sign-ins it carries. Keep this file somewhere only "
-"you can reach, such as a password manager or a USB drive."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Save your recovery code"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"If you lose all your devices, these 24 words bring everything back, signed "
-"in. Anyone who has them can read your mail and send as you, so write them "
-"down or save them somewhere only you can reach, such as a password manager. "
-"Flectar Mail cannot show them again."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"If you lose all your devices, these 24 words bring your sync back. Anyone "
-"who has them can read your synced setup, so write them down or save them "
-"somewhere only you can reach, such as a password manager. Flectar Mail "
-"cannot show them again."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Save as file"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Could not save the file: {}"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "I saved it"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Add this device?"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Device added"
-msgstr ""
-
-#. Connecting once this device has scanned the other one's code.
-#: ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint
-#: ui/views/onboarding-view.slint
-msgid "Connecting…"
-msgstr ""
-
-#. Connecting once this device has scanned the other one's code.
-#: ui/device-sync.slint
-msgid "Getting a code…"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"On your phone or other device, open Flectar Mail, go to Settings → Sync → "
-"Connect this device, and scan this code."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "QR code for adding a device"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"On your other device, open Flectar Mail and choose Enter code, on the "
-"welcome screen or in Settings → Sync → Connect this device. Then type:"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid ""
-"Check that the new device shows these same words. Add it only if they match."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "A new device asks to join. Add it if it's yours."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "The device is joining. Your accounts will be ready there in a moment."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "The device is joining. It will ask you to sign in to your accounts once."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "The device was not added."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "The code expired. Start again to get a new one."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "That QR code isn't for Flectar Mail Sync, or it expired."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Use a code"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Add device"
+msgid "Change the sync password"
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8767,71 +8055,63 @@ msgid "This device is connected"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Use your recovery code"
+#: ui/link-services.slint
+msgid "Finish signing in in your browser."
+msgstr ""
+
+#: ui/device-sync.slint
+msgid "Could not connect to Google Drive: {}"
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"On your other device, go to Settings → Sync → Add a device → Use a "
-"code. Enter the code it shows:"
+"It protects the sync data in the Google Drive of {}. You enter it once on "
+"each device you connect, and nobody can recover it for you."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"On your other device, go to Settings → Sync → Add a device. Enter the "
-"code it shows:"
+"The Google Drive of {} already holds your sync data. Enter the password you "
+"chose when you turned sync on."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"Type the 24 words of your recovery code, in order. Use this when no other "
-"device is at hand."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "24 words, separated by spaces"
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "Your other device did not add this one."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "The code expired. Get a new one on your other device."
+"Without its password the sync data can't be read. Starting over deletes it "
+"from the Google Drive of {}. Devices that sync with it stop, and keep their "
+"own accounts and settings."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"No sync on this server uses these words. Check each word, and the server "
-"address."
-msgstr ""
-
-#: ui/device-sync.slint
-msgid "That code didn't work. Check it, or get a new one on your other device."
+"Devices that already sync go on without asking for it. New ones need the new "
+"password."
 msgstr ""
 
 #: ui/device-sync.slint
 msgid ""
-"On your phone, go to Settings → Sync → Add a device → Scan QR code, "
-"and scan this code."
+"Your accounts, signatures and preferences arrive in a moment. An account may "
+"ask you to sign in once."
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "QR code for connecting this device"
+msgid "At least {} characters"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Approve this device on your other one. It shows these same words:"
+msgid "Type it again"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid "Approve this device on your other one."
+msgid "Type the sync password again"
 msgstr ""
 
 #: ui/device-sync.slint
-msgid ""
-"Your accounts, signatures and preferences arrive in a moment. Accounts added "
-"on other devices ask you to sign in once."
+msgid "Forgot it?"
+msgstr ""
+
+#: ui/device-sync.slint
+msgid "Delete and start over"
 msgstr ""
 
 #: ui/device-sync.slint
@@ -8839,6 +8119,10 @@ msgstr ""
 #: ui/link-services.slint
 #: ui/views/files-view.slint
 msgid "Connect"
+msgstr ""
+
+#: ui/device-sync.slint
+msgid "Turn on sync"
 msgstr ""
 
 #: ui/dialogs/attachment-preview-dialog.slint
@@ -9895,11 +9179,6 @@ msgid "No matching folders"
 msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
-#: ui/views/onboarding-view.slint
-msgid "Sign-in settings"
-msgstr ""
-
-#: ui/dialogs/oauth-setup-dialog.slint
 msgid "Use your own OAuth app registration for Outlook."
 msgstr ""
 
@@ -10019,8 +9298,9 @@ msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
 msgid ""
-"Create a Desktop app client in Google Cloud and enable the Gmail API. To "
-"send large files from Google Drive, enable the Google Drive API too."
+"Create a Desktop app client in Google Cloud and enable the Gmail API. For "
+"Sync, or to send large files from Google Drive, enable the Google Drive API "
+"too."
 msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
@@ -10071,8 +9351,7 @@ msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
 msgid ""
-"With Flectar Mail Sync, the keys you save here go to your other devices of "
-"this kind too."
+"With Sync, the keys you save here go to your other devices of this kind too."
 msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
@@ -10201,53 +9480,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Storage usage could not be refreshed. Try again."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Your setup on every device"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Paid"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Connect your phone and computers once. Your accounts, preferences, "
-"templates, snoozes and reply reminders stay the same on all of them, and any "
-"of them sends your scheduled emails."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Snoozes, reply reminders and templates everywhere"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Mail accounts, profiles, signatures and preferences"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "No account needed: a recovery code restores it"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Status"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "{n} device"
-msgid_plural "{n} devices"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Your mail stays with your mail provider. Flectar Mail Sync carries your "
-"setup and sign-ins, and a scheduled message until it goes out."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Set up"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -10831,8 +10063,8 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"sync devices phone computer pair qr code recovery code encrypted backup "
-"setup server subscription billing trial plan price redeem passwords sign-ins"
+"sync devices phone computer google drive encrypted backup restore setup "
+"password sign-ins"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -10849,14 +10081,7 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"translation translate languages foreign deepl libretranslate ai model ollama "
-"lm studio always never"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"ai artificial intelligence assistant model server ollama lm studio openai "
-"summary summarize replies writing proofread prompts"
+"translation translate languages foreign deepl libretranslate always never"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -10887,12 +10112,6 @@ msgstr ""
 msgid ""
 "ai agents assistant local model llm mcp model context protocol automation "
 "connected apps access activity"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"services flectar base account sign in subscription paid sync devices "
-"business email custom domain mailbox"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -10946,10 +10165,6 @@ msgid "Translation"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
-msgid "AI"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
 msgid "Notifications"
 msgstr ""
 
@@ -10967,10 +10182,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "AI agents"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Services"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -11959,6 +11170,11 @@ msgid "Connect CardDAV"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
+#: ui/views/files-view.slint
+msgid "Manage"
+msgstr ""
+
+#: ui/dialogs/settings-dialog.slint
 msgid "Fix CardDAV"
 msgstr ""
 
@@ -12295,12 +11511,6 @@ msgid "Quit Flectar Mail"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
-msgid ""
-"Optional paid services from Flectar. Flectar Mail stays free and works "
-"without them."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
 msgid "Flectar Mail, its makers, and its community."
 msgstr ""
 
@@ -12420,6 +11630,12 @@ msgid ""
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
+#: ui/link-services.slint
+#: ui/translation.slint
+msgid "Server address"
+msgstr ""
+
+#: ui/dialogs/settings-dialog.slint
 msgid "https://calendar.example.com/"
 msgstr ""
 
@@ -12452,6 +11668,11 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Stored securely in your system keyring"
+msgstr ""
+
+#: ui/dialogs/settings-dialog.slint
+#: ui/views/onboarding-view.slint
+msgid "Connecting…"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -12800,8 +12021,8 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"Removes your encrypted setup from the sync server and turns sync off on all "
-"your devices."
+"Removes the encrypted sync data from your Google Drive and turns sync off on "
+"all your devices."
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -12823,10 +12044,14 @@ msgid "Remove device?"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
+msgid "A removed device stops syncing the next time it connects."
+msgstr ""
+
+#: ui/dialogs/settings-dialog.slint
 msgid ""
-"It may still be signed in to {}. If it's lost or not yours, change those "
-"passwords, and remove Flectar Mail's access in each account's security "
-"settings."
+"It keeps the accounts and sign-ins it has. If it's lost or not yours, change "
+"your mail passwords and the sync password, and remove Flectar Mail's access "
+"in your Google Account."
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -13136,10 +12361,6 @@ msgid "Stop turning on {} ({})"
 msgstr ""
 
 #: ui/link-services.slint
-msgid "Finish signing in in your browser."
-msgstr ""
-
-#: ui/link-services.slint
 msgid "Nextcloud or ownCloud"
 msgstr ""
 
@@ -13293,6 +12514,10 @@ msgstr ""
 msgid ""
 "Many HTTP proxies only let web connections through, so mail servers may be "
 "refused."
+msgstr ""
+
+#: ui/network.slint
+msgid "Server"
 msgstr ""
 
 #: ui/network.slint
@@ -13559,6 +12784,12 @@ msgid ""
 msgstr ""
 
 #: ui/translation.slint
+msgid ""
+"The server address has to start with https://, or with http://localhost for "
+"a server on this computer."
+msgstr ""
+
+#: ui/translation.slint
 msgid "This message is too long to translate."
 msgstr ""
 
@@ -13620,6 +12851,10 @@ msgid "Translation settings…"
 msgstr ""
 
 #: ui/translation.slint
+msgid "Remove {}"
+msgstr ""
+
+#: ui/translation.slint
 msgid ""
 "Translate messages in other languages with a service you choose. Nothing is "
 "sent until you translate a message, or ask for a language to be translated "
@@ -13649,12 +12884,6 @@ msgid ""
 msgstr ""
 
 #: ui/translation.slint
-msgid ""
-"The AI server in Settings → AI translates, and receives the text you "
-"translate. Ollama or LM Studio on this computer keeps it here."
-msgstr ""
-
-#: ui/translation.slint
 msgid "Messages aren't translated."
 msgstr ""
 
@@ -13663,19 +12892,19 @@ msgid "None"
 msgstr ""
 
 #: ui/translation.slint
-msgid "AI model"
+msgid "A key is saved."
 msgstr ""
 
 #: ui/translation.slint
-msgid "Translates with {} on {}."
-msgstr ""
-
-#: ui/translation.slint
-msgid "Set up an AI server to translate with a model."
+msgid "Remove key"
 msgstr ""
 
 #: ui/translation.slint
 msgid "API key"
+msgstr ""
+
+#: ui/translation.slint
+msgid "API key, if the server asks for one"
 msgstr ""
 
 #: ui/translation.slint
@@ -14722,10 +13951,6 @@ msgid "Translate message"
 msgstr ""
 
 #: ui/views/mail-reading-pane.slint
-msgid "Summarize conversation"
-msgstr ""
-
-#: ui/views/mail-reading-pane.slint
 msgid "Change reminder…"
 msgstr ""
 
@@ -14894,15 +14119,6 @@ msgstr ""
 msgid "Select all email text"
 msgstr ""
 
-#. The user's prompts on the selected text (#241).
-#: ui/views/mail-reading-pane.slint
-msgid "Ask AI"
-msgstr ""
-
-#: ui/views/mail-reading-pane.slint
-msgid "Explain"
-msgstr ""
-
 #: ui/views/mail-reading-pane.slint
 msgid "Link: {}"
 msgstr ""
@@ -15007,6 +14223,14 @@ msgstr ""
 
 #: ui/views/onboarding-view.slint
 msgid "Add your own app key to enable Outlook."
+msgstr ""
+
+#: ui/views/onboarding-view.slint
+msgid "Already syncing on another device?"
+msgstr ""
+
+#: ui/views/onboarding-view.slint
+msgid "Restore from Google Drive"
 msgstr ""
 
 #: ui/views/onboarding-view.slint

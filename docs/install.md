@@ -40,7 +40,8 @@ custom client ID restores the defaults when available. Each provider enables
 separately once its configuration is saved. A Google app needs the Gmail API
 turned on in its Google Cloud project. Google Calendar also needs the CalDAV
 API and the Google Calendar API, Google Contacts the Google Contacts CardDAV
-API, and sending large files from Google Drive the Google Drive API.
+API, and sending large files from Google Drive the Google Drive API, as does
+Sync.
 
 On Android, Google finds the Cloud project from the app's package name and
 signing certificate rather than from a client ID, and only one project can
@@ -50,6 +51,25 @@ Google client ID to enter on a phone. To use your own project there, sign the
 app with your own key, as described in
 [Using your own Google Cloud project](#using-your-own-google-cloud-project), or
 add Gmail with a Google app password.
+
+### Set up Google app keys for sync
+
+[Sync](features.md#sync-between-devices) keeps its data in your own Google
+Drive, and signs in with the same Google app keys as Gmail. If you have none:
+
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com/)
+   and turn on the **Google Drive API** in it.
+2. Set up its Google Auth Platform with the audience **External** and your own
+   address as the contact, and add the scope
+   `https://www.googleapis.com/auth/drive.appdata`.
+3. Under **Audience**, choose **Publish app**. While the app is in testing,
+   Google ends each sign-in after 7 days, and Sync would ask you to sign in
+   every week.
+4. Create an OAuth client of type **Desktop app**, and enter its client ID and
+   secret in **Sign-in settings**.
+
+Google shows a warning that it hasn't verified the app when the project also
+asks for Gmail. It's your own project, so choose **Advanced** and go on.
 
 ## Windows and macOS
 

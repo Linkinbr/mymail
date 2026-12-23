@@ -1,4 +1,4 @@
-//! Passwords and sign-ins Flectar Mail Sync carries between the user's
+//! Passwords and sign-ins Sync carries between the user's
 //! devices (migration 039). Every secret here stays sealed for the group;
 //! only the system credential store holds one in the clear.
 
@@ -94,15 +94,6 @@ pub fn put_share(conn: &Connection, share: &Share) -> Result<()> {
     Ok(())
 }
 
-/// Stop sharing it: its record goes for every device.
-pub fn forget_share(conn: &Connection, account_id: i64, kind: &str, family: &str) -> Result<()> {
-    conn.execute(
-        "DELETE FROM sign_in_shares WHERE account_id = ?1 AND kind = ?2 AND family = ?3",
-        params![account_id, kind, family],
-    )?;
-    Ok(())
-}
-
 /// A password or sign-in was entered on this device: read it again, and
 /// share it in place of the one the group has.
 pub fn mark_fresh(conn: &Connection, account_id: i64) -> Result<()> {
@@ -153,36 +144,6 @@ pub fn follow_stale(
 
 /// Sign-in sync was turned on again: read every share's credential store.
 pub fn recheck_all(conn: &Connection) -> Result<()> {
-    conn.execute("UPDATE sign_in_shares SET checked_at = 0", [])?;
-    Ok(())
-}
-
-/// This device joined a group: the passwords and sign-ins of the accounts
-/// it has stay here until the user shares them.
-pub fn hold_existing(conn: &Connection) -> Result<()> {
-    conn.execute(
-        "INSERT OR IGNORE INTO sign_in_holds (account_id)
-         SELECT id FROM accounts
-         WHERE mail_protocol <> 'local'
-           AND (auth_kind = 'password' OR provider IN ('gmail', 'microsoft'))",
-        [],
-    )?;
-    Ok(())
-}
-
-/// The accounts whose sign-ins stay here until the user shares them.
-pub fn held(conn: &Connection) -> Result<std::collections::HashSet<i64>> {
-    let mut statement = conn.prepare("SELECT account_id FROM sign_in_holds")?;
-    let held = statement
-        .query_map([], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(held)
-}
-
-/// The user shares them: their passwords and sign-ins go to the group like
-/// those of accounts added since.
-pub fn release_holds(conn: &Connection) -> Result<()> {
-    conn.execute("DELETE FROM sign_in_holds", [])?;
     conn.execute("UPDATE sign_in_shares SET checked_at = 0", [])?;
     Ok(())
 }
@@ -284,7 +245,7 @@ mod tests {
             kind: "password".into(),
             family: "any".into(),
             record_id: Some([7; 16]),
-            sealed: Some("{\"epoch\":1,\"data\":\"x\"}".into()),
+            sealed: Some("AAAA".into()),
             fingerprint: Some(vec![1, 2, 3]),
             fresh: false,
             stale: false,
@@ -296,7 +257,7 @@ mod tests {
         let marked = super::share(&conn, 1, "password", "any").unwrap().unwrap();
         assert!(marked.fresh);
         assert_eq!(marked.checked_at, 0);
-        forget_share(&conn, 1, "password", "any").unwrap();
+        conn.execute("DELETE FROM sign_in_shares", []).unwrap();
         assert!(shares(&conn).unwrap().is_empty());
 
         let arrival = Arrival {
@@ -318,28 +279,5 @@ mod tests {
         assert_eq!(arrivals(&conn).unwrap(), std::slice::from_ref(&newer));
         drop_arrivals_of_record(&conn, &[9; 16]).unwrap();
         assert!(arrivals(&conn).unwrap().is_empty());
-    }
-
-    #[test]
-    fn accounts_from_before_a_join_hold_their_sign_ins_until_released() {
-        let conn = testutil::conn();
-        testutil::seed_account(&conn);
-        hold_existing(&conn).unwrap();
-        assert_eq!(held(&conn).unwrap(), std::collections::HashSet::from([1]));
-        put_share(
-            &conn,
-            &Share {
-                account_id: 1,
-                kind: "password".into(),
-                family: "any".into(),
-                checked_at: 10,
-                ..Share::default()
-            },
-        )
-        .unwrap();
-        release_holds(&conn).unwrap();
-        assert!(held(&conn).unwrap().is_empty());
-        let share = share(&conn, 1, "password", "any").unwrap().unwrap();
-        assert_eq!(share.checked_at, 0, "read again at once");
     }
 }

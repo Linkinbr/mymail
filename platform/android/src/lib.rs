@@ -111,12 +111,6 @@ fn app_cache_dir(app: &slint::android::AndroidApp) -> Result<std::path::PathBuf,
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
     observability::install();
-    // A copy Google Play installed sells nothing through the website. Not
-    // knowing, it does, as the APKs on GitHub do.
-    match store::installed_by_play(&app) {
-        Ok(play) => flectar_mail::platform::installed_by_play(play),
-        Err(error) => tracing::warn!(%error, "could not tell which store installed the app"),
-    }
     // Google sign-in follows the key that signed this copy.
     if let Err(error) = signing::install(&app) {
         tracing::warn!(%error, "could not tell which key signed the app");
@@ -173,7 +167,6 @@ fn android_main(app: slint::android::AndroidApp) {
         Ok(spelling) => platform.spelling = Some(std::sync::Arc::new(spelling)),
         Err(error) => tracing::warn!(%error, "spell checking unavailable"),
     }
-    platform.qr_scanner = Some(std::sync::Arc::new(qr_scanner::AndroidQrScanner::new(&app)));
     slint::android::init(app).expect("failed to initialize Slint's Android backend");
     flectar_mail::run(platform).expect("Flectar Mail terminated with an error");
     // Work that outlives the activity, such as a check for new mail, asks
@@ -211,10 +204,6 @@ mod motion;
 mod pdf;
 #[cfg(target_os = "android")]
 mod proxy;
-mod qr_scanner;
-#[cfg(target_os = "android")]
 mod signing;
 #[cfg(target_os = "android")]
 mod spelling;
-#[cfg(target_os = "android")]
-mod store;

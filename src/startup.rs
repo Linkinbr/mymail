@@ -632,7 +632,6 @@ pub(crate) enum StartupUpdate {
 }
 
 const MAX_PENDING_THREAD_UPDATES: usize = 2_048;
-const MAX_PENDING_PAIRING_STEPS: usize = 16;
 
 /// An account's latest sync state, as its last `AccountState` event told it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -673,14 +672,11 @@ pub(crate) struct PendingCoreUpdates {
     pub(crate) damaged_stores: Vec<(StoreKind, String)>,
 }
 
-/// What Flectar Mail Sync reported since the window last looked.
+/// What sync between devices reported since the window last looked.
 #[derive(Default)]
 pub(crate) struct DeviceSyncUpdates {
     /// Where sync stands, as last reported.
     pub(crate) status: Option<flectar_mail_core::device_sync::DeviceSyncStatus>,
-    /// Steps of adding a device, by pairing, oldest first. A pairing the
-    /// user ended can still report one; the window keeps only its own.
-    pub(crate) pairing: Vec<(u64, flectar_mail_core::device_sync::PairingEvent)>,
     /// Another device changed synced preferences.
     pub(crate) settings_changed: bool,
     /// Another device changed accounts.
@@ -977,19 +973,6 @@ pub(crate) fn spawn_core_event_listener(
                         .unwrap_or_else(|poisoned| poisoned.into_inner())
                         .device_sync
                         .status = Some(*status);
-                    true
-                }
-                Ok(CoreEvent::DeviceSyncPairing { pairing, event }) => {
-                    let mut pending = pending
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    let steps = &mut pending.device_sync.pairing;
-                    // A pairing has a handful of steps; never let a stalled
-                    // window queue more.
-                    if steps.len() == MAX_PENDING_PAIRING_STEPS {
-                        steps.remove(0);
-                    }
-                    steps.push((pairing, event));
                     true
                 }
                 Ok(CoreEvent::SettingsChanged) => {

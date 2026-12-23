@@ -17,8 +17,8 @@ trap 'rm -rf -- "$work_dir"' EXIT
 cd "$repo_root"
 
 # Preview and screenshot scripts use temporary hidden .slint files. Byte
-# order, as CI sorts, whatever the locale: others put ai.slint before
-# ai-summary.slint.
+# order, as CI sorts, whatever the locale: others put app.slint before
+# app-icon.slint.
 find ui -type f -name '*.slint' ! -name '.*' -print0 \
   | LC_ALL=C sort -z >"$work_dir/sources"
 extract=(slint-tr-extractor --no-default-translation-context

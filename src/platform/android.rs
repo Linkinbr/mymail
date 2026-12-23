@@ -137,20 +137,6 @@ pub(crate) fn clipboard_image_png() -> Option<Vec<u8>> {
     None
 }
 
-static SELLS_SYNC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-
-/// Whether this copy may send people to the web checkout for Flectar Mail
-/// Sync. The APKs on GitHub may. One Google Play installed must not: Play
-/// requires its own billing for in-app purchases.
-pub(crate) fn sells_sync() -> bool {
-    SELLS_SYNC.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-/// Say whether Google Play installed this copy, before the app starts.
-pub fn installed_by_play(play: bool) {
-    SELLS_SYNC.store(!play, std::sync::atomic::Ordering::Relaxed);
-}
-
 static APP_SIGNING: OnceLock<super::AppSigning> = OnceLock::new();
 
 /// Say which certificate signed this copy, by the SHA-1 and SHA-256 digests
@@ -166,7 +152,7 @@ pub(crate) fn app_signing() -> Option<&'static super::AppSigning> {
     Some(APP_SIGNING.get().unwrap_or(&UNKNOWN))
 }
 
-/// How this device appears in Flectar Mail Sync's device list: by its model,
+/// How this device appears in Sync's device list: by its model,
 /// such as "Pixel 8", as Chrome names Android devices. Android has no host
 /// name for it, and the name the user gave the phone needs the Java APIs.
 pub(crate) fn device_description() -> flectar_mail_core::device_sync::DeviceDescription {

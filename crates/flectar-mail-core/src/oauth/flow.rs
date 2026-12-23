@@ -107,13 +107,53 @@ pub async fn authorize_with_broker(
             scopes.push(extra);
         }
     }
+    // Microsoft issues single-resource access tokens. When the consent spans
+    // more than one resource (e.g. the Graph Teams scope added at sign-in
+    // alongside the outlook.office.com mail scopes), redeem the code
+    // explicitly for the MAIL resource so the returned token's audience is
+    // unambiguous. The refresh token stays multi-resource, so the extra
+    // consented scopes are redeemed on demand later (see
+    // `TokenProvider::access_token_for_scope`). Google has no such constraint
+    // and is left to return a token covering every granted scope.
+    let redeem_for =
+        (provider == Provider::Microsoft && !extra_scopes.is_empty()).then(|| cfg.scopes.join(" "));
+    // A grant widened for one feature keeps what others were granted: Drive
+    // asked for after Calendar keeps Calendar, and the other way round.
+    authorize_scopes(
+        provider, &scopes, true, redeem_for, login_hint, redirects, open_url,
+    )
+    .await
+}
+
+/// Sign in to `provider` for `scopes` alone, apart from what the user
+/// granted before: the tokens reach nothing else.
+pub(crate) async fn authorize_only(
+    provider: Provider,
+    scopes: &[&str],
+    redirects: OAuthRedirectBrokerHandle,
+    open_url: impl FnOnce(String) -> std::result::Result<(), String> + Send,
+) -> Result<OAuthOutcome> {
+    authorize_scopes(provider, scopes, false, None, None, redirects, open_url).await
+}
+
+async fn authorize_scopes(
+    provider: Provider,
+    scopes: &[&str],
+    include_granted: bool,
+    redeem_for: Option<String>,
+    login_hint: Option<&str>,
+    redirects: OAuthRedirectBrokerHandle,
+    open_url: impl FnOnce(String) -> std::result::Result<(), String> + Send,
+) -> Result<OAuthOutcome> {
+    let cfg = for_provider(provider)
+        .ok_or_else(|| CoreError::Auth("provider does not use oauth".into()))?;
 
     // Google does not support custom-scheme or loopback browser redirects for
     // Android OAuth clients. The Android broker uses AuthorizationClient and
     // returns a Play-Services-managed access token instead. Play services
     // finds the OAuth client from the app's package and signing certificate,
     // so no client ID is needed or sent.
-    if let Some(result) = redirects.authorize_platform(provider, &scopes, true).await {
+    if let Some(result) = redirects.authorize_platform(provider, scopes, true).await {
         let token = result?;
         let identity = google_identity_from_access_token(&token.access_token).await?;
         return Ok(OAuthOutcome {
@@ -124,7 +164,7 @@ pub async fn authorize_with_broker(
             access_token: token.access_token,
             expires_in: token.expires_in,
             refresh_token: Some(
-                crate::oauth::tokens::platform_google_marker(&scopes)
+                crate::oauth::tokens::platform_google_marker(scopes)
                     .map_err(|error| CoreError::Auth(error.to_string()))?,
             ),
             client_id: crate::oauth::tokens::PLATFORM_GOOGLE_CLIENT.to_owned(),
@@ -157,9 +197,10 @@ pub async fn authorize_with_broker(
         urlencode(&challenge),
     );
     if provider == Provider::Gmail {
-        // A grant widened for one feature keeps what others were granted: Drive asked for
-        // after Calendar keeps Calendar, and the other way round.
-        auth_url.push_str("&access_type=offline&prompt=consent&include_granted_scopes=true");
+        auth_url.push_str("&access_type=offline&prompt=consent");
+        if include_granted {
+            auth_url.push_str("&include_granted_scopes=true");
+        }
     }
     if let Some(hint) = login_hint {
         auth_url.push_str(&format!("&login_hint={}", urlencode(hint)));
@@ -199,16 +240,8 @@ pub async fn authorize_with_broker(
     if let Some(cs) = client_secret.as_ref() {
         form.push(("client_secret".to_string(), cs.clone()));
     }
-    // Microsoft issues single-resource access tokens. When the consent spans
-    // more than one resource (e.g. the Graph Teams scope added at sign-in
-    // alongside the outlook.office.com mail scopes), redeem the code
-    // explicitly for the MAIL resource so the returned token's audience is
-    // unambiguous. The refresh token stays multi-resource, so the extra
-    // consented scopes are redeemed on demand later (see
-    // `TokenProvider::access_token_for_scope`). Google has no such constraint
-    // and is left to return a token covering every granted scope.
-    if provider == Provider::Microsoft && !extra_scopes.is_empty() {
-        form.push(("scope".to_string(), cfg.scopes.join(" ")));
+    if let Some(scope) = redeem_for {
+        form.push(("scope".to_string(), scope));
     }
 
     let body = post_form(Owner::App, cfg.token_url, &form)

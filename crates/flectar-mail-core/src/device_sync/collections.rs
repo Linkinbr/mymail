@@ -3,21 +3,22 @@
 //! Each item is one record. Accounts carry their per-account preferences;
 //! preferences, signatures, profiles and blocked senders are named records
 //! (their record ids derive from their key, so two devices that block the
-//! same sender write the same record), templates, snoozes, scheduled sends
-//! and reply reminders are records under their own sync id, and each device
-//! describes itself in a `device` record under its own device id. Passwords,
-//! sign-ins and app keys travel sealed (`sign_ins`, `app_keys`).
+//! same sender write the same record), templates are records under their own
+//! sync id, and each device describes itself in a `device` record under its
+//! own device id. Passwords, sign-ins and app keys travel sealed
+//! (`sign_ins`, `app_keys`). Nothing here comes from a message: snoozes,
+//! reminders and scheduled mail stay on their device.
 
-use super::store::{Incoming, RecordId, body_hash, set_local_hash};
+use super::record::{Entry, RecordId, Version, hex, unhex};
+use super::store::{Incoming, body_hash, set_local_hash};
 use crate::db::repo;
 use crate::error::Result;
 use crate::models::{
     AccountSettings, MailProfile, MailProtocol, PortableAccountConfig, Settings, Signature,
     SignatureDefaults, clean_account_name,
 };
-use flectar_mail_sync_client::{Entry, Mirrored};
 use rusqlite::{Connection, OptionalExtension, params};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 
 pub(crate) const PREF: &str = "pref";
@@ -26,9 +27,6 @@ pub(crate) const SIGNATURE: &str = "signature";
 pub(crate) const PROFILE: &str = "profile";
 pub(crate) const DEVICE: &str = "device";
 pub(crate) const TEMPLATE: &str = "template";
-pub(crate) const SNOOZE: &str = "snooze";
-pub(crate) const SCHEDULED: &str = "scheduled";
-pub(crate) const REMINDER: &str = "reminder";
 pub(crate) const SIGN_IN: &str = "signin";
 pub(crate) const BLOCK: &str = "block";
 pub(crate) const APP_KEYS: &str = "appkeys";
@@ -36,9 +34,8 @@ pub(crate) const APP_KEYS: &str = "appkeys";
 /// The largest template body that syncs.
 const MAX_TEMPLATE_BYTES: usize = 192 * 1024;
 
-/// The largest record body that syncs, with room for the rest of the record
-/// under the server's 256 KiB limit: one record too large would stop every
-/// upload.
+/// The largest record body that syncs, so no item makes every device's file
+/// slow to move.
 const MAX_BODY_BYTES: usize = 250 * 1024;
 
 /// The schema this version writes and reads for `collection`, or `None` for
@@ -49,8 +46,9 @@ const MAX_BODY_BYTES: usize = 250 * 1024;
 /// this device leaves them alone until it updates.
 pub(crate) fn schema(collection: &str) -> Option<u32> {
     match collection {
-        PREF | ACCOUNT | SIGNATURE | PROFILE | DEVICE | TEMPLATE | SNOOZE | SCHEDULED
-        | REMINDER | SIGN_IN | BLOCK | APP_KEYS => Some(1),
+        PREF | ACCOUNT | SIGNATURE | PROFILE | DEVICE | TEMPLATE | SIGN_IN | BLOCK | APP_KEYS => {
+            Some(1)
+        }
         _ => None,
     }
 }
@@ -85,7 +83,7 @@ fn account_entry(config: &crate::models::AccountConfig, body: Value) -> Entry {
 
 /// Preferences that follow the user to every device: how the app looks and
 /// reads, and how mail and contacts behave. Window, notification, sound,
-/// battery and storage choices stay per device, as do AI and OAuth app
+/// battery and storage choices stay per device, as do OAuth app
 /// settings, which go with secrets kept on each device, accessibility and
 /// update choices, and spelling, whose dictionaries differ between devices.
 pub(crate) const SYNCED_PREFERENCES: &[&str] = &[
@@ -156,8 +154,8 @@ pub(crate) fn synced_settings_changed(previous: &Settings, next: &Settings) -> b
         .any(|key| previous.get(*key) != next.get(*key))
 }
 
-/// Record ids of named items, derived by the sync client from the group's
-/// keys, so they are the same on every device.
+/// Record ids of named items, derived from the vault's keys, so they are
+/// the same on every device.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Names {
     ids: HashMap<String, RecordId>,
@@ -170,10 +168,6 @@ impl Names {
 
     pub fn get(&self, name: &str) -> Option<RecordId> {
         self.ids.get(name).copied()
-    }
-
-    pub fn contains(&self, name: &str) -> bool {
-        self.ids.contains_key(name)
     }
 }
 
@@ -209,21 +203,6 @@ pub(crate) fn names_needed(settings: &Settings, blocked: &[String]) -> Vec<Strin
         .chain(settings.mail_profiles.iter().map(|p| profile_name(&p.id)))
         .chain(blocked.iter().map(|address| block_name(address)))
         .collect()
-}
-
-pub(crate) fn sync_id_bytes(sync_id: &str) -> Option<RecordId> {
-    if sync_id.len() != 32 {
-        return None;
-    }
-    let mut out = [0u8; 16];
-    for (index, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(sync_id.get(index * 2..index * 2 + 2)?, 16).ok()?;
-    }
-    Some(out)
-}
-
-fn sync_id_hex(id: &RecordId) -> String {
-    id.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Local account ids and their sync ids, both ways.
@@ -353,7 +332,7 @@ fn carry_unknown(local: &mut Value, mirrored: &Value, skip: &[&str]) {
 pub(crate) fn snapshot(
     conn: &Connection,
     names: &Names,
-    mirror: &BTreeMap<RecordId, Mirrored>,
+    mirror: &BTreeMap<RecordId, Version>,
     device: (RecordId, Value),
 ) -> Result<BTreeMap<RecordId, Entry>> {
     let settings = repo::settings::get(conn)?;
@@ -376,7 +355,7 @@ pub(crate) fn snapshot(
         if config.mail_protocol == MailProtocol::Local {
             continue;
         }
-        let Some(id) = ids.by_local.get(&config.id).and_then(|s| sync_id_bytes(s)) else {
+        let Some(id) = ids.by_local.get(&config.id).and_then(|s| unhex(s)) else {
             continue;
         };
         let sort_order = sort_orders.get(&config.id).copied().unwrap_or_default();
@@ -436,7 +415,7 @@ pub(crate) fn snapshot(
     }
 
     for (sync_id, body) in template_bodies(conn)? {
-        if let Some(id) = sync_id_bytes(&sync_id) {
+        if let Some(id) = unhex(&sync_id) {
             records.insert(id, entry(TEMPLATE, body));
         }
     }
@@ -454,82 +433,6 @@ pub(crate) fn snapshot(
                 ),
             );
         }
-    }
-
-    let mut snoozes = conn.prepare(
-        "SELECT s.sync_id, a.sync_id, s.anchor, s.wake_at FROM synced_snoozes s
-         JOIN accounts a ON a.id = s.account_id WHERE a.sync_id IS NOT NULL",
-    )?;
-    let rows = snoozes.query_map([], |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, String>(2)?,
-            row.get::<_, i64>(3)?,
-        ))
-    })?;
-    for row in rows {
-        let (sync_id, account, anchor, wake_at) = row?;
-        let (Some(id), Ok(anchor)) = (
-            sync_id_bytes(&sync_id),
-            serde_json::from_str::<Value>(&anchor),
-        ) else {
-            continue;
-        };
-        records.insert(
-            id,
-            entry(
-                SNOOZE,
-                json!({"account": account, "anchor": anchor, "wakeAt": wake_at}),
-            ),
-        );
-    }
-
-    for send in repo::synced_sends::all(conn)? {
-        let (Some(id), Some(account)) = (
-            sync_id_bytes(&send.sync_id),
-            ids.by_local.get(&send.account_id),
-        ) else {
-            continue;
-        };
-        let (file, preview) = repo::synced_sends::file(conn, &send.sync_id)?;
-        // A message in a file never goes into the record, even once fetched
-        // here, and nothing larger than a record holds ever does: one record
-        // too large would stop every upload.
-        let mime = repo::synced_sends::mime(conn, &send.sync_id)?.filter(|mime| {
-            file.is_none() && mime.len() <= super::scheduled::MAX_SHARED_MESSAGE_BYTES
-        });
-        let carried = super::scheduled::Carried {
-            mime: mime.as_deref(),
-            file: file.as_deref(),
-            preview: preview.as_deref(),
-        };
-        records.insert(
-            id,
-            entry(SCHEDULED, super::scheduled::body(&send, account, carried)),
-        );
-    }
-
-    // When it came due stays on each device: every device sees for itself
-    // that nobody replied.
-    for reminder in repo::reply_reminders::all(conn)? {
-        let (Some(id), Some(account)) = (
-            sync_id_bytes(&reminder.sync_id),
-            ids.by_local.get(&reminder.account_id),
-        ) else {
-            continue;
-        };
-        records.insert(
-            id,
-            entry(
-                REMINDER,
-                json!({
-                    "account": account,
-                    "messageId": reminder.message_id,
-                    "remindAt": reminder.remind_at,
-                }),
-            ),
-        );
     }
 
     // Passwords and sign-ins, sealed for the group (sign_ins.rs). Turned
@@ -667,9 +570,6 @@ pub(crate) struct Applied {
     pub settings_changed: bool,
     pub accounts_changed: bool,
     pub follow_ups: Vec<FollowUp>,
-    /// Conversations whose state changed here, such as one another device
-    /// snoozed: the mail lists show them again.
-    pub threads_changed: Vec<i64>,
     /// Another device blocked a sender, or stopped blocking one.
     pub blocked_changed: bool,
     /// Another device chose other folders for an account's roles, such as
@@ -689,7 +589,7 @@ fn readable(entry: &Entry) -> bool {
 fn order(collection: &str, deleted: bool) -> (u8, bool) {
     let rank = match collection {
         ACCOUNT => 0,
-        PREF | SIGNATURE | PROFILE | TEMPLATE | SNOOZE | SCHEDULED | REMINDER | BLOCK => 1,
+        PREF | SIGNATURE | PROFILE | TEMPLATE | BLOCK => 1,
         _ => 2,
     };
     (rank, deleted)
@@ -740,10 +640,7 @@ pub(crate) fn apply(
                     .get(&id)
                     .filter(|before| before.collection == next.collection)
                     .map(|before| &before.body);
-                let mut body = super::merge::merge(base, &local.body, &next.body, false);
-                if next.collection == SCHEDULED {
-                    super::scheduled::settle(base, &local.body, &next.body, &mut body);
-                }
+                let body = super::merge::merge(base, &local.body, &next.body, false);
                 let merged = Entry {
                     collection: next.collection.clone(),
                     schema: next.schema,
@@ -805,16 +702,6 @@ pub(crate) fn apply(
         repo::settings::set(conn, &settings)?;
         applied.settings_changed = true;
     }
-    // Snoozes and reply reminders that waited for their conversation's mail.
-    applied
-        .threads_changed
-        .extend(repo::snoozes::attach_waiting(
-            conn,
-            crate::models::now_ms(),
-        )?);
-    applied
-        .threads_changed
-        .extend(repo::reply_reminders::attach_waiting(conn)?);
     Ok(applied)
 }
 
@@ -956,9 +843,6 @@ fn apply_put(
             Ok(Outcome::Applied)
         }
         TEMPLATE => apply_template(conn, id, &entry.body),
-        SNOOZE => apply_snooze(conn, id, &entry.body, applied),
-        SCHEDULED => apply_scheduled(conn, id, &entry.body, applied),
-        REMINDER => apply_reminder(conn, id, &entry.body, applied),
         SIGN_IN => apply_sign_in(conn, id, &entry.body),
         BLOCK => apply_block(conn, &entry.body, applied),
         APP_KEYS => apply_app_keys(conn, id, &entry.body),
@@ -987,7 +871,7 @@ fn apply_account(
         return Ok(Outcome::Ignored);
     }
     let name = config.name.as_deref().and_then(clean_account_name);
-    let sync_id = sync_id_hex(id);
+    let sync_id = hex(id);
     let mut local = conn
         .query_row(
             "SELECT id FROM accounts WHERE sync_id = ?1",
@@ -1163,7 +1047,7 @@ fn apply_template(conn: &Connection, id: &RecordId, body: &Value) -> Result<Outc
         .get("shortcut")
         .and_then(Value::as_str)
         .filter(|shortcut| !shortcut.is_empty());
-    let sync_id = sync_id_hex(id);
+    let sync_id = hex(id);
     if joining(conn)? {
         adopt_template_twin(conn, &sync_id, name, subject, body_text)?;
     }
@@ -1310,43 +1194,6 @@ fn adopt_profile_twin(settings: &mut Settings, profile: &mut MailProfile) {
     }
 }
 
-/// Snooze a conversation as another device did. The shared snooze is kept
-/// even before the conversation's mail arrives here; it snoozes it then.
-fn apply_snooze(
-    conn: &Connection,
-    id: &RecordId,
-    body: &Value,
-    applied: &mut Applied,
-) -> Result<Outcome> {
-    let (Some(account), Some(anchor), Some(wake_at)) = (
-        body.get("account").and_then(Value::as_str),
-        body.get("anchor").filter(|anchor| anchor.is_object()),
-        body.get("wakeAt").and_then(Value::as_i64),
-    ) else {
-        return Ok(Outcome::Ignored);
-    };
-    let Some(account_id) = account_ids(conn)?.by_sync.get(account).copied() else {
-        return Ok(Outcome::Waiting);
-    };
-    // Already over: taken on as gone, so this device removes it everywhere.
-    if wake_at <= crate::models::now_ms() {
-        return Ok(Outcome::Applied);
-    }
-    let sync_id = sync_id_hex(id);
-    conn.execute(
-        "INSERT INTO synced_snoozes (sync_id, account_id, anchor, wake_at)
-         VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(sync_id) DO UPDATE SET
-           account_id = excluded.account_id, anchor = excluded.anchor,
-           wake_at = excluded.wake_at",
-        params![sync_id, account_id, anchor.to_string(), wake_at],
-    )?;
-    if let Some(thread) = repo::snoozes::attach(conn, &sync_id, account_id, anchor, wake_at)? {
-        applied.threads_changed.push(thread);
-    }
-    Ok(Outcome::Applied)
-}
-
 /// Take on a reply reminder another device set or moved. It is kept before
 /// its message arrives here, and its conversation comes back then if nobody
 /// replied.
@@ -1434,88 +1281,10 @@ fn apply_app_keys(conn: &Connection, id: &RecordId, body: &Value) -> Result<Outc
     Ok(Outcome::Applied)
 }
 
-fn apply_reminder(
-    conn: &Connection,
-    id: &RecordId,
-    body: &Value,
-    applied: &mut Applied,
-) -> Result<Outcome> {
-    let (Some(account), Some(message_id), Some(remind_at)) = (
-        body.get("account").and_then(Value::as_str),
-        body.get("messageId")
-            .and_then(Value::as_str)
-            .filter(|id| !id.is_empty()),
-        body.get("remindAt").and_then(Value::as_i64),
-    ) else {
-        return Ok(Outcome::Ignored);
-    };
-    let Some(account_id) = account_ids(conn)?.by_sync.get(account).copied() else {
-        return Ok(Outcome::Waiting);
-    };
-    if let Some(thread) = repo::reply_reminders::put_shared(
-        conn,
-        &sync_id_hex(id),
-        account_id,
-        message_id,
-        remind_at,
-    )? {
-        applied.threads_changed.push(thread);
-    }
-    Ok(Outcome::Applied)
-}
-
-/// Take on a send another device scheduled, claimed or finished.
-fn apply_scheduled(
-    conn: &Connection,
-    id: &RecordId,
-    body: &Value,
-    applied: &mut Applied,
-) -> Result<Outcome> {
-    let Some(record) = super::scheduled::parse(body) else {
-        return Ok(Outcome::Ignored);
-    };
-    let Some(account_id) = account_ids(conn)?.by_sync.get(record.account).copied() else {
-        return Ok(Outcome::Waiting);
-    };
-    let shared = repo::synced_sends::Shared {
-        account_id,
-        message_id: record.message_id,
-        send_at: record.send_at,
-        origin: record.origin,
-        draft_ref: record.draft,
-        state: record.state,
-        error: record.error,
-        claimed_by: record.claim.map(|(device, _)| device),
-        claim_until: record.claim.map(|(_, until)| until),
-        sending: record.sending,
-    };
-    let sync_id = sync_id_hex(id);
-    if let Some(thread) = super::scheduled::put(conn, &sync_id, &shared, crate::models::now_ms())? {
-        applied.threads_changed.push(thread);
-    }
-    // An IMAP or POP3 message travels with its schedule, or in a file. A
-    // message in a file stays here once fetched, while the record names that
-    // file: another one holds the message as it was edited since.
-    let file = record.file_ref();
-    let (fetched_from, _) = repo::synced_sends::file(conn, &sync_id)?;
-    match record.message() {
-        Some(mime) => repo::synced_sends::put_mime(conn, &sync_id, Some(&mime))?,
-        None if file.is_some() && file == fetched_from => {}
-        None => repo::synced_sends::put_mime(conn, &sync_id, None)?,
-    }
-    repo::synced_sends::put_file(
-        conn,
-        &sync_id,
-        file.as_deref(),
-        record.preview_bytes().as_deref(),
-    )?;
-    Ok(Outcome::Applied)
-}
-
 /// Whether the server has seen the record with this sync id: it is mirrored,
 /// even as a deletion, or waiting to upload.
 fn server_knows(conn: &Connection, sync_id: &str) -> Result<bool> {
-    let Some(id) = sync_id_bytes(sync_id) else {
+    let Some(id) = unhex(sync_id) else {
         return Ok(false);
     };
     Ok(conn.query_row(
@@ -1592,7 +1361,7 @@ fn apply_delete(
             if let Some(local_id) = conn
                 .query_row(
                     "SELECT id FROM accounts WHERE sync_id = ?1",
-                    params![sync_id_hex(id)],
+                    params![hex(id)],
                     |row| row.get::<_, i64>(0),
                 )
                 .optional()?
@@ -1630,49 +1399,7 @@ fn apply_delete(
             }
         }
         TEMPLATE => {
-            conn.execute(
-                "DELETE FROM snippets WHERE sync_id = ?1",
-                params![sync_id_hex(id)],
-            )?;
-        }
-        SNOOZE => {
-            let sync_id = sync_id_hex(id);
-            let thread: Option<i64> = conn
-                .query_row(
-                    "SELECT thread_id FROM synced_snoozes WHERE sync_id = ?1",
-                    params![sync_id],
-                    |row| row.get(0),
-                )
-                .optional()?
-                .flatten();
-            conn.execute(
-                "DELETE FROM synced_snoozes WHERE sync_id = ?1",
-                params![sync_id],
-            )?;
-            if let Some(thread) = thread {
-                // Unsnoozed, archived or woken on another device.
-                repo::snoozes::clear_local(conn, thread)?;
-                let woke_at = previous
-                    .body
-                    .get("wakeAt")
-                    .and_then(Value::as_i64)
-                    .filter(|wake_at| *wake_at <= crate::models::now_ms() + 60_000);
-                if let Some(wake_at) = woke_at {
-                    repo::snoozes::mark_woken(conn, thread, wake_at)?;
-                }
-                applied.threads_changed.push(thread);
-            }
-        }
-        SCHEDULED => {
-            if let Some(thread) = super::scheduled::remove(conn, &sync_id_hex(id))? {
-                applied.threads_changed.push(thread);
-            }
-        }
-        // Dismissed, or answered, on another device.
-        REMINDER => {
-            if let Some(thread) = repo::reply_reminders::delete(conn, &sync_id_hex(id))? {
-                applied.threads_changed.push(thread);
-            }
+            conn.execute("DELETE FROM snippets WHERE sync_id = ?1", params![hex(id)])?;
         }
         // Unblocked on another device. What is in Spam stays, as when this
         // device unblocks.
@@ -1702,23 +1429,12 @@ fn apply_delete(
     Ok(())
 }
 
-/// The other devices' own records, by device id.
-pub(crate) fn device_records(
-    mirror: &BTreeMap<RecordId, Entry>,
-) -> HashMap<RecordId, Map<String, Value>> {
-    mirror
-        .iter()
-        .filter(|(_, entry)| entry.collection == DEVICE)
-        .filter_map(|(id, entry)| Some((*id, entry.body.as_object()?.clone())))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::record::{Clock, Content, Stamp};
     use super::*;
     use crate::db::testutil;
     use crate::models::{AuthKind, Provider};
-    use flectar_mail_sync_client::{Clock, Content};
 
     fn account(conn: &Connection, email: &str, sync_id: &str) -> i64 {
         let id = repo::accounts::insert(
@@ -1767,8 +1483,8 @@ mod tests {
         .unwrap();
     }
 
-    fn test_stamp() -> flectar_mail_sync_client::Stamp {
-        flectar_mail_sync_client::Stamp {
+    fn test_stamp() -> Stamp {
+        Stamp {
             ms: 1,
             counter: 0,
             device: [9; 16],
@@ -1813,7 +1529,7 @@ mod tests {
         )
         .unwrap();
         // So this device never deletes it for being missing from its items.
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         assert_eq!(
             super::super::store::track(&conn, &BTreeMap::new(), &clock).unwrap(),
             0
@@ -1840,15 +1556,13 @@ mod tests {
         let mut mirror = BTreeMap::new();
         mirror.insert(
             profile,
-            Mirrored {
-                seq: 1,
+            Version {
                 stamp: test_stamp(),
                 content: Content::Entry(entry(
                     PROFILE,
                     json!({"id": "profile-1", "name": "Work", "color": "#8b5cf6",
                            "accounts": [missing, known]}),
                 )),
-                compacted: false,
             },
         );
         let records = snapshot(&conn, &names, &mirror, ([1; 16], json!({}))).unwrap();
@@ -1862,7 +1576,7 @@ mod tests {
         let conn = testutil::conn();
         let sync_id = "cd".repeat(16);
         let local = account(&conn, "sales@contoso.test", &sync_id);
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         assert_eq!(own_record(&conn, id, None).schema, 1);
 
         let mut config = repo::accounts::get_config(&conn, local).unwrap().unwrap();
@@ -1893,7 +1607,7 @@ mod tests {
         mirror_row(&conn, &id, &newer);
         let mut local = BTreeMap::new();
         local.insert(id, entry(PREF, json!({"key": "theme", "value": "light"})));
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         assert_eq!(
             super::super::store::track(&conn, &local, &clock).unwrap(),
             0
@@ -1906,11 +1620,9 @@ mod tests {
         if let Some(mirrored) = mirrored {
             mirror.insert(
                 id,
-                Mirrored {
-                    seq: 1,
+                Version {
                     stamp: test_stamp(),
                     content: Content::Entry(mirrored.clone()),
-                    compacted: false,
                 },
             );
         }
@@ -1923,7 +1635,7 @@ mod tests {
         let conn = testutil::conn();
         let sync_id = "ab".repeat(16);
         let local = account(&conn, "ada@example.com", &sync_id);
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         // A newer version added a field to accounts, and one to their
         // settings.
         let mut theirs = own_record(&conn, id, None);
@@ -1946,7 +1658,7 @@ mod tests {
         let conn = testutil::conn();
         let sync_id = "cd".repeat(16);
         account(&conn, "bo@example.com", &sync_id);
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         let mut theirs = own_record(&conn, id, None);
         theirs.body["color"] = json!("#ef4444");
         // Settings each device keeps to itself never travel, even when a
@@ -1977,11 +1689,9 @@ mod tests {
         let applied = apply(&conn, &incoming, &BTreeMap::new(), &local, &local).unwrap();
         mirror.insert(
             id,
-            Mirrored {
-                seq: 1,
+            Version {
                 stamp: test_stamp(),
                 content: Content::Entry(newer),
-                compacted: false,
             },
         );
         let after = snapshot(&conn, &names, &mirror, ([1; 16], json!({}))).unwrap();
@@ -1993,7 +1703,7 @@ mod tests {
         // This device keeps its own choice, without putting it over the
         // newer one on every other device.
         let pref = BTreeMap::from([(id, after[&id].clone())]);
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         assert_eq!(super::super::store::track(&conn, &pref, &clock).unwrap(), 0);
     }
 
@@ -2010,9 +1720,9 @@ mod tests {
         // This device's id is the larger one: it adopts the other device's.
         let conn = testutil::conn();
         let local = account(&conn, "me@example.com", &larger);
-        mirror_deletion(&conn, &sync_id_bytes(&larger).unwrap(), ACCOUNT);
+        mirror_deletion(&conn, &unhex(&larger).unwrap(), ACCOUNT);
         let mut waiting = BTreeMap::new();
-        waiting.insert(sync_id_bytes(&smaller).unwrap(), remote(&conn, local));
+        waiting.insert(unhex(&smaller).unwrap(), remote(&conn, local));
         apply(
             &conn,
             &BTreeMap::new(),
@@ -2027,9 +1737,9 @@ mod tests {
         // device adopts it.
         let conn = testutil::conn();
         let local = account(&conn, "me@example.com", &smaller);
-        mirror_deletion(&conn, &sync_id_bytes(&smaller).unwrap(), ACCOUNT);
+        mirror_deletion(&conn, &unhex(&smaller).unwrap(), ACCOUNT);
         let mut waiting = BTreeMap::new();
-        waiting.insert(sync_id_bytes(&larger).unwrap(), remote(&conn, local));
+        waiting.insert(unhex(&larger).unwrap(), remote(&conn, local));
         apply(
             &conn,
             &BTreeMap::new(),
@@ -2049,7 +1759,7 @@ mod tests {
         let sync_id = "cd".repeat(16);
         let local = account(&conn, "me@example.com", &sync_id);
         let notes = repo::folders::upsert(&conn, local, "Notes", Some("/"), None).unwrap();
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         let settings = repo::settings::get(&conn).unwrap();
         let shown = repo::accounts::get_config(&conn, local).unwrap().unwrap();
         let mut hidden = shown.clone();
@@ -2102,7 +1812,7 @@ mod tests {
             repo::folders::upsert(&conn, local, "Sent", Some("/"), Some(roles::SENT)).unwrap();
         let sent_items =
             repo::folders::upsert(&conn, local, "Sent Items", Some("/"), None).unwrap();
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         let settings = repo::settings::get(&conn).unwrap();
         let automatic = repo::accounts::get_config(&conn, local).unwrap().unwrap();
         let mut chosen = automatic.clone();
@@ -2186,10 +1896,10 @@ mod tests {
         let conn = testutil::conn();
         let sync_id = "ab".repeat(16);
         template(&conn, "Thanks", Some("ty"), &sync_id);
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         let synced = own_record(&conn, id, None);
         mirror_row(&conn, &id, &synced);
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         super::super::store::set_local_hash(&conn, &id, Some(body_hash(&synced))).unwrap();
 
         // Edited here past what a record holds, it stays as the other
@@ -2222,7 +1932,7 @@ mod tests {
             ([1; 16], json!({})),
         )
         .unwrap();
-        assert!(!records.contains_key(&sync_id_bytes(&other).unwrap()));
+        assert!(!records.contains_key(&unhex(&other).unwrap()));
     }
 
     #[test]
@@ -2230,7 +1940,7 @@ mod tests {
         let conn = testutil::conn();
         let sync_id = "ab".repeat(16);
         template(&conn, "Thanks", Some("ty"), &sync_id);
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         let synced = own_record(&conn, id, None);
         let local_before = BTreeMap::from([(id, synced.clone())]);
         // While the run talks to the server, the subject changes here...
@@ -2306,7 +2016,7 @@ mod tests {
         let group_template = "cd".repeat(16);
         let waiting = BTreeMap::from([
             (
-                sync_id_bytes(&group_template).unwrap(),
+                unhex(&group_template).unwrap(),
                 entry(
                     TEMPLATE,
                     json!({"name": "Thanks", "shortcut": "ty", "subject": "Hello",
@@ -2411,7 +2121,7 @@ mod tests {
             ([1; 16], json!({})),
         )
         .unwrap();
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         assert_eq!(records[&id].collection, TEMPLATE);
         assert_eq!(
             records[&id].body,
@@ -2460,7 +2170,7 @@ mod tests {
         let incoming = |sync_id: &str| {
             let mut waiting = BTreeMap::new();
             waiting.insert(
-                sync_id_bytes(sync_id).unwrap(),
+                unhex(sync_id).unwrap(),
                 entry(
                     TEMPLATE,
                     json!({"name": "Hi", "shortcut": "hi", "subject": null, "bodyText": "Hi!"}),
@@ -2496,358 +2206,6 @@ mod tests {
         assert_eq!(shortcut_of(&conn, &larger), None);
     }
 
-    /// A device with account 1 under `account` and, unless `None`, a
-    /// conversation holding the message `message_id`. Returns the
-    /// conversation's local id.
-    fn device_with(
-        account: &str,
-        message_id: Option<&str>,
-        local_ids_from: i64,
-    ) -> (Connection, Option<i64>) {
-        let conn = testutil::conn();
-        testutil::seed_account(&conn);
-        conn.execute(
-            "UPDATE accounts SET sync_id = ?1 WHERE id = 1",
-            params![account],
-        )
-        .unwrap();
-        // Local ids differ between devices.
-        conn.execute(
-            "UPDATE sqlite_sequence SET seq = ?1 WHERE name = 'threads'",
-            params![local_ids_from],
-        )
-        .unwrap();
-        let thread = message_id.map(|message_id| conversation(&conn, message_id, local_ids_from));
-        (conn, thread)
-    }
-
-    fn conversation(conn: &Connection, message_id: &str, thread_id: i64) -> i64 {
-        conn.execute(
-            "INSERT INTO threads (id, account_id, subject_norm, unread_count, last_message_at)
-             VALUES (?1, 1, 'plans', 0, 1000)",
-            params![thread_id],
-        )
-        .unwrap();
-        conn.execute(
-            "INSERT INTO messages (thread_id, account_id, folder_id, uid, message_id, subject,
-             from_addr, date, is_read, is_automated, is_draft, is_outgoing)
-             VALUES (?1, 1, 1, ?1, ?2, 'Plans', 'ann@example.com', 1000, 1, 0, 0, 0)",
-            params![thread_id, message_id],
-        )
-        .unwrap();
-        thread_id
-    }
-
-    fn snoozed_until(conn: &Connection, thread: i64) -> Option<i64> {
-        conn.query_row(
-            "SELECT wake_at FROM snoozes WHERE thread_id = ?1",
-            params![thread],
-            |row| row.get(0),
-        )
-        .optional()
-        .unwrap()
-    }
-
-    fn snooze_records(conn: &Connection) -> Vec<(RecordId, Entry)> {
-        snapshot(
-            conn,
-            &Names::default(),
-            &BTreeMap::new(),
-            ([1; 16], json!({})),
-        )
-        .unwrap()
-        .into_iter()
-        .filter(|(_, entry)| entry.collection == SNOOZE)
-        .collect()
-    }
-
-    #[test]
-    fn snoozes_follow_the_conversation_to_other_devices() {
-        let account = "cc".repeat(16);
-        let (laptop, laptop_thread) = device_with(&account, Some("plans@example.com"), 10);
-        let laptop_thread = laptop_thread.unwrap();
-        let wake_at = crate::models::now_ms() + 3_600_000;
-        repo::snoozes::set(&laptop, laptop_thread, 1, wake_at, Some(1)).unwrap();
-        let records = snooze_records(&laptop);
-        assert_eq!(records.len(), 1);
-        let (id, record) = records[0].clone();
-        assert_eq!(record.body["anchor"]["messageId"], "plans@example.com");
-        assert_eq!(record.body["wakeAt"], wake_at);
-
-        // The phone has the conversation under another local id.
-        let (phone, phone_thread) = device_with(&account, Some("plans@example.com"), 500);
-        let phone_thread = phone_thread.unwrap();
-        let mut waiting = BTreeMap::new();
-        waiting.insert(id, record.clone());
-        let applied = apply(
-            &phone,
-            &BTreeMap::new(),
-            &waiting,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(snoozed_until(&phone, phone_thread), Some(wake_at));
-        assert_eq!(applied.threads_changed, [phone_thread]);
-        // It reproduces the record it took on, so nothing uploads again.
-        assert_eq!(snooze_records(&phone), [(id, record.clone())]);
-
-        // Unsnoozed on the laptop: it ends here too.
-        let mut incoming = BTreeMap::new();
-        incoming.insert(
-            id,
-            Incoming {
-                previous: Some(record),
-                next: None,
-            },
-        );
-        apply(
-            &phone,
-            &incoming,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(snoozed_until(&phone, phone_thread), None);
-        assert!(snooze_records(&phone).is_empty());
-    }
-
-    fn reminder_records(conn: &Connection) -> Vec<(RecordId, Entry)> {
-        snapshot(
-            conn,
-            &Names::default(),
-            &BTreeMap::new(),
-            ([1; 16], json!({})),
-        )
-        .unwrap()
-        .into_iter()
-        .filter(|(_, entry)| entry.collection == REMINDER)
-        .collect()
-    }
-
-    #[test]
-    fn reply_reminders_reach_every_device_and_end_everywhere() {
-        let account = "cc".repeat(16);
-        let (laptop, _) = device_with(&account, Some("plans@example.com"), 10);
-        let remind_at = crate::models::now_ms() + 3_600_000;
-        repo::reply_reminders::set(&laptop, 1, "plans@example.com", remind_at).unwrap();
-        let records = reminder_records(&laptop);
-        assert_eq!(records.len(), 1);
-        let (id, record) = records[0].clone();
-        assert_eq!(
-            record.body,
-            json!({"account": account, "messageId": "plans@example.com", "remindAt": remind_at})
-        );
-
-        // The phone has no copy of the message yet: it keeps the reminder,
-        // without re-uploading it, and finds the conversation once it comes.
-        let (phone, _) = device_with(&account, None, 500);
-        let mut waiting = BTreeMap::new();
-        waiting.insert(id, record.clone());
-        apply(
-            &phone,
-            &BTreeMap::new(),
-            &waiting,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(reminder_records(&phone), [(id, record.clone())]);
-        let thread = conversation(&phone, "plans@example.com", 600);
-        let applied = apply(
-            &phone,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(applied.threads_changed, [thread]);
-
-        // Dismissed on the laptop: it ends on the phone too.
-        let mut incoming = BTreeMap::new();
-        incoming.insert(
-            id,
-            Incoming {
-                previous: Some(record),
-                next: None,
-            },
-        );
-        let applied = apply(
-            &phone,
-            &incoming,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(applied.threads_changed, [thread]);
-        assert!(reminder_records(&phone).is_empty());
-    }
-
-    #[test]
-    fn a_fetched_message_stays_while_its_record_names_its_file() {
-        let account = "cc".repeat(16);
-        let (phone, _) = device_with(&account, None, 10);
-        let id = [5u8; 16];
-        let sync_id = sync_id_hex(&id);
-        let record = |file: u8, claim: Value| {
-            let file = super::super::scheduled::FileRef {
-                id: [file; 16],
-                key: [4; 32],
-                size: 9000,
-            };
-            entry(
-                SCHEDULED,
-                json!({
-                    "account": account, "messageId": "plans@example.com",
-                    "sendAt": 4_000_000_000_000_i64, "origin": "aa", "draft": "v1",
-                    "state": "scheduled", "error": null, "claim": claim,
-                    "file": serde_json::from_str::<Value>(&file.to_json()).unwrap(),
-                }),
-            )
-        };
-        let change = |previous: Option<Entry>, next: Entry| {
-            let mut incoming = BTreeMap::new();
-            incoming.insert(
-                id,
-                Incoming {
-                    previous,
-                    next: Some(next),
-                },
-            );
-            apply(
-                &phone,
-                &incoming,
-                &BTreeMap::new(),
-                &BTreeMap::new(),
-                &BTreeMap::new(),
-            )
-            .unwrap();
-        };
-        let fetched = || repo::synced_sends::mime(&phone, &sync_id).unwrap();
-
-        let first = record(3, Value::Null);
-        change(None, first.clone());
-        assert_eq!(fetched(), None);
-        repo::synced_sends::put_mime(&phone, &sync_id, Some(b"Subject: Plans")).unwrap();
-
-        // Claimed: the record still names the file it came from.
-        let claimed = record(3, json!({"device": "bb", "until": 1}));
-        change(Some(first), claimed.clone());
-        assert_eq!(fetched().as_deref(), Some(&b"Subject: Plans"[..]));
-
-        // Stored again after an edit: the copy here is out of date.
-        change(Some(claimed), record(8, Value::Null));
-        assert_eq!(fetched(), None);
-    }
-
-    #[test]
-    fn a_snooze_waits_for_its_conversations_mail() {
-        let account = "cc".repeat(16);
-        let (laptop, thread) = device_with(&account, Some("plans@example.com"), 10);
-        let wake_at = crate::models::now_ms() + 3_600_000;
-        repo::snoozes::set(&laptop, thread.unwrap(), 1, wake_at, Some(1)).unwrap();
-        let (id, record) = snooze_records(&laptop).remove(0);
-
-        let (phone, _) = device_with(&account, None, 500);
-        let mut waiting = BTreeMap::new();
-        waiting.insert(id, record.clone());
-        apply(
-            &phone,
-            &BTreeMap::new(),
-            &waiting,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        // Kept, so the phone neither drops nor re-uploads it.
-        assert_eq!(snooze_records(&phone), [(id, record)]);
-
-        // The mail arrives; the next run snoozes it.
-        let thread = conversation(&phone, "plans@example.com", 600);
-        let snoozed = repo::snoozes::attach_waiting(&phone, crate::models::now_ms()).unwrap();
-        assert_eq!(snoozed, [thread]);
-        assert_eq!(snoozed_until(&phone, thread), Some(wake_at));
-    }
-
-    #[test]
-    fn a_snooze_that_already_ended_is_removed_everywhere() {
-        let account = "cc".repeat(16);
-        let (phone, thread) = device_with(&account, Some("plans@example.com"), 10);
-        let id = [4u8; 16];
-        let mut waiting = BTreeMap::new();
-        waiting.insert(
-            id,
-            entry(
-                SNOOZE,
-                json!({"account": account, "anchor": {"messageId": "plans@example.com"},
-                       "wakeAt": crate::models::now_ms() - 1_000}),
-            ),
-        );
-        apply(
-            &phone,
-            &BTreeMap::new(),
-            &waiting,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(snoozed_until(&phone, thread.unwrap()), None);
-        // Taken on but not kept: the next check uploads its deletion.
-        let clock = Clock::new([1; 16], None);
-        let local = snapshot(
-            &phone,
-            &Names::default(),
-            &BTreeMap::new(),
-            ([1; 16], json!({})),
-        )
-        .unwrap();
-        super::super::store::track(&phone, &local, &clock).unwrap();
-        let deleted: i64 = phone
-            .query_row(
-                "SELECT COUNT(*) FROM device_sync_outbox WHERE record_id = ?1 AND body IS NULL",
-                params![&id[..]],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(deleted, 1);
-    }
-
-    #[test]
-    fn two_snoozes_of_one_conversation_keep_the_smaller_id() {
-        let account = "cc".repeat(16);
-        let (phone, thread) = device_with(&account, Some("plans@example.com"), 10);
-        let thread = thread.unwrap();
-        let soon = crate::models::now_ms() + 3_600_000;
-        let later = soon + 3_600_000;
-        let record = |wake_at: i64| {
-            entry(
-                SNOOZE,
-                json!({"account": account, "anchor": {"messageId": "plans@example.com"},
-                       "wakeAt": wake_at}),
-            )
-        };
-        let mut waiting = BTreeMap::new();
-        waiting.insert([0xee; 16], record(later));
-        waiting.insert([0x22; 16], record(soon));
-        apply(
-            &phone,
-            &BTreeMap::new(),
-            &waiting,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        )
-        .unwrap();
-        assert_eq!(snoozed_until(&phone, thread), Some(soon));
-        let kept: Vec<RecordId> = snooze_records(&phone)
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect();
-        assert_eq!(kept, [[0x22; 16]]);
-    }
-
     #[test]
     fn sign_ins_for_another_kind_of_device_are_left_alone() {
         let conn = testutil::conn();
@@ -2856,7 +2214,7 @@ mod tests {
             "account": "a".repeat(32),
             "kind": "oauth",
             "family": "elsewhere",
-            "sealed": {"epoch": 1, "data": "AAAA"},
+            "sealed": "AAAA",
         });
         let mut waiting = BTreeMap::new();
         waiting.insert([5; 16], entry(SIGN_IN, body));
@@ -2870,7 +2228,7 @@ mod tests {
         .unwrap();
         assert!(repo::sign_ins::arrivals(&conn).unwrap().is_empty());
         // Nor does this device delete it for having no share of it.
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         assert_eq!(
             super::super::store::track(&conn, &BTreeMap::new(), &clock).unwrap(),
             0
@@ -2888,7 +2246,7 @@ mod tests {
             kind: "password".into(),
             family: "any".into(),
             record_id: Some(id),
-            sealed: Some(r#"{"epoch":1,"data":"AAAA"}"#.into()),
+            sealed: Some("AAAA".into()),
             fingerprint: Some(vec![1; 32]),
             ..Default::default()
         };
@@ -2904,7 +2262,7 @@ mod tests {
         let ours = local(&conn)[&id].clone();
         set_local_hash(&conn, &id, Some(body_hash(&ours))).unwrap();
         mirror_row(&conn, &id, &ours);
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         let take = |previous: &Entry, next: &Entry| {
             let mut incoming = BTreeMap::new();
             incoming.insert(
@@ -2940,7 +2298,7 @@ mod tests {
             SIGN_IN,
             json!({
                 "account": "a".repeat(32), "kind": "password", "family": "any",
-                "stale": false, "rejected": null, "sealed": {"epoch": 1, "data": "BBBB"},
+                "stale": false, "rejected": null, "sealed": "BBBB",
             }),
         );
         take(&stale, &working);
@@ -2957,7 +2315,7 @@ mod tests {
         let body = json!({
             "provider": "gmail",
             "family": "elsewhere",
-            "sealed": {"epoch": 1, "data": "AAAA"},
+            "sealed": "AAAA",
         });
         let mut waiting = BTreeMap::new();
         waiting.insert([7; 16], entry(APP_KEYS, body));
@@ -2971,7 +2329,7 @@ mod tests {
         .unwrap();
         assert!(repo::app_keys::all(&conn).unwrap().is_empty());
         // Nor does this device delete them for having none.
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         assert_eq!(
             super::super::store::track(&conn, &BTreeMap::new(), &clock).unwrap(),
             0
@@ -2996,7 +2354,7 @@ mod tests {
             json!({
                 "provider": "microsoft",
                 "family": super::super::sign_ins::this_family(),
-                "sealed": {"epoch": 1, "data": "BBBB"},
+                "sealed": "BBBB",
             }),
         );
         let mut incoming = BTreeMap::new();
@@ -3016,14 +2374,11 @@ mod tests {
         )
         .unwrap();
         let share = repo::app_keys::all(&conn).unwrap().remove(0);
-        assert_eq!(
-            share.arrived.as_deref(),
-            Some(r#"{"epoch":1,"data":"BBBB"}"#)
-        );
+        assert_eq!(share.arrived.as_deref(), Some("BBBB"));
         // This device has what the group has, so it sends nothing back.
         assert_eq!(local(&conn), Some(next.clone()));
         mirror_row(&conn, &id, &next);
-        let clock = Clock::new([1; 16], None);
+        let clock = Clock::new([1; 16], (0, 0));
         let ours = local(&conn).map(|entry| (id, entry)).into_iter().collect();
         assert_eq!(super::super::store::track(&conn, &ours, &clock).unwrap(), 0);
 
@@ -3058,7 +2413,7 @@ mod tests {
     #[test]
     fn an_account_name_reaches_the_other_devices() {
         let sync_id = "e1".repeat(16);
-        let id = sync_id_bytes(&sync_id).unwrap();
+        let id = unhex(&sync_id).unwrap();
         // Named on one device.
         let named = testutil::conn();
         let there = account(&named, "me@example.com", &sync_id);
@@ -3157,7 +2512,7 @@ mod tests {
         let removed = |sync: &str| {
             let mut incoming = BTreeMap::new();
             incoming.insert(
-                sync_id_bytes(sync).unwrap(),
+                unhex(sync).unwrap(),
                 Incoming {
                     previous: Some(entry(ACCOUNT, json!({"email": "me@example.com"}))),
                     next: None,
@@ -3202,8 +2557,8 @@ mod tests {
     #[test]
     fn sync_ids_round_trip() {
         let id = [0xab; 16];
-        assert_eq!(sync_id_bytes(&sync_id_hex(&id)), Some(id));
-        assert_eq!(sync_id_bytes("not hex"), None);
+        assert_eq!(unhex(&hex(&id)), Some(id));
+        assert_eq!(unhex("not hex"), None);
     }
 
     #[test]

@@ -92,9 +92,7 @@ async fn deepl_errors_say_what_happened() {
             key: "k".into(),
             base: origin,
         };
-        let got = service
-            .translate(&pieces(&["Hallo"]), "en", "")
-            .await;
+        let got = service.translate(&pieces(&["Hallo"]), "en", "").await;
         assert_eq!(got.unwrap_err(), error);
     }
 }
@@ -124,9 +122,7 @@ async fn busy_services_are_asked_again() {
         key: "k".into(),
         base: origin,
     };
-    let got = service
-        .translate(&pieces(&["Hallo"]), "en", "")
-        .await;
+    let got = service.translate(&pieces(&["Hallo"]), "en", "").await;
     assert_eq!(got.unwrap_err(), TranslationError::TooMany);
     assert_eq!(requests.lock().unwrap().len(), 1 + RETRIES as usize);
 }
@@ -231,9 +227,7 @@ async fn libretranslate_asking_for_a_key_is_a_refused_key() {
         url: origin,
         key: String::new(),
     };
-    let got = service
-        .translate(&pieces(&["Bonjour"]), "en", "")
-        .await;
+    let got = service.translate(&pieces(&["Bonjour"]), "en", "").await;
     assert_eq!(got.unwrap_err(), TranslationError::KeyRefused);
 }
 

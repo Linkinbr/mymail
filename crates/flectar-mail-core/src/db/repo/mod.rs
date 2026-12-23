@@ -34,7 +34,6 @@ pub mod sign_ins;
 pub mod snippets;
 pub mod snoozes;
 pub mod sync_failures;
-pub mod synced_sends;
 pub mod threads;
 pub mod transfers;
 

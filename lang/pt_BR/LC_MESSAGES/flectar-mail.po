@@ -137,264 +137,84 @@ msgstr ""
 msgid "I checked this server and trust it"
 msgstr "Verifiquei este servidor e confio nele"
 
-#: ui/ai-summary.slint
-msgid "Answer by AI"
-msgstr "Resposta da IA"
-
-#: ui/ai-summary.slint
-msgid "Summary by AI"
-msgstr "Resumo da IA"
-
-#: ui/ai-summary.slint
-msgid "AI can be wrong. Check what matters in the messages."
+#: ui/address-books.slint ui/dialogs/settings-dialog.slint
+msgid "Address books"
 msgstr ""
-"A IA pode cometer erros. Confira as informações importantes nas mensagens."
 
-#: ui/ai-summary.slint
-msgid "Close the summary"
-msgstr "Fechar resumo"
+#: ui/address-books.slint ui/components/account-mail-preferences.slint
+#: ui/components/calendar.slint ui/components/composer-fields.slint
+#: ui/components/email-templates.slint ui/components/notice-toast.slint
+#: ui/components/profile-controls.slint ui/components/rule-editor.slint
+#: ui/components/search-picker.slint ui/device-sync.slint
+#: ui/dialogs/attachment-preview-dialog.slint
+#: ui/dialogs/calendar-details-dialog.slint ui/dialogs/compose-dialog.slint
+#: ui/dialogs/import-dialog.slint ui/dialogs/move-dialog.slint
+#: ui/dialogs/rendering-info-dialog.slint ui/dialogs/settings-dialog.slint
+#: ui/dialogs/store-damage-dialog.slint ui/dialogs/unsubscribe-dialog.slint
+#: ui/dialogs/when-dialog.slint ui/folder-roles.slint
+#: ui/folder-visibility.slint ui/shared-mailboxes.slint
+#: ui/views/files-view.slint ui/window-chrome.slint
+msgid "Close"
+msgstr "Fechar"
 
-#: ui/ai-summary.slint ui/app.slint
-msgid "Asking the AI server…"
-msgstr "Consultando o servidor de IA…"
-
-#: ui/ai-summary.slint
-msgid "Summarizing the conversation…"
-msgstr "Resumindo a conversa…"
-
-#: ui/ai-summary.slint ui/app.slint
-msgid "Set up an AI server in Settings to use AI features."
-msgstr ""
-"Configure um servidor de IA nas Configurações para usar os recursos de IA."
-
-#: ui/ai-summary.slint ui/translation.slint
-msgid "AI settings"
-msgstr "Configurações de IA"
-
-#: ui/ai-summary.slint ui/components/account-status.slint
-#: ui/dialogs/settings-dialog.slint ui/translation.slint
-#: ui/views/mail-list-pane.slint
-msgid "Try again"
-msgstr "Tentar novamente"
-
-#: ui/ai-summary.slint
-msgid "A message in this conversation tries to instruct the AI."
-msgstr "Uma mensagem desta conversa tenta dar instruções à IA."
-
-#: ui/ai-summary.slint
-msgid "Next: {}"
-msgstr "Próximo: {}"
-
-#: ui/ai-summary.slint
-msgid "Not in the messages, so don't trust these:"
-msgstr "Não constam nas mensagens; portanto, não confie nestas informações:"
-
-#: ui/ai-summary.slint
-msgid "Leaves out the oldest message, which didn't fit."
-msgstr "A mensagem mais antiga foi omitida por falta de espaço."
-
-#: ui/ai-summary.slint
-msgid "Leaves out the {} oldest messages, which didn't fit."
-msgstr "As {} mensagens mais antigas foram omitidas por falta de espaço."
-
-#: ui/ai-summary.slint
-msgid "Proposed reply"
-msgstr "Resposta proposta"
-
-#: ui/ai-summary.slint
-msgid "Suggested replies"
-msgstr "Respostas sugeridas"
-
-#: ui/ai-summary.slint
-msgid "Reply with this"
-msgstr "Responder com esta mensagem"
-
-#: ui/ai-summary.slint
-msgid "Suggest replies"
-msgstr "Sugerir respostas"
-
-#: ui/ai-summary.slint
-msgid "Suggesting replies…"
-msgstr "Sugerindo respostas…"
-
-#: ui/ai.slint
-msgid "The server didn't accept the key."
-msgstr "O servidor não aceitou a chave."
-
-#: ui/ai.slint
+#: ui/address-books.slint
 msgid ""
-"The server can't be reached. Check the address and that the server is "
-"running."
+"The address books on this account's server. New contacts go to the default "
+"one, and contacts only in address books that don't sync stay on the server."
 msgstr ""
-"Não foi possível acessar o servidor. Verifique o endereço e se o servidor "
-"está em execução."
 
-#: ui/ai.slint ui/translation.slint
-msgid ""
-"The server address has to start with https://, or with http://localhost for "
-"a server on this computer."
+#: ui/address-books.slint
+msgid "Reading the address books…"
 msgstr ""
-"O endereço do servidor deve começar com https:// ou, para um servidor neste "
-"computador, com http://localhost."
 
-#: ui/ai.slint
-msgid "Choose a model first."
-msgstr "Escolha um modelo primeiro."
+#: ui/address-books.slint ui/device-sync.slint ui/dialogs/settings-dialog.slint
+#: ui/folder-visibility.slint
+msgid "Sync"
+msgstr "Sincronização"
 
-#: ui/ai.slint
-msgid ""
-"The server has no model called {}. Choose one of its models and save again."
+#: ui/address-books.slint
+msgctxt "address book"
+msgid "Default"
 msgstr ""
-"O servidor não possui um modelo chamado {}. Escolha um dos modelos "
-"disponíveis e salve novamente."
 
-#: ui/ai.slint
-msgid "The server didn't answer as expected. It said: {}"
-msgstr "O servidor não respondeu conforme o esperado. Resposta: {}"
-
-#: ui/ai.slint
-msgid "The server didn't answer as expected."
-msgstr "O servidor não respondeu conforme o esperado."
-
-#: ui/ai.slint
-msgid ""
-"Summaries, suggested replies and help with writing come from an AI server "
-"you choose, on this computer or hosted. Nothing is sent until you use one of "
-"them."
+#: ui/address-books.slint
+msgid "Shared"
 msgstr ""
-"Resumos, respostas sugeridas e auxílio na escrita são fornecidos pelo "
-"servidor de IA que você escolher, local ou hospedado. Nada é enviado até que "
-"você use um desses recursos."
 
-#: ui/ai.slint ui/network.slint
-msgid "Server"
-msgstr "Servidor"
+#: ui/address-books.slint ui/views/contacts-view.slint
+msgid "Read-only"
+msgstr "Somente leitura"
 
-#: ui/ai.slint
-msgid ""
-"Any server with the OpenAI chat API works. Ollama and LM Studio run models "
-"on this computer, so what you send stays here."
+#: ui/address-books.slint ui/components/account-calendars.slint
+#: ui/folder-visibility.slint
+msgid "Sync {}"
+msgstr "Sincronizar {}"
+
+#: ui/address-books.slint
+msgid "Actions for {}"
 msgstr ""
-"Qualquer servidor compatível com a API de chat da OpenAI funciona. Ollama e "
-"LM Studio executam modelos neste computador, mantendo os dados enviados "
-"localmente."
 
-#: ui/ai.slint ui/dialogs/settings-dialog.slint ui/link-services.slint
-#: ui/translation.slint
-msgid "Server address"
-msgstr "Endereço do servidor"
-
-#: ui/ai.slint
-msgid "Model"
-msgstr "Modelo"
-
-#: ui/ai.slint
-msgid "The model's name on the server"
-msgstr "Nome do modelo no servidor"
-
-#: ui/ai.slint
-msgid "List models"
-msgstr "Listar modelos"
-
-#: ui/ai.slint ui/translation.slint
-msgid "A key is saved."
-msgstr "Uma chave está salva."
-
-#: ui/ai.slint ui/translation.slint
-msgid "Remove key"
-msgstr "Remover chave"
-
-#: ui/ai.slint ui/translation.slint
-msgid "API key, if the server asks for one"
-msgstr "Chave de API, se exigida pelo servidor"
-
-#: ui/ai.slint ui/components/account-mail-preferences.slint
-#: ui/components/composer-actions.slint ui/components/theme-editor.slint
-#: ui/dialogs/calendar-event-dialog.slint ui/dialogs/folder-dialog.slint
-#: ui/dialogs/saved-search-dialog.slint ui/network.slint ui/translation.slint
-#: ui/views/files-view.slint ui/views/mail-reading-pane.slint
-msgid "Save"
-msgstr "Salvar"
-
-#: ui/ai.slint
-msgid "Checking the server…"
-msgstr "Verificando o servidor…"
-
-#: ui/ai.slint
-msgid "The server is ready."
-msgstr "O servidor está pronto."
-
-#: ui/ai.slint
-msgid "Your prompts"
-msgstr "Seus prompts"
-
-#: ui/ai.slint
-msgid ""
-"Your prompts show in the composer's writing tools, to run on what you write, "
-"and under Ask AI when you select text in a message. Proofread is always "
-"there."
+#: ui/address-books.slint
+msgid "No address books"
 msgstr ""
-"Seus prompts aparecem nas ferramentas de escrita do editor, para aplicar ao "
-"que você escreve, e em Perguntar à IA, ao selecionar texto em uma mensagem. "
-"A revisão de texto está sempre disponível."
 
-#. says it, now that a location can come before it.
-#: ui/ai.slint ui/components/rule-editor.slint ui/dialogs/folder-dialog.slint
-#: ui/dialogs/saved-search-dialog.slint ui/views/files-view.slint
-msgid "Name"
-msgstr "Nome"
-
-#: ui/ai.slint
-msgid "Shorter"
-msgstr "Mais curto"
-
-#: ui/ai.slint
-msgid "What it asks for"
-msgstr "Instrução"
-
-#: ui/ai.slint
-msgid "Make it shorter, keeping what matters."
-msgstr "Encurte o texto, mantendo o essencial."
-
-#: ui/ai.slint ui/components/account-mail-preferences.slint
-#: ui/components/composer-actions.slint ui/device-sync.slint
-#: ui/dialogs/settings-dialog.slint ui/link-services.slint ui/translation.slint
-#: ui/views/contacts-view.slint
-msgid "Remove"
-msgstr "Remover"
-
-#: ui/ai.slint ui/translation.slint
-msgid "Remove {}"
-msgstr "Remover {}"
-
-#: ui/ai.slint
-msgid "Add a prompt"
-msgstr "Adicionar prompt"
-
-#: ui/ai.slint
-msgid "Save prompts"
-msgstr "Salvar prompts"
-
-#: ui/ai.slint
-msgid "Prompts saved."
-msgstr "Prompts salvos."
-
-#: ui/ai.slint
-msgid "What the server gets"
-msgstr "O que o servidor recebe"
-
-#: ui/ai.slint
-msgid ""
-"Only what you use an AI feature on: the conversation you summarize, or the "
-"text you ask it to work on. It gets the text a message shows, not text a "
-"sender hid in it, and never your other mail. AI text can be wrong, so "
-"Flectar Mail marks it, and nothing it writes goes out until you send it."
+#: ui/address-books.slint ui/dialogs/folder-dialog.slint
+msgid "New address book"
 msgstr ""
-"Somente o conteúdo ao qual você aplica um recurso de IA: a conversa resumida "
-"ou o texto solicitado. O servidor recebe o texto exibido na mensagem, não o "
-"texto ocultado pelo remetente, nem suas outras mensagens. A IA pode cometer "
-"erros, por isso o Flectar Mail identifica seus textos, e nada do que ela "
-"escreve é enviado até que você confirme o envio."
+
+#: ui/address-books.slint
+msgid "Rename…"
+msgstr ""
+
+#: ui/address-books.slint
+msgctxt "address book"
+msgid "Make default"
+msgstr ""
+
+#: ui/address-books.slint ui/device-sync.slint ui/dialogs/settings-dialog.slint
+#: ui/views/files-view.slint
+msgid "Delete…"
+msgstr "Excluir…"
 
 #: ui/app-icon.slint ui/components/composer-actions.slint
 msgid "Orange"
@@ -1068,13 +888,11 @@ msgstr "Preferência de atualização salva."
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Language preference saved."
 msgid "Link preference saved."
 msgstr "Preferência de idioma salva."
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Theme preference saved."
 msgid "Shortcut preference saved."
 msgstr "Preferência de tema salva."
 
@@ -1113,6 +931,10 @@ msgstr "Mensagens pesquisadas"
 #: ui/app.slint
 msgid "Read a message"
 msgstr "Mensagem lida"
+
+#: ui/app.slint
+msgid "Saved an attachment"
+msgstr ""
 
 #: ui/app.slint
 msgid "Read a conversation"
@@ -1319,13 +1141,11 @@ msgstr "Não foi possível salvar a preferência de atualização: {}"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Could not save the cleanup preference: {}"
 msgid "Could not save the link preference: {}"
 msgstr "Não foi possível salvar a preferência de limpeza: {}"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Could not save the update preference: {}"
 msgid "Could not save the shortcut preference: {}"
 msgstr "Não foi possível salvar a preferência de atualização: {}"
 
@@ -1529,19 +1349,16 @@ msgstr "Não foi possível salvar o formato de hora: {}"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Tray icon updated for this session."
 msgid "First day of week updated for this session."
 msgstr "Ícone da bandeja do sistema atualizado nesta sessão."
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Custom theme saved."
 msgid "First day of week saved."
 msgstr "Tema personalizado salvo."
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Could not save custom theme: {}"
 msgid "Could not save first day of week: {}"
 msgstr "Não foi possível salvar o tema personalizado: {}"
 
@@ -2103,6 +1920,58 @@ msgid "Could not disconnect CardDAV: {}"
 msgstr "Não foi possível desconectar o CardDAV: {}"
 
 #: ui/app.slint
+msgid "JMAP contacts sync enabled."
+msgstr ""
+
+#: ui/app.slint
+msgid "JMAP contacts sync paused."
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not update JMAP contacts sync: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Contacts now sync over JMAP."
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not switch contacts to JMAP: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not read the address books: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not create the address book: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not rename the address book: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not delete the address book: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not sync the address book: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not stop syncing the address book: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Could not make the address book the default: {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "The server kept its default address book."
+msgstr ""
+
+#: ui/app.slint
 msgid "Updating download settings…"
 msgstr "Atualizando configurações de download…"
 
@@ -2351,13 +2220,11 @@ msgstr "Calendário"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Close calendar details"
 msgid "Choose a calendar before saving."
 msgstr "Fechar detalhes do calendário"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Copy name and email address"
 msgid "“{}” is not an email address."
 msgstr "Copiar nome e endereço de e-mail"
 
@@ -2367,7 +2234,6 @@ msgstr ""
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Mail on this device deleted."
 msgid "The email isn't on this device. It may have been deleted."
 msgstr "E-mails deste dispositivo excluídos."
 
@@ -2468,59 +2334,6 @@ msgid "Could not remove the key: {}"
 msgstr "Não foi possível remover a chave: {}"
 
 #: ui/app.slint
-msgid "Could not save the prompts: {}"
-msgstr "Não foi possível salvar os prompts: {}"
-
-#: ui/app.slint
-msgid ""
-"The AI server can't be reached. Check its address in Settings and that it's "
-"running."
-msgstr ""
-"Não foi possível acessar o servidor de IA. Verifique seu endereço nas "
-"Configurações e se está em execução."
-
-#: ui/app.slint
-msgid ""
-"The AI server's address in Settings has to start with https://, or with "
-"http://localhost for a server on this computer."
-msgstr ""
-"O endereço do servidor de IA nas Configurações deve começar com https:// ou, "
-"para um servidor neste computador, com http://localhost."
-
-#: ui/app.slint
-msgid "The AI server didn't accept the key in Settings."
-msgstr "O servidor de IA não aceitou a chave nas Configurações."
-
-#: ui/app.slint
-msgid "The AI server didn't answer as expected. It said: {}"
-msgstr "O servidor de IA não respondeu conforme o esperado. Resposta: {}"
-
-#: ui/app.slint
-msgid "Write something to improve first."
-msgstr "Primeiro, escreva algo para melhorar."
-
-#: ui/app.slint
-msgid "The AI server sent back no text, so the message stays as it is."
-msgstr ""
-"O servidor de IA não retornou texto, por isso a mensagem permanece como está."
-
-#: ui/app.slint
-msgid "The text changed while the AI server worked, so it stays as it is."
-msgstr ""
-"O texto foi alterado enquanto o servidor de IA trabalhava, por isso "
-"permanece como está."
-
-#: ui/app.slint
-msgid "Changed by AI. Check it before you send it. Undo restores your text."
-msgstr ""
-"Alterado pela IA. Confira antes de enviar. A ação Desfazer restaura seu "
-"texto."
-
-#: ui/app.slint
-msgid "The AI server found nothing to change."
-msgstr "O servidor de IA não encontrou nada para alterar."
-
-#: ui/app.slint
 msgid "System language"
 msgstr "Idioma do sistema"
 
@@ -2534,7 +2347,6 @@ msgstr "Não foi possível marcar tudo como lido: {}"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Event title"
 msgid "Add an event title."
 msgstr "Título do evento"
 
@@ -2549,7 +2361,6 @@ msgstr "Não foi possível salvar o evento: {}"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Could not load contacts: {}"
 msgid "Could not load event details: {}"
 msgstr "Não foi possível carregar os contatos: {}"
 
@@ -2584,6 +2395,12 @@ msgid ""
 msgstr ""
 "Não foi possível abrir sua caixa de correio local. Nenhuma operação de conta "
 "foi iniciada. Tente novamente ou copie os diagnósticos para o suporte."
+
+#: ui/app.slint
+msgid ""
+"The mail database on this device is damaged. Mail on your mail servers is "
+"not affected. Copy the diagnostics for support."
+msgstr ""
 
 #: ui/app.slint
 msgid "Local storage startup failed."
@@ -3585,12 +3402,12 @@ msgctxt ""
 "English ones out: they always count."
 msgid ""
 "attach, attached, attaching, attachment, attachments, enclosed, enclosure, "
-"CV, résumé, cover "
-"letter, .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx, .odt, .ods, .odp, .rtf, .zip"
+"CV, résumé, cover letter, .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx, ."
+"odt, .ods, .odp, .rtf, .zip"
 msgstr ""
 "anexo, anexado, anexar, anexos, em anexo, segue anexo, currículo, carta de "
-"apresentação, "
-"CV, .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx, .odt, .ods, .odp, .rtf, .zip"
+"apresentação, CV, .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx, .odt, .ods, ."
+"odp, .rtf, .zip"
 
 #: ui/app.slint
 msgid "Email template inserted, but its usage could not be saved: {}"
@@ -3622,7 +3439,6 @@ msgstr "Descobrindo JMAP e verificando recursos…"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Looking up the calendar server for {}…"
 msgid "Looking for the Exchange server of {}…"
 msgstr "Buscando o servidor de calendário de {}…"
 
@@ -3632,9 +3448,6 @@ msgstr ""
 
 #: ui/app.slint
 #, fuzzy
-#| msgid ""
-#| "No calendar server was found for {}. Your provider's help pages give its "
-#| "address."
 msgid "No Exchange server was found for {}. Enter its server address."
 msgstr ""
 "Nenhum servidor de calendário foi encontrado para {}. Consulte seu endereço "
@@ -4080,7 +3893,6 @@ msgstr "Executar ambos"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "{} · enter your password after import"
 msgid "Send your password to another site?"
 msgstr "{} · informe sua senha após importar"
 
@@ -4096,13 +3908,11 @@ msgstr ""
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Hide password"
 msgid "Send password"
 msgstr "Ocultar senha"
 
 #: ui/app.slint
 #, fuzzy
-#| msgid "Don't remind me"
 msgid "Don't send"
 msgstr "Não me lembrar"
 
@@ -4126,7 +3936,12 @@ msgstr "ID de diagnóstico {}"
 msgid "Retry"
 msgstr "Tentar novamente"
 
+#: ui/app.slint ui/dialogs/store-damage-dialog.slint
+msgid "Copied"
+msgstr "Copiado"
+
 #: ui/app.slint ui/components/copyable-diagnostic.slint
+#: ui/dialogs/store-damage-dialog.slint
 msgid "Copy diagnostics"
 msgstr "Copiar diagnósticos"
 
@@ -4171,7 +3986,6 @@ msgstr[0] "Um calendário"
 msgstr[1] "{n} calendários"
 
 #: ui/components/account-calendars.slint ui/components/calendar.slint
-#: ui/dialogs/settings-dialog.slint
 msgid "Paused"
 msgstr "Pausado"
 
@@ -4191,10 +4005,6 @@ msgstr "Offline · tentando novamente automaticamente"
 #: ui/components/account-calendars.slint
 msgid "Calendar sync error: {}"
 msgstr "Erro de sincronização do calendário: {}"
-
-#: ui/components/account-calendars.slint ui/folder-visibility.slint
-msgid "Sync {}"
-msgstr "Sincronizar {}"
 
 #: ui/components/account-calendars.slint
 msgid "Retry calendar"
@@ -4329,6 +4139,13 @@ msgstr "Pesquisar endereços de remetente"
 #: ui/dialogs/calendar-details-dialog.slint ui/dialogs/settings-dialog.slint
 msgid "Edit"
 msgstr "Editar"
+
+#: ui/components/account-mail-preferences.slint
+#: ui/components/composer-actions.slint ui/device-sync.slint
+#: ui/dialogs/settings-dialog.slint ui/link-services.slint ui/translation.slint
+#: ui/views/contacts-view.slint
+msgid "Remove"
+msgstr "Remover"
 
 #: ui/components/account-mail-preferences.slint
 msgid "Showing {} of {} addresses. Search to find the others."
@@ -4504,7 +4321,6 @@ msgstr "Salvar assinaturas padrão"
 
 #: ui/components/account-mail-preferences.slint
 #, fuzzy
-#| msgid "Save signature"
 msgid "Separator line above signature"
 msgstr "Salvar assinatura"
 
@@ -4631,6 +4447,14 @@ msgstr "Remetentes de outros domínios não recebem resposta."
 #: ui/dialogs/oauth-setup-dialog.slint ui/network.slint
 msgid "Saving…"
 msgstr "Salvando…"
+
+#: ui/components/account-mail-preferences.slint
+#: ui/components/composer-actions.slint ui/components/theme-editor.slint
+#: ui/dialogs/calendar-event-dialog.slint ui/dialogs/folder-dialog.slint
+#: ui/dialogs/saved-search-dialog.slint ui/network.slint ui/translation.slint
+#: ui/views/files-view.slint ui/views/mail-reading-pane.slint
+msgid "Save"
+msgstr "Salvar"
 
 #: ui/components/account-mail-preferences.slint
 msgid ""
@@ -4767,20 +4591,6 @@ msgstr ""
 msgid "Export decrypted message"
 msgstr "Exportar mensagem descriptografada"
 
-#: ui/components/account-mail-preferences.slint ui/components/calendar.slint
-#: ui/components/composer-fields.slint ui/components/email-templates.slint
-#: ui/components/notice-toast.slint ui/components/profile-controls.slint
-#: ui/components/rule-editor.slint ui/components/search-picker.slint
-#: ui/device-sync.slint ui/dialogs/attachment-preview-dialog.slint
-#: ui/dialogs/calendar-details-dialog.slint ui/dialogs/compose-dialog.slint
-#: ui/dialogs/import-dialog.slint ui/dialogs/move-dialog.slint
-#: ui/dialogs/rendering-info-dialog.slint ui/dialogs/settings-dialog.slint
-#: ui/dialogs/unsubscribe-dialog.slint ui/dialogs/when-dialog.slint
-#: ui/folder-roles.slint ui/folder-visibility.slint ui/shared-mailboxes.slint
-#: ui/views/files-view.slint ui/window-chrome.slint
-msgid "Close"
-msgstr "Fechar"
-
 #: ui/components/account-status.slint
 msgid "Couldn't check mail"
 msgstr "Não foi possível verificar os e-mails"
@@ -4830,13 +4640,18 @@ msgstr "{} · Tentando novamente automaticamente"
 msgid "Account settings"
 msgstr "Configurações da conta"
 
-#: ui/components/account-status.slint
+#: ui/components/account-status.slint ui/device-sync.slint
 msgid "Sign in again"
 msgstr "Entrar novamente"
 
 #: ui/components/account-status.slint
 msgid "Try now"
 msgstr "Tentar agora"
+
+#: ui/components/account-status.slint ui/dialogs/settings-dialog.slint
+#: ui/folder-refusals.slint ui/translation.slint ui/views/mail-list-pane.slint
+msgid "Try again"
+msgstr "Tentar novamente"
 
 #: ui/components/agent-access-page.slint
 msgid ""
@@ -4898,6 +4713,27 @@ msgstr ""
 "Os agentes podem salvar mensagens em Rascunhos para você conferir e enviar. "
 "Não podem enviar nada por conta própria."
 
+#: ui/components/agent-access-page.slint ui/components/composer-actions.slint
+msgid "Attach files"
+msgstr "Anexar arquivos"
+
+#: ui/components/agent-access-page.slint
+msgid ""
+"Agents can attach files from your computer to their drafts. Links, hidden "
+"files and folders, and the files of Flectar Mail stay closed to them."
+msgstr ""
+
+#: ui/components/agent-access-page.slint
+msgid "Save attachments"
+msgstr ""
+
+#: ui/components/agent-access-page.slint
+msgid ""
+"Agents can save the files attached to messages as new files on your "
+"computer. They never replace a file, and never save in hidden folders or in "
+"folders that start programs."
+msgstr ""
+
 #: ui/components/agent-access-page.slint
 msgid "Mark messages"
 msgstr "Marcar mensagens"
@@ -4956,8 +4792,8 @@ msgid "Setup for the chosen app"
 msgstr "Configuração do aplicativo escolhido"
 
 #: ui/components/agent-access-page.slint ui/components/email-composer.slint
-#: ui/components/selectable-text.slint ui/device-sync.slint
-#: ui/dialogs/oauth-setup-dialog.slint ui/views/mail-reading-pane.slint
+#: ui/components/selectable-text.slint ui/dialogs/oauth-setup-dialog.slint
+#: ui/views/mail-reading-pane.slint
 msgid "Copy"
 msgstr "Copiar"
 
@@ -5100,19 +4936,16 @@ msgstr "Novo evento"
 
 #: ui/components/calendar-description.slint
 #, fuzzy
-#| msgid "Add action"
 msgid "Add a description"
 msgstr "Adicionar ação"
 
 #: ui/components/calendar-description.slint
 #, fuzzy
-#| msgid "Event details"
 msgid "Event description"
 msgstr "Detalhes do evento"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Choose a profile for {}"
 msgid "Choose a repeat interval from 1 to 10000."
 msgstr "Escolher um perfil para {}"
 
@@ -5122,19 +4955,16 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Choose a reminder after the time the message goes out."
 msgid "Choose a valid last repeat date on or after the start date."
 msgstr "Escolha um lembrete para depois do horário de envio da mensagem."
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Close calendar details"
 msgid "Choose at least one weekday."
 msgstr "Fechar detalhes do calendário"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Choose a reminder after the time the message goes out."
 msgid "Choose a repeating pattern that includes the start date."
 msgstr "Escolha um lembrete para depois do horário de envio da mensagem."
 
@@ -5202,7 +5032,6 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Week"
 msgid "Weekly"
 msgstr "Semana"
 
@@ -5212,15 +5041,14 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Every 5 minutes"
 msgid "Every two weeks"
 msgstr "A cada 5 minutos"
 
-#: ui/components/calendar-editor-extras.slint ui/device-sync.slint
+#: ui/components/calendar-editor-extras.slint
 msgid "Monthly"
 msgstr "Mensal"
 
-#: ui/components/calendar-editor-extras.slint ui/device-sync.slint
+#: ui/components/calendar-editor-extras.slint
 msgid "Yearly"
 msgstr "Anual"
 
@@ -5230,7 +5058,6 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Repeats"
 msgid "Repeat"
 msgstr "Recorrente"
 
@@ -5242,7 +5069,6 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Repeats"
 msgid "Repeat every"
 msgstr "Recorrente"
 
@@ -5252,7 +5078,6 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "7 days"
 msgctxt "repeat interval"
 msgid "day"
 msgid_plural "days"
@@ -5261,7 +5086,6 @@ msgstr[1] "7 dias"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "3 months"
 msgctxt "repeat interval"
 msgid "month"
 msgid_plural "months"
@@ -5270,7 +5094,6 @@ msgstr[1] "3 meses"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "/ year"
 msgctxt "repeat interval"
 msgid "year"
 msgid_plural "years"
@@ -5279,7 +5102,6 @@ msgstr[1] "/ ano"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Next week"
 msgctxt "repeat interval"
 msgid "week"
 msgid_plural "weeks"
@@ -5292,26 +5114,21 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "In a week"
 msgid "On weekdays"
 msgstr "Em uma semana"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "any of these conditions"
 msgid "Day of the month"
 msgstr "qualquer uma destas condições"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "any of these conditions"
 msgid "Weekday of the month"
 msgstr "qualquer uma destas condições"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgctxt "rule comparison"
-#| msgid "doesn't match pattern"
 msgid "Monthly repeat pattern"
 msgstr "não corresponde ao padrão"
 
@@ -5321,14 +5138,12 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "First day"
 msgctxt "monthly weekday ordinal"
 msgid "First"
 msgstr "Data inicial"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "5 seconds"
 msgctxt "monthly weekday ordinal"
 msgid "Second"
 msgstr "5 segundos"
@@ -5350,14 +5165,12 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Last day"
 msgctxt "monthly weekday ordinal"
 msgid "Last"
 msgstr "Data final"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "5 seconds"
 msgctxt "monthly weekday ordinal"
 msgid "Second last"
 msgstr "5 segundos"
@@ -5369,7 +5182,6 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Your last name"
 msgctxt "monthly weekday ordinal"
 msgid "Fourth last"
 msgstr "Seu sobrenome"
@@ -5385,13 +5197,11 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Monthly"
 msgid "Monthly weekday"
 msgstr "Mensal"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Run rule"
 msgid "Recurrence rule"
 msgstr "Executar regra"
 
@@ -5403,43 +5213,36 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Never send"
 msgid "Never ends"
 msgstr "Nunca enviar"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "At the time of the event"
 msgid "After a number of events"
 msgstr "Na hora do evento"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Until downloaded"
 msgid "Until a date"
 msgstr "Até baixar"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Repeats"
 msgid "Repeat ends"
 msgstr "Recorrente"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "New event"
 msgid "Number of events"
 msgstr "Novo evento"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Smart category"
 msgid "Last repeat date"
 msgstr "Categoria inteligente"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Choose profile"
 msgid "Choose last repeat date"
 msgstr "Escolher perfil"
 
@@ -5463,13 +5266,11 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Show in category"
 msgid "Add an existing category"
 msgstr "Exibir na categoria"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Show in category"
 msgid "Choose an existing category"
 msgstr "Exibir na categoria"
 
@@ -5484,7 +5285,6 @@ msgstr "LEMBRETES"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Add reminder"
 msgid "No reminders"
 msgstr "Adicionar lembrete"
 
@@ -5499,25 +5299,21 @@ msgstr "Remover lembrete"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Reminder sound"
 msgid "Reminder amount"
 msgstr "Som do lembrete"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Reminder sound"
 msgid "Custom reminder amount"
 msgstr "Som do lembrete"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Delete event"
 msgid "Before the event"
 msgstr "Excluir evento"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "2 minutes"
 msgctxt "reminder amount unit"
 msgid "Minutes"
 msgstr "2 minutos"
@@ -5534,14 +5330,12 @@ msgstr ""
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Week"
 msgctxt "reminder amount unit"
 msgid "Weeks"
 msgstr "Semana"
 
 #: ui/components/calendar-editor-extras.slint
 #, fuzzy
-#| msgid "Reminder sound"
 msgid "Reminder unit"
 msgstr "Som do lembrete"
 
@@ -5809,26 +5603,6 @@ msgstr "{0}, claro {1}"
 msgid "{0}, dark {1}"
 msgstr "{0}, escuro {1}"
 
-#: ui/components/composer-actions.slint
-msgid "Improving the text…"
-msgstr "Melhorando o texto…"
-
-#: ui/components/composer-actions.slint
-msgid "Writing tools"
-msgstr "Ferramentas de escrita"
-
-#: ui/components/composer-actions.slint
-msgid "Proofread"
-msgstr "Revisar texto"
-
-#: ui/components/composer-actions.slint
-msgid "Translate…"
-msgstr "Traduzir…"
-
-#: ui/components/composer-actions.slint
-msgid "Edit prompts…"
-msgstr "Editar prompts…"
-
 #: ui/components/composer-actions.slint ui/dialogs/settings-dialog.slint
 msgid "Font"
 msgstr "Fonte"
@@ -6036,10 +5810,6 @@ msgstr "Enviar"
 #: ui/components/composer-actions.slint ui/dialogs/when-dialog.slint
 msgid "Schedule send"
 msgstr "Agendar envio"
-
-#: ui/components/composer-actions.slint
-msgid "Attach files"
-msgstr "Anexar arquivos"
 
 #: ui/components/composer-actions.slint
 msgid "Save draft"
@@ -6319,7 +6089,6 @@ msgstr "Selecionar"
 #. The clear button's tooltip, also what screen readers announce.
 #: ui/components/controls.slint
 #, fuzzy
-#| msgid "Clear settings search"
 msgid "Clear search"
 msgstr "Limpar pesquisa de configurações"
 
@@ -6333,49 +6102,41 @@ msgstr "Exibir senha"
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Show tabs"
 msgid "Show the days"
 msgstr "Exibir abas"
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Choose a model first."
 msgid "Choose a month"
 msgstr "Escolha um modelo primeiro."
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Previous tab"
 msgid "Previous year"
 msgstr "Aba anterior"
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Next tab"
 msgid "Next year"
 msgstr "Próxima aba"
 
 #: ui/components/date-field.slint ui/dialogs/when-dialog.slint
 #, fuzzy
-#| msgid "Enter the date as YYYY-MM-DD and a time, such as {}."
 msgid "Enter a date such as {}"
 msgstr "Informe a data no formato YYYY-MM-DD e um horário, como {}."
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Choose a profile for {}"
 msgid "Choose a date from {} to {}"
 msgstr "Escolher um perfil para {}"
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Choose a time in the future."
 msgid "Choose a date on or after {}"
 msgstr "Escolha um horário futuro."
 
 #: ui/components/date-field.slint
 #, fuzzy
-#| msgid "Choose a profile for {}"
 msgid "Choose a date on or before {}"
 msgstr "Escolher um perfil para {}"
 
@@ -6681,13 +6442,11 @@ msgstr ""
 
 #: ui/components/font-picker.slint
 #, fuzzy
-#| msgid "Search for"
 msgid "Search fonts"
 msgstr "Pesquisar por"
 
 #: ui/components/font-picker.slint
 #, fuzzy
-#| msgid "No matching folders"
 msgid "No matching fonts"
 msgstr "Nenhuma pasta correspondente"
 
@@ -6853,7 +6612,6 @@ msgstr ""
 
 #: ui/components/invitation-card.slint
 #, fuzzy
-#| msgid "This message has already been sent."
 msgid "This message has one more event."
 msgid_plural "This message has {n} more events."
 msgstr[0] "Esta mensagem já foi enviada."
@@ -6896,8 +6654,7 @@ msgstr[1] "No mesmo horário que {} e mais {n} eventos"
 msgid "Accept"
 msgstr "Aceitar"
 
-#: ui/components/invitation-card.slint ui/device-sync.slint
-#: ui/dialogs/calendar-details-dialog.slint
+#: ui/components/invitation-card.slint ui/dialogs/calendar-details-dialog.slint
 msgid "Decline"
 msgstr "Recusar"
 
@@ -6912,7 +6669,6 @@ msgstr "Adicionar ao calendário"
 #. {n} is the number of events the button adds, two or more.
 #: ui/components/invitation-card.slint
 #, fuzzy
-#| msgid "Add to calendar"
 msgid "Add {n} event to calendar"
 msgid_plural "Add {n} events to calendar"
 msgstr[0] "Adicionar ao calendário"
@@ -6920,14 +6676,11 @@ msgstr[1] "Adicionar ao calendário"
 
 #: ui/components/invitation-card.slint
 #, fuzzy
-#| msgid "One calendar"
-#| msgid_plural "{n} calendars"
 msgid "Cancel in calendar"
 msgstr "Um calendário"
 
 #: ui/components/invitation-card.slint
 #, fuzzy
-#| msgid "Edit calendar"
 msgid "Update calendar"
 msgstr "Editar calendário"
 
@@ -6963,7 +6716,6 @@ msgstr "Backspace"
 
 #: ui/components/kbd.slint
 #, fuzzy
-#| msgid "Insert"
 msgctxt "Keyboard key"
 msgid "Insert"
 msgstr "Inserir"
@@ -7158,8 +6910,8 @@ msgid "Finish sign-in"
 msgstr "Concluir login"
 
 #: ui/components/popup-menu.slint ui/components/tab-overview.slint
-#: ui/dialogs/import-dialog.slint ui/views/files-view.slint
-#: ui/views/onboarding-view.slint
+#: ui/device-sync.slint ui/dialogs/import-dialog.slint
+#: ui/views/files-view.slint ui/views/onboarding-view.slint
 msgid "Back"
 msgstr "Voltar"
 
@@ -7475,6 +7227,12 @@ msgstr "Nova regra"
 #: ui/components/rule-editor.slint ui/dialogs/settings-dialog.slint
 msgid "Edit rule"
 msgstr "Editar regra"
+
+#. says it, now that a location can come before it.
+#: ui/components/rule-editor.slint ui/dialogs/folder-dialog.slint
+#: ui/dialogs/saved-search-dialog.slint ui/views/files-view.slint
+msgid "Name"
+msgstr "Nome"
 
 #: ui/components/rule-editor.slint
 msgid "Newsletters or Receipts"
@@ -7799,6 +7557,10 @@ msgstr "Excluir pesquisa salva…"
 msgid "Show in sidebar"
 msgstr "Exibir na barra lateral"
 
+#: ui/components/sidebar-controls.slint ui/folder-refusals.slint
+msgid "Couldn't check this folder"
+msgstr ""
+
 #: ui/components/sidebar-controls.slint
 msgid "Collapse label"
 msgstr "Recolher marcador"
@@ -8076,7 +7838,7 @@ msgstr "Paleta personalizada"
 msgid "Unsaved changes"
 msgstr "Alterações não salvas"
 
-#: ui/components/theme-editor.slint ui/device-sync.slint
+#: ui/components/theme-editor.slint
 msgid "Saved"
 msgstr "Salvo"
 
@@ -8130,7 +7892,6 @@ msgstr "Salvar paleta"
 
 #: ui/components/time-field.slint
 #, fuzzy
-#| msgid "At the same time as {}"
 msgid "Enter a time such as {}"
 msgstr "No mesmo horário que {}"
 
@@ -8176,18 +7937,12 @@ msgstr "Aumentar zoom"
 
 #: ui/components/zoom-controls.slint
 #, fuzzy
-#| msgid "Zoom out"
 msgid "Zoom to fit"
 msgstr "Diminuir zoom"
 
 #: ui/components/zoom-controls.slint
 msgid "Fit to width"
 msgstr "Ajustar à largura"
-
-#. The words on a scanner the app draws itself, as on iOS.
-#: ui/device-sync.slint
-msgid "Scan the QR code your other device shows."
-msgstr "Escaneie o código QR exibido no outro dispositivo."
 
 #: ui/device-sync.slint ui/dialogs/settings-dialog.slint
 msgid "Unnamed device"
@@ -8197,112 +7952,24 @@ msgstr "Dispositivo sem nome"
 msgid "This device"
 msgstr "Este dispositivo"
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Flectar Mail Sync"
-msgstr "Flectar Mail Sync"
-
-#: ui/device-sync.slint
-msgid "All your devices, one subscription"
-msgstr "Todos os seus dispositivos, uma assinatura"
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Scheduled emails go out from any of your devices"
-msgstr "E-mails agendados são enviados de qualquer um dos seus dispositivos"
-
-#: ui/device-sync.slint
-msgid "Snoozes, reply reminders and templates on every device"
-msgstr "Adiamentos, lembretes de resposta e modelos em todos os dispositivos"
-
-#: ui/device-sync.slint
-msgid "Accounts, sign-ins, signatures, profiles and preferences"
-msgstr "Contas, credenciais de login, assinaturas, perfis e preferências"
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "End-to-end encrypted: not even Flectar Mail can read it"
-msgstr "Criptografia de ponta a ponta: nem o Flectar Mail pode ler os dados"
-
-#: ui/device-sync.slint
-msgid "Subscribe"
-msgstr "Assinar"
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Subscription"
-msgstr "Assinatura"
-
-#: ui/device-sync.slint
-msgid "Save {}%"
-msgstr "Economize {}%"
-
-#: ui/device-sync.slint
-msgid "/ year"
-msgstr "/ ano"
-
-#: ui/device-sync.slint
-msgid "/ month"
-msgstr "/ mês"
-
-#: ui/device-sync.slint
-msgid "Billed monthly"
-msgstr "Cobrança mensal"
-
-#: ui/device-sync.slint
-msgid "{} a month, billed yearly"
-msgstr "{} por mês, com cobrança anual"
-
-#: ui/device-sync.slint
-msgid "Billed yearly"
-msgstr "Cobrança anual"
-
-#: ui/device-sync.slint
-msgid "Includes tax. Cancel any time."
-msgstr "Inclui impostos. Cancele a qualquer momento."
-
-#: ui/device-sync.slint
-msgid "Tax is added where it applies. Cancel any time."
-msgstr ""
-"Impostos são acrescentados quando aplicáveis. Cancele a qualquer momento."
-
-#: ui/device-sync.slint
-msgid "Redeem a code"
-msgstr "Resgatar um código"
-
-#: ui/device-sync.slint
-msgid "{} a month or {} a year"
-msgstr "{} por mês ou {} por ano"
-
-#: ui/device-sync.slint
-msgid "{} a month"
-msgstr "{} por mês"
-
-#: ui/device-sync.slint
-msgid "{} a year"
-msgstr "{} por ano"
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-#: ui/folder-visibility.slint
-msgid "Sync"
-msgstr "Sincronização"
-
 #: ui/device-sync.slint
 msgid ""
-"Keep your accounts, preferences, templates, snoozes and reply reminders the "
-"same on all your devices, and let any of them send your scheduled emails. "
-"Everything is end-to-end encrypted, so not even Flectar Mail can read it. "
-"Your mail, contacts and calendars keep syncing with your mail provider."
+"Keep your accounts, signatures, profiles, templates and preferences the same "
+"on all your devices, through your own Google Drive. Your messages never go "
+"there: mail, contacts and calendars keep syncing with your mail provider."
 msgstr ""
-"Mantenha contas, preferências, modelos, adiamentos e lembretes de resposta "
-"iguais em todos os seus dispositivos e permita que qualquer um envie seus e-"
-"mails agendados. Tudo é criptografado de ponta a ponta, por isso nem o "
-"Flectar Mail pode ler os dados. Seus e-mails, contatos e calendários "
-"continuam sincronizados com o provedor."
+"Mantenha contas, assinaturas, perfis, modelos e preferências iguais em todos "
+"os seus dispositivos, por meio do seu próprio Google Drive. Suas mensagens "
+"nunca vão para lá: e-mails, contatos e calendários continuam sincronizando "
+"com o seu provedor de e-mail."
 
 #: ui/device-sync.slint
 msgid ""
 "This device was removed from sync on another device. Its accounts and "
-"settings stay here. Set up sync again to reconnect it."
+"settings stay here. Turn sync on again to reconnect it."
 msgstr ""
-"Este dispositivo foi removido da sincronização em outro dispositivo. Suas "
-"contas e configurações permanecem aqui. Configure a sincronização novamente "
+"Este dispositivo foi removido da sincronização em outro dispositivo. As "
+"contas e configurações dele continuam aqui. Ative a sincronização de novo "
 "para reconectá-lo."
 
 #: ui/device-sync.slint
@@ -8314,22 +7981,8 @@ msgstr ""
 "suas contas e configurações. Ative a sincronização novamente para recomeçar."
 
 #: ui/device-sync.slint
-msgid "Could not turn on sync: {}"
-msgstr "Não foi possível ativar a sincronização: {}"
-
-#: ui/device-sync.slint
-msgid "Enter the sync server's address, such as https://sync.example.com."
-msgstr ""
-"Informe o endereço do servidor de sincronização, como https://"
-"sync.example.com."
-
-#: ui/device-sync.slint
 msgid "Could not remove the device: {}"
 msgstr "Não foi possível remover o dispositivo: {}"
-
-#: ui/device-sync.slint
-msgid "Could not replace the recovery code: {}"
-msgstr "Não foi possível substituir o código de recuperação: {}"
 
 #: ui/device-sync.slint
 msgid "Could not turn off sync: {}"
@@ -8344,136 +7997,80 @@ msgid "Could not change password and sign-in sync: {}"
 msgstr "Não foi possível alterar a sincronização de senhas e credenciais: {}"
 
 #: ui/device-sync.slint
-msgid "Could not open the checkout: {}"
-msgstr "Não foi possível abrir a página de pagamento: {}"
-
-#: ui/device-sync.slint
-msgid "Could not open the subscription page: {}"
-msgstr "Não foi possível abrir a página da assinatura: {}"
-
-#: ui/device-sync.slint
-msgid "Start syncing"
-msgstr "Iniciar sincronização"
-
-#: ui/device-sync.slint
-msgid "Sync this device's setup to your other devices."
-msgstr "Sincronize a configuração deste dispositivo com os demais."
-
-#: ui/device-sync.slint
-msgid "Free for {n} day, then {}."
-msgid_plural "Free for {n} days, then {}."
-msgstr[0] "Grátis por {n} dia, depois {}."
-msgstr[1] "Grátis por {n} dias, depois {}."
-
-#: ui/device-sync.slint
-msgctxt "the price of sync, as a sentence"
-msgid "{}."
-msgstr "{}."
+msgid "Google Drive"
+msgstr "Google Drive"
 
 #: ui/device-sync.slint
 msgid ""
-"You get a recovery code to keep somewhere safe. Passwords sync too, and "
-"Google and Microsoft sign-ins and your own app keys go to your devices of "
-"the same kind."
+"Turn sync on here, or connect this device to the ones that already sync."
 msgstr ""
-"Você recebe um código de recuperação para guardar em um lugar seguro. As "
-"senhas também são sincronizadas, e as credenciais do Google e da Microsoft e "
-"suas próprias chaves de aplicativo vão para os seus dispositivos do mesmo "
-"tipo."
-
-#: ui/device-sync.slint
-msgid "Turn on sync"
-msgstr "Ativar sincronização"
-
-#: ui/device-sync.slint
-msgid "Connect this device"
-msgstr "Conectar este dispositivo"
-
-#: ui/device-sync.slint ui/views/onboarding-view.slint
-msgid "Already syncing on another device? Add this one to it."
-msgstr "Já sincroniza em outro dispositivo? Adicione este a ele."
+"Ative a sincronização aqui ou conecte este dispositivo aos que já "
+"sincronizam."
 
 #: ui/device-sync.slint
 msgid ""
-"Scan the QR code your other device shows, enter its code, or use your "
-"recovery code."
+"Signing in to Google needs your own app keys. Add them in Sign-in settings "
+"first, and enable the Google Drive API in the same project."
 msgstr ""
-"Escaneie o código QR exibido no outro dispositivo, informe o código ou use "
-"seu código de recuperação."
+"O login no Google precisa das suas próprias chaves de aplicativo. Adicione-"
+"as primeiro em Configurações de login e ative a API do Google Drive no mesmo "
+"projeto."
 
 #: ui/device-sync.slint
 msgid ""
-"Show a QR code for your phone to scan, enter the code your other device "
-"shows, or use your recovery code."
+"Flectar Mail keeps one encrypted folder in your Drive, hidden from your "
+"files, and can see nothing else there. A password you choose protects it."
 msgstr ""
-"Exiba um código QR para o celular escanear, informe o código exibido no "
-"outro dispositivo ou use seu código de recuperação."
+"O Flectar Mail mantém uma pasta criptografada no seu Drive, oculta dos seus "
+"arquivos, e não vê mais nada ali. Uma senha escolhida por você a protege."
+
+#: ui/device-sync.slint ui/dialogs/oauth-setup-dialog.slint
+#: ui/views/onboarding-view.slint
+msgid "Sign-in settings"
+msgstr "Configurações de login"
 
 #: ui/device-sync.slint
-msgid "Enter the code your other device shows, or use your recovery code."
-msgstr ""
-"Informe o código exibido no outro dispositivo ou use seu código de "
-"recuperação."
-
-#: ui/device-sync.slint ui/views/onboarding-view.slint
-msgid "Enter code"
-msgstr "Inserir código"
-
-#: ui/device-sync.slint ui/views/onboarding-view.slint
-msgid "Scan QR code"
-msgstr "Escanear código QR"
-
-#: ui/device-sync.slint ui/views/onboarding-view.slint
-msgid "Show QR code"
-msgstr "Exibir código QR"
-
-#: ui/device-sync.slint ui/views/onboarding-view.slint
-msgid "Recovery code"
-msgstr "Código de recuperação"
+msgid "Connect Google Drive"
+msgstr "Conectar o Google Drive"
 
 #: ui/device-sync.slint
-msgid "Sync server"
-msgstr "Servidor de sincronização"
+msgid "Sign in to Google again"
+msgstr "Entre no Google novamente"
 
 #: ui/device-sync.slint
-msgid "Leave empty to use Flectar Mail Sync, or enter your own server."
-msgstr ""
-"Deixe vazio para usar o Flectar Mail Sync ou informe seu próprio servidor."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Sync is paused"
-msgstr "Sincronização pausada"
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
 msgid "Sync is on"
 msgstr "Sincronização ativada"
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
+#: ui/device-sync.slint
 msgid "Sync could not finish and will try again."
 msgstr ""
 "Não foi possível concluir a sincronização; uma nova tentativa será feita."
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Changes made here wait to upload; nothing is lost."
-msgstr "As alterações feitas aqui aguardam envio; nada é perdido."
+#: ui/device-sync.slint
+msgid "Google Drive of {}"
+msgstr "Google Drive de {}"
 
 #: ui/device-sync.slint
-msgid "Syncing with {}"
-msgstr "Sincronizando com {}"
+msgid ""
+"Google no longer accepts this device's sign-in. Changes made here wait until "
+"you sign in again; nothing is lost."
+msgstr ""
+"O Google não aceita mais o login deste dispositivo. As alterações feitas "
+"aqui aguardam até você entrar novamente; nada se perde."
 
 #: ui/device-sync.slint ui/dialogs/settings-dialog.slint
 msgid "Syncing…"
 msgstr "Sincronizando…"
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
+#: ui/device-sync.slint
 msgid "Not synced yet."
 msgstr "Ainda não sincronizado."
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
+#: ui/device-sync.slint
 msgid "Last synced at {}."
 msgstr "Última sincronização às {}."
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
+#: ui/device-sync.slint
 msgid "Last synced on {}."
 msgstr "Última sincronização em {}."
 
@@ -8481,152 +8078,61 @@ msgstr "Última sincronização em {}."
 msgid "Sync now"
 msgstr "Sincronizar agora"
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Free trial until {}."
-msgstr "Período de teste gratuito até {}."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Your free trial has ended."
-msgstr "Seu período de teste gratuito terminou."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Your free period has ended."
-msgstr "Seu período gratuito terminou."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Your subscription has ended."
-msgstr "Sua assinatura terminou."
-
 #: ui/device-sync.slint
-msgid "Until you subscribe, changes wait on each device; nothing is lost."
-msgstr ""
-"Até você assinar, as alterações aguardam em cada dispositivo; nada é perdido."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Renews on {}."
-msgstr "Renova em {}."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Ends on {}."
-msgstr "Termina em {}."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "The last payment didn't go through."
-msgstr "O último pagamento não foi concluído."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Free until {}."
-msgstr "Grátis até {}."
-
-#: ui/device-sync.slint
-msgid "Your code makes sync free on all your devices."
-msgstr "Seu código torna a sincronização gratuita em todos os dispositivos."
-
-#: ui/device-sync.slint
-msgid "Changes wait on each device; nothing is lost."
-msgstr "As alterações aguardam em cada dispositivo; nada é perdido."
-
-#: ui/device-sync.slint
-msgid ""
-"A code makes sync free until {}. Turn off renewal in Manage so you aren't "
-"charged before then."
-msgstr ""
-"Um código torna a sincronização gratuita até {}. Desative a renovação em "
-"Gerenciar para evitar cobranças antes dessa data."
-
-#: ui/device-sync.slint
-msgid "Then free until {}, with your code."
-msgstr "Depois, grátis até {}, com seu código."
-
-#: ui/device-sync.slint
-msgid ""
-"Sync keeps going while the payment is tried again. Update your payment "
-"method to keep it."
-msgstr ""
-"A sincronização continua enquanto há novas tentativas de pagamento. Atualize "
-"a forma de pagamento para mantê-la."
-
-#: ui/device-sync.slint
-msgid "Sync keeps going while the payment is tried again."
-msgstr "A sincronização continua enquanto há novas tentativas de pagamento."
-
-#: ui/device-sync.slint
-msgid "Turn renewal back on, or see invoices."
-msgstr "Reative a renovação ou consulte as faturas."
-
-#: ui/device-sync.slint
-msgid "Change your plan or payment method, see invoices, or cancel."
-msgstr "Altere o plano ou a forma de pagamento, consulte faturas ou cancele."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-#: ui/views/files-view.slint
-msgid "Manage"
-msgstr "Gerenciar"
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
 msgid "Devices"
 msgstr "Dispositivos"
 
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-msgid "Removing a device stops it from reading anything new."
-msgstr "Remover um dispositivo impede que ele leia novos dados."
-
-#: ui/device-sync.slint
-msgid "Add a device"
-msgstr "Adicionar dispositivo"
-
-#: ui/device-sync.slint
-msgid "Brings your sync back if you lose all your devices."
-msgstr "Restaura sua sincronização se você perder todos os dispositivos."
-
 #: ui/device-sync.slint
 msgid ""
-"Replace it if someone else may have seen it. The old code stops working at "
-"once."
+"To add a device, connect it to the same Google Drive and enter the sync "
+"password."
 msgstr ""
-"Substitua-o se alguém puder tê-lo visto. O código anterior deixa de "
-"funcionar imediatamente."
-
-#: ui/device-sync.slint
-msgid "Replace code"
-msgstr "Substituir código"
+"Para adicionar um dispositivo, conecte-o ao mesmo Google Drive e digite a "
+"senha de sincronização."
 
 #: ui/device-sync.slint
 msgid "Passwords and sign-ins"
 msgstr "Senhas e credenciais de login"
 
 #: ui/device-sync.slint
-msgid "End-to-end encrypted, for all your devices."
-msgstr "Criptografia de ponta a ponta, para todos os dispositivos."
+msgid "Encrypted with your sync password before they leave this device."
+msgstr ""
+"Criptografadas com a sua senha de sincronização antes de sair deste "
+"dispositivo."
 
 #: ui/device-sync.slint
 msgid ""
-"Accounts that were on this device before you connected it keep their "
-"passwords and sign-ins here until you share them. Share them only if every "
-"device above is yours."
+"Mail passwords go to all your devices. Google and Microsoft sign-ins and "
+"your own app keys go to your devices of the same kind."
 msgstr ""
-"As contas que estavam neste dispositivo antes da conexão mantêm suas senhas "
-"e credenciais aqui até você compartilhá-las. Compartilhe-as somente se todos "
-"os dispositivos acima forem seus."
-
-#: ui/device-sync.slint
-msgid ""
-"Passwords go to all your devices. Google and Microsoft sign-ins and your own "
-"app keys go to your devices of the same kind. Anyone with your recovery code "
-"can sign in to your accounts."
-msgstr ""
-"As senhas vão para todos os seus dispositivos. As credenciais do Google e da "
-"Microsoft e suas próprias chaves de aplicativo vão para os dispositivos do "
-"mesmo tipo. Qualquer pessoa com o seu código de recuperação pode entrar nas "
-"suas contas."
+"As senhas de e-mail vão para todos os seus dispositivos. Os logins do Google "
+"e da Microsoft e as suas chaves de aplicativo vão para os dispositivos do "
+"mesmo tipo."
 
 #: ui/device-sync.slint
 msgid "Sync passwords and sign-ins"
 msgstr "Sincronizar senhas e credenciais"
 
 #: ui/device-sync.slint
-msgid "Share"
-msgstr "Compartilhar"
+msgid "Sync password"
+msgstr "Senha de sincronização"
+
+#: ui/device-sync.slint
+msgid "Asked for once on each device you connect."
+msgstr "Pedida uma única vez em cada dispositivo conectado."
+
+#: ui/device-sync.slint
+msgid ""
+"Keep it somewhere safe: without it nobody can read the sync data. The "
+"devices that already sync go on when it changes."
+msgstr ""
+"Guarde-a em lugar seguro: sem ela, ninguém consegue ler os dados de "
+"sincronização. Os dispositivos que já sincronizam seguem funcionando quando "
+"ela muda."
+
+#: ui/device-sync.slint
+msgid "Change password"
+msgstr "Alterar senha"
 
 #: ui/device-sync.slint
 msgid "Turn off sync"
@@ -8641,319 +8147,118 @@ msgstr ""
 #: ui/device-sync.slint
 msgid ""
 "Turning off keeps this device's accounts and settings. Deleting also removes "
-"the encrypted copy from the server; each device keeps its own."
+"the encrypted copy from your Google Drive; each device keeps its own."
 msgstr ""
 "Desativar mantém as contas e configurações deste dispositivo. Excluir também "
-"remove a cópia criptografada do servidor; cada dispositivo mantém a sua."
-
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-#: ui/views/files-view.slint
-msgid "Delete…"
-msgstr "Excluir…"
+"remove a cópia criptografada do seu Google Drive; cada dispositivo mantém a "
+"própria."
 
 #: ui/device-sync.slint
-msgid ""
-"Turn on camera access for Flectar Mail in your phone's settings to scan a QR "
-"code."
-msgstr ""
-"Ative o acesso à câmera para o Flectar Mail nas configurações do celular "
-"para escanear um código QR."
+msgid "That isn't the sync password. Check it and try again."
+msgstr "Essa não é a senha de sincronização. Confira e tente novamente."
 
 #: ui/device-sync.slint
-msgid "The QR code scanner didn't start. Try again, or use a code instead."
-msgstr "O leitor de código QR não iniciou. Tente novamente ou use um código."
+msgid "The passwords don't match."
+msgstr "As senhas não coincidem."
 
 #: ui/device-sync.slint
-msgid "Code redeemed"
-msgstr "Código resgatado"
+msgid "Choose a sync password"
+msgstr "Escolha uma senha de sincronização"
 
 #: ui/device-sync.slint
-msgid ""
-"Enter the code you were given. Flectar Mail Sync is then free on all your "
-"devices for the time the code covers."
-msgstr ""
-"Informe o código recebido. O Flectar Mail Sync será gratuito em todos os "
-"seus dispositivos pelo período coberto pelo código."
+msgid "Enter your sync password"
+msgstr "Digite a senha de sincronização"
 
 #: ui/device-sync.slint
-msgid "Flectar Mail Sync is free until {} on all your devices."
-msgstr "O Flectar Mail Sync é gratuito até {} em todos os seus dispositivos."
+msgid "Start sync over?"
+msgstr "Recomeçar a sincronização?"
 
 #: ui/device-sync.slint
-msgid ""
-"Flectar Mail Sync is free on all your devices for the time the code covers."
-msgstr ""
-"O Flectar Mail Sync é gratuito em todos os seus dispositivos pelo período "
-"coberto pelo código."
-
-#: ui/device-sync.slint
-msgid "Code"
-msgstr "Código"
-
-#: ui/device-sync.slint
-msgid "That code doesn't exist. Check it and try again."
-msgstr "Esse código não existe. Verifique-o e tente novamente."
-
-#: ui/device-sync.slint
-msgid "That code was already used."
-msgstr "Esse código já foi utilizado."
-
-#: ui/device-sync.slint
-msgid "That code has expired. Ask whoever gave it to you for a new one."
-msgstr "Esse código expirou. Solicite um novo a quem o forneceu."
-
-#: ui/device-sync.slint
-msgid "Could not redeem the code: {}"
-msgstr "Não foi possível resgatar o código: {}"
-
-#: ui/device-sync.slint
-msgid "Redeem"
-msgstr "Resgatar"
-
-#. paste into another device's recovery code field.
-#: ui/device-sync.slint
-msgid "Flectar Mail Sync recovery code"
-msgstr "Código de recuperação do Flectar Mail Sync"
-
-#: ui/device-sync.slint
-msgid ""
-"On a new device, open Settings in Flectar Mail, then Sync, choose Recovery "
-"code and enter these 24 words in order."
-msgstr ""
-"Em um novo dispositivo, abra Configurações no Flectar Mail, depois "
-"Sincronização, escolha Código de recuperação e informe estas 24 palavras na "
-"ordem."
-
-#: ui/device-sync.slint
-msgid ""
-"Anyone who has these words can restore your Flectar Mail Sync, with the "
-"accounts, passwords and sign-ins it carries. Keep this file somewhere only "
-"you can reach, such as a password manager or a USB drive."
-msgstr ""
-"Qualquer pessoa que tenha estas palavras pode restaurar seu Flectar Mail "
-"Sync, incluindo contas, senhas e credenciais. Guarde este arquivo em um "
-"local acessível somente a você, como um gerenciador de senhas ou uma unidade "
-"USB."
-
-#: ui/device-sync.slint
-msgid "Save your recovery code"
-msgstr "Salve seu código de recuperação"
-
-#: ui/device-sync.slint
-msgid ""
-"If you lose all your devices, these 24 words bring everything back, signed "
-"in. Anyone who has them can read your mail and send as you, so write them "
-"down or save them somewhere only you can reach, such as a password manager. "
-"Flectar Mail cannot show them again."
-msgstr ""
-"Se perder todos os dispositivos, estas 24 palavras restauram tudo, com as "
-"contas conectadas. Qualquer pessoa que as tenha pode ler seus e-mails e "
-"enviar mensagens em seu nome; anote-as ou guarde-as em um local acessível "
-"somente a você, como um gerenciador de senhas. O Flectar Mail não poderá "
-"exibi-las novamente."
-
-#: ui/device-sync.slint
-msgid ""
-"If you lose all your devices, these 24 words bring your sync back. Anyone "
-"who has them can read your synced setup, so write them down or save them "
-"somewhere only you can reach, such as a password manager. Flectar Mail "
-"cannot show them again."
-msgstr ""
-"Se perder todos os dispositivos, estas 24 palavras restauram sua "
-"sincronização. Qualquer pessoa que as tenha pode ler suas configurações "
-"sincronizadas; anote-as ou guarde-as em um local acessível somente a você, "
-"como um gerenciador de senhas. O Flectar Mail não poderá exibi-las novamente."
-
-#: ui/device-sync.slint
-msgid "Copied"
-msgstr "Copiado"
-
-#: ui/device-sync.slint
-msgid "Save as file"
-msgstr "Salvar como arquivo"
-
-#: ui/device-sync.slint
-msgid "Could not save the file: {}"
-msgstr "Não foi possível salvar o arquivo: {}"
-
-#: ui/device-sync.slint
-msgid "I saved it"
-msgstr "Já salvei"
-
-#: ui/device-sync.slint
-msgid "Add this device?"
-msgstr "Adicionar este dispositivo?"
-
-#: ui/device-sync.slint
-msgid "Device added"
-msgstr "Dispositivo adicionado"
-
-#. Connecting once this device has scanned the other one's code.
-#: ui/device-sync.slint ui/dialogs/settings-dialog.slint
-#: ui/views/onboarding-view.slint
-msgid "Connecting…"
-msgstr "Conectando…"
-
-#. Connecting once this device has scanned the other one's code.
-#: ui/device-sync.slint
-msgid "Getting a code…"
-msgstr "Obtendo código…"
-
-#: ui/device-sync.slint
-msgid ""
-"On your phone or other device, open Flectar Mail, go to Settings → Sync → "
-"Connect this device, and scan this code."
-msgstr ""
-"No celular ou outro dispositivo, abra o Flectar Mail, vá para Configurações "
-"→ Sincronização → Conectar este dispositivo e escaneie este código."
-
-#: ui/device-sync.slint
-msgid "QR code for adding a device"
-msgstr "Código QR para adicionar um dispositivo"
-
-#: ui/device-sync.slint
-msgid ""
-"On your other device, open Flectar Mail and choose Enter code, on the "
-"welcome screen or in Settings → Sync → Connect this device. Then type:"
-msgstr ""
-"No outro dispositivo, abra o Flectar Mail e escolha Inserir código, na tela "
-"de boas-vindas ou em Configurações → Sincronização → Conectar este "
-"dispositivo. Depois, digite:"
-
-#: ui/device-sync.slint
-msgid ""
-"Check that the new device shows these same words. Add it only if they match."
-msgstr ""
-"Verifique se o novo dispositivo exibe as mesmas palavras. Adicione-o somente "
-"se forem iguais."
-
-#: ui/device-sync.slint
-msgid "A new device asks to join. Add it if it's yours."
-msgstr "Um novo dispositivo solicita acesso. Adicione-o se for seu."
-
-#: ui/device-sync.slint
-msgid "The device is joining. Your accounts will be ready there in a moment."
-msgstr ""
-"O dispositivo está sendo adicionado. Suas contas estarão prontas nele em "
-"instantes."
-
-#: ui/device-sync.slint
-msgid ""
-"The device is joining. It will ask you to sign in to your accounts once."
-msgstr ""
-"O dispositivo está sendo adicionado. Ele solicitará que você entre nas "
-"contas uma vez."
-
-#: ui/device-sync.slint
-msgid "The device was not added."
-msgstr "O dispositivo não foi adicionado."
-
-#: ui/device-sync.slint
-msgid "The code expired. Start again to get a new one."
-msgstr "O código expirou. Recomece para obter um novo."
-
-#: ui/device-sync.slint
-msgid "That QR code isn't for Flectar Mail Sync, or it expired."
-msgstr "Esse código QR não é do Flectar Mail Sync ou expirou."
-
-#: ui/device-sync.slint
-msgid "Use a code"
-msgstr "Usar um código"
-
-#: ui/device-sync.slint
-msgid "Add device"
-msgstr "Adicionar dispositivo"
+msgid "Change the sync password"
+msgstr "Alterar a senha de sincronização"
 
 #: ui/device-sync.slint
 msgid "This device is connected"
 msgstr "Este dispositivo está conectado"
 
+#: ui/device-sync.slint ui/link-services.slint
+msgid "Finish signing in in your browser."
+msgstr "Conclua o login no navegador."
+
 #: ui/device-sync.slint
-msgid "Use your recovery code"
-msgstr "Usar seu código de recuperação"
+msgid "Could not connect to Google Drive: {}"
+msgstr "Não foi possível conectar ao Google Drive: {}"
 
 #: ui/device-sync.slint
 msgid ""
-"On your other device, go to Settings → Sync → Add a device → Use a code. "
-"Enter the code it shows:"
+"It protects the sync data in the Google Drive of {}. You enter it once on "
+"each device you connect, and nobody can recover it for you."
 msgstr ""
-"No outro dispositivo, vá para Configurações → Sincronização → Adicionar "
-"dispositivo → Usar um código. Informe o código exibido:"
+"Ela protege os dados de sincronização no Google Drive de {}. Você a digita "
+"uma vez em cada dispositivo conectado, e ninguém pode recuperá-la para você."
 
 #: ui/device-sync.slint
 msgid ""
-"On your other device, go to Settings → Sync → Add a device. Enter the code "
-"it shows:"
+"The Google Drive of {} already holds your sync data. Enter the password you "
+"chose when you turned sync on."
 msgstr ""
-"No outro dispositivo, vá para Configurações → Sincronização → Adicionar "
-"dispositivo. Informe o código exibido:"
+"O Google Drive de {} já guarda os seus dados de sincronização. Digite a "
+"senha que você escolheu ao ativá-la."
 
 #: ui/device-sync.slint
 msgid ""
-"Type the 24 words of your recovery code, in order. Use this when no other "
-"device is at hand."
+"Without its password the sync data can't be read. Starting over deletes it "
+"from the Google Drive of {}. Devices that sync with it stop, and keep their "
+"own accounts and settings."
 msgstr ""
-"Digite as 24 palavras do código de recuperação, na ordem. Use esta opção "
-"quando não tiver outro dispositivo à mão."
-
-#: ui/device-sync.slint
-msgid "24 words, separated by spaces"
-msgstr "24 palavras, separadas por espaços"
-
-#: ui/device-sync.slint
-msgid "Your other device did not add this one."
-msgstr "O outro dispositivo não adicionou este."
-
-#: ui/device-sync.slint
-msgid "The code expired. Get a new one on your other device."
-msgstr "O código expirou. Obtenha um novo no outro dispositivo."
+"Sem a senha, os dados de sincronização não podem ser lidos. Recomeçar os "
+"exclui do Google Drive de {}. Os dispositivos que sincronizam com eles param "
+"e mantêm as próprias contas e configurações."
 
 #: ui/device-sync.slint
 msgid ""
-"No sync on this server uses these words. Check each word, and the server "
-"address."
+"Devices that already sync go on without asking for it. New ones need the new "
+"password."
 msgstr ""
-"Nenhuma sincronização neste servidor usa essas palavras. Verifique cada "
-"palavra e o endereço do servidor."
-
-#: ui/device-sync.slint
-msgid "That code didn't work. Check it, or get a new one on your other device."
-msgstr ""
-"Esse código não funcionou. Verifique-o ou obtenha um novo no outro "
-"dispositivo."
+"Os dispositivos que já sincronizam continuam sem pedi-la. Os novos precisam "
+"da senha nova."
 
 #: ui/device-sync.slint
 msgid ""
-"On your phone, go to Settings → Sync → Add a device → Scan QR code, and scan "
-"this code."
+"Your accounts, signatures and preferences arrive in a moment. An account may "
+"ask you to sign in once."
 msgstr ""
-"No celular, vá para Configurações → Sincronização → Adicionar dispositivo → "
-"Escanear código QR e escaneie este código."
+"Suas contas, assinaturas e preferências chegam em instantes. Alguma conta "
+"pode pedir que você entre uma vez."
 
 #: ui/device-sync.slint
-msgid "QR code for connecting this device"
-msgstr "Código QR para conectar este dispositivo"
+msgid "At least {} characters"
+msgstr "Pelo menos {} caracteres"
 
 #: ui/device-sync.slint
-msgid "Approve this device on your other one. It shows these same words:"
-msgstr "Aprove este dispositivo no outro. Ele exibe as mesmas palavras:"
+msgid "Type it again"
+msgstr "Digite novamente"
 
 #: ui/device-sync.slint
-msgid "Approve this device on your other one."
-msgstr "Aprove este dispositivo no outro."
+msgid "Type the sync password again"
+msgstr "Digite a senha de sincronização novamente"
 
 #: ui/device-sync.slint
-msgid ""
-"Your accounts, signatures and preferences arrive in a moment. Accounts added "
-"on other devices ask you to sign in once."
-msgstr ""
-"Suas contas, assinaturas e preferências chegarão em instantes. Contas "
-"adicionadas em outros dispositivos solicitam login uma vez."
+msgid "Forgot it?"
+msgstr "Esqueceu?"
+
+#: ui/device-sync.slint
+msgid "Delete and start over"
+msgstr "Excluir e recomeçar"
 
 #: ui/device-sync.slint ui/dialogs/settings-dialog.slint ui/link-services.slint
 #: ui/views/files-view.slint
 msgid "Connect"
 msgstr "Conectar"
+
+#: ui/device-sync.slint
+msgid "Turn on sync"
+msgstr "Ativar sincronização"
 
 #: ui/dialogs/attachment-preview-dialog.slint ui/dialogs/settings-dialog.slint
 #: ui/views/files-view.slint ui/views/mail-reading-pane.slint
@@ -8999,7 +8304,6 @@ msgstr "E-MAIL"
 
 #: ui/dialogs/calendar-details-dialog.slint
 #, fuzzy
-#| msgid "Send email"
 msgid "Open email"
 msgstr "Enviar e-mail"
 
@@ -9112,7 +8416,6 @@ msgstr "PARTICIPANTES"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Copy email address"
 msgid "Add people by email address"
 msgstr "Copiar endereço de e-mail"
 
@@ -9147,7 +8450,6 @@ msgstr "Título do evento"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Add action"
 msgid "Add a location"
 msgstr "Adicionar ação"
 
@@ -9157,9 +8459,6 @@ msgstr "Local"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid ""
-#| "POP3 mail is stored only on this device. Nothing is deleted from Gmail, "
-#| "Outlook, or IMAP servers."
 msgid "Saved only on this device. Not synced to a calendar server."
 msgstr ""
 "E-mails POP3 são armazenados somente neste dispositivo. Nada é excluído dos "
@@ -9177,13 +8476,11 @@ msgstr ""
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Smart category"
 msgid "Start date"
 msgstr "Categoria inteligente"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Star message"
 msgid "Start time"
 msgstr "Marcar mensagem com estrela"
 
@@ -9193,7 +8490,6 @@ msgstr ""
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Choose profile"
 msgid "Choose start time"
 msgstr "Escolher perfil"
 
@@ -9203,44 +8499,36 @@ msgstr "Esse horário local não existe no fuso horário atual."
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgctxt "Tuesday initial"
-#| msgid "T"
 msgid "TO"
 msgstr "T"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Today's date"
 msgid "End date"
 msgstr "Data de hoje"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Change time"
 msgid "End time"
 msgstr "Alterar horário"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Choose folders"
 msgid "Choose end date"
 msgstr "Escolher pastas"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Choose folders"
 msgid "Choose end time"
 msgstr "Escolher pastas"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Choose a reminder after the time the message goes out."
 msgid "Choose an end date on or after the start date."
 msgstr "Escolha um lembrete para depois do horário de envio da mensagem."
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Choose a reminder after the time the message goes out."
 msgid "Choose an end date and time after the start."
 msgstr "Escolha um lembrete para depois do horário de envio da mensagem."
 
@@ -9254,7 +8542,6 @@ msgstr "Salvar um evento recorrente?"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Reminders are for every event in the series."
 msgid "The repeating pattern changes every event in the series."
 msgstr "Os lembretes valem para todos os eventos da série."
 
@@ -9268,25 +8555,21 @@ msgstr "Eventos alterados por conta própria mantêm essas alterações."
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Unsaved changes"
 msgid "Discard event changes?"
 msgstr "Alterações não salvas"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "This event has since been cancelled."
 msgid "The event has not been saved."
 msgstr "Este evento foi cancelado desde então."
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Unsaved changes"
 msgid "Discard changes"
 msgstr "Alterações não salvas"
 
 #: ui/dialogs/calendar-event-dialog.slint
 #, fuzzy
-#| msgid "Keep syncing"
 msgid "Keep editing"
 msgstr "Manter sincronização"
 
@@ -9350,8 +8633,16 @@ msgid "Rename label"
 msgstr "Renomear marcador"
 
 #: ui/dialogs/folder-dialog.slint
+msgid "Rename address book"
+msgstr ""
+
+#: ui/dialogs/folder-dialog.slint
 msgid "Delete label?"
 msgstr "Excluir marcador?"
+
+#: ui/dialogs/folder-dialog.slint
+msgid "Delete address book?"
+msgstr ""
 
 #: ui/dialogs/folder-dialog.slint
 msgid "Delete folder?"
@@ -9369,6 +8660,18 @@ msgid "Delete “{}” from “{}”? Messages will not be deleted."
 msgstr "Excluir “{}” de “{}”? As mensagens não serão excluídas."
 
 #: ui/dialogs/folder-dialog.slint
+msgid ""
+"Delete “{}” and its contacts from the server, for everyone it's shared with "
+"too? Contacts also in another address book stay there. This can't be undone."
+msgstr ""
+
+#: ui/dialogs/folder-dialog.slint
+msgid ""
+"Delete “{}” and its contacts from the server? Contacts also in another "
+"address book stay there. This can't be undone."
+msgstr ""
+
+#: ui/dialogs/folder-dialog.slint
 msgid "Delete “{}” and its contents from this device? This can't be undone."
 msgstr ""
 "Excluir “{}” e seu conteúdo deste dispositivo? Isso não pode ser desfeito."
@@ -9382,12 +8685,20 @@ msgid "Rename this label in “{}”."
 msgstr "Renomeie este marcador em “{}”."
 
 #: ui/dialogs/folder-dialog.slint
+msgid "Enter a new name for this address book."
+msgstr ""
+
+#: ui/dialogs/folder-dialog.slint
 msgid "Enter a new name for this folder."
 msgstr "Informe um novo nome para esta pasta."
 
 #: ui/dialogs/folder-dialog.slint
 msgid "Create a label in “{}”."
 msgstr "Crie um marcador em “{}”."
+
+#: ui/dialogs/folder-dialog.slint
+msgid "Create an address book in “{}”."
+msgstr ""
 
 #: ui/dialogs/folder-dialog.slint
 msgid "Mail in this folder is kept only on this device."
@@ -9404,6 +8715,10 @@ msgstr "Dentro de “{}”"
 #: ui/dialogs/folder-dialog.slint ui/views/mail-reading-pane.slint
 msgid "Create label"
 msgstr "Criar marcador"
+
+#: ui/dialogs/folder-dialog.slint
+msgid "Create address book"
+msgstr ""
 
 #: ui/dialogs/folder-dialog.slint
 msgid "Create folder"
@@ -9622,12 +8937,8 @@ msgstr "O arquivo de configurações é grande demais."
 msgid ""
 "This is not a supported settings export or mail file. Choose a .k9s file, a "
 "Thunderbird profile export or prefs.js, a Flectar Mail backup, or mail saved "
-"as .mbox or .eml files."
+"as .mbox, .eml or .msg files."
 msgstr ""
-"Este não é um arquivo de exportação de configurações ou de e-mail "
-"compatível. Escolha um arquivo .k9s, um perfil exportado do Thunderbird ou "
-"prefs.js, um backup do Flectar Mail ou e-mails salvos em arquivos .mbox "
-"ou .eml."
 
 #: ui/dialogs/import-dialog.slint
 msgid "The file is damaged: {}"
@@ -9658,8 +8969,8 @@ msgid ""
 "This folder is not a Thunderbird profile. Choose the folder that contains "
 "prefs.js."
 msgstr ""
-"Esta pasta não é um perfil do Thunderbird. Escolha a pasta que contém "
-"prefs.js."
+"Esta pasta não é um perfil do Thunderbird. Escolha a pasta que contém prefs."
+"js."
 
 #: ui/dialogs/import-dialog.slint
 msgid ""
@@ -9820,25 +9131,17 @@ msgstr "{} (perfil padrão)"
 #: ui/dialogs/import-dialog.slint
 msgid ""
 "Supported: Thunderbird for Android and K-9 Mail settings (.k9s), Thunderbird "
-"profile exports (.zip), profile folders and prefs.js, Flectar Mail backups "
-"(.json), and mail saved as .mbox or .eml files, in maildir folders, or in "
-"ZIP archives of them."
+"profile exports (.zip), profile folders and prefs.js, Flectar Mail backups (."
+"json), and mail saved as .mbox, .eml or .msg files, in maildir folders, or "
+"in ZIP archives of them."
 msgstr ""
-"Compatíveis: configurações do Thunderbird para Android e K-9 Mail (.k9s), "
-"perfis exportados do Thunderbird (.zip), pastas de perfil e prefs.js, "
-"backups do Flectar Mail (.json) e e-mails salvos em arquivos .mbox ou .eml, "
-"pastas maildir ou arquivos ZIP que os contenham."
 
 #: ui/dialogs/import-dialog.slint
 msgid ""
 "Supported: Thunderbird for Android and K-9 Mail settings (.k9s), Thunderbird "
 "profile exports (.zip) and prefs.js, Flectar Mail backups (.json), and mail "
-"saved as .mbox or .eml files or in ZIP archives of them."
+"saved as .mbox, .eml or .msg files or in ZIP archives of them."
 msgstr ""
-"Compatíveis: configurações do Thunderbird para Android e K-9 Mail (.k9s), "
-"perfis exportados do Thunderbird (.zip) e prefs.js, backups do Flectar Mail "
-"(.json) e e-mails salvos em arquivos .mbox ou .eml ou em arquivos ZIP que os "
-"contenham."
 
 #: ui/dialogs/import-dialog.slint
 msgid "Looking for accounts and mail…"
@@ -10045,7 +9348,6 @@ msgstr ""
 #. {} is the site a link's text names.
 #: ui/dialogs/link-warning-dialog.slint
 #, fuzzy
-#| msgid "to {}"
 msgid "Go to {}"
 msgstr "para {}"
 
@@ -10083,13 +9385,8 @@ msgstr "Pastas"
 msgid "No matching folders"
 msgstr "Nenhuma pasta correspondente"
 
-#: ui/dialogs/oauth-setup-dialog.slint ui/views/onboarding-view.slint
-msgid "Sign-in settings"
-msgstr "Configurações de login"
-
 #: ui/dialogs/oauth-setup-dialog.slint
 #, fuzzy
-#| msgid "Use your own OAuth app registration for Gmail or Outlook."
 msgid "Use your own OAuth app registration for Outlook."
 msgstr "Use seu próprio registro de aplicativo OAuth para Gmail ou Outlook."
 
@@ -10210,12 +9507,13 @@ msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
 msgid ""
-"Create a Desktop app client in Google Cloud and enable the Gmail API. To "
-"send large files from Google Drive, enable the Google Drive API too."
+"Create a Desktop app client in Google Cloud and enable the Gmail API. For "
+"Sync, or to send large files from Google Drive, enable the Google Drive API "
+"too."
 msgstr ""
 "Crie um cliente de aplicativo para desktop no Google Cloud e habilite a API "
-"do Gmail. Para enviar arquivos grandes do Google Drive, habilite também a "
-"API do Google Drive."
+"do Gmail. Para a sincronização, ou para enviar arquivos grandes do Google "
+"Drive, habilite também a API do Google Drive."
 
 #: ui/dialogs/oauth-setup-dialog.slint
 msgid ""
@@ -10243,19 +9541,16 @@ msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
 #, fuzzy
-#| msgid "Label name"
 msgid "Package name"
 msgstr "Nome do marcador"
 
 #: ui/dialogs/oauth-setup-dialog.slint
 #, fuzzy
-#| msgid "Import certificate file"
 msgid "SHA-1 certificate fingerprint"
 msgstr "Importar arquivo de certificado"
 
 #: ui/dialogs/oauth-setup-dialog.slint
 #, fuzzy
-#| msgid "Signatures"
 msgid "Signature hash"
 msgstr "Assinaturas"
 
@@ -10281,11 +9576,10 @@ msgstr ""
 
 #: ui/dialogs/oauth-setup-dialog.slint
 msgid ""
-"With Flectar Mail Sync, the keys you save here go to your other devices of "
-"this kind too."
+"With Sync, the keys you save here go to your other devices of this kind too."
 msgstr ""
-"Com o Flectar Mail Sync, as chaves que você salva aqui também vão para os "
-"seus outros dispositivos deste tipo."
+"Com a sincronização, as chaves salvas aqui também vão para os seus outros "
+"dispositivos do mesmo tipo."
 
 #: ui/dialogs/oauth-setup-dialog.slint
 msgid "Save settings"
@@ -10422,63 +9716,7 @@ msgid "Storage usage could not be refreshed. Try again."
 msgstr "Não foi possível atualizar o uso do armazenamento. Tente novamente."
 
 #: ui/dialogs/settings-dialog.slint
-msgid "Your setup on every device"
-msgstr "Sua configuração em todos os dispositivos"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Paid"
-msgstr "Pago"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Connect your phone and computers once. Your accounts, preferences, "
-"templates, snoozes and reply reminders stay the same on all of them, and any "
-"of them sends your scheduled emails."
-msgstr ""
-"Conecte seu celular e computadores uma vez. Contas, preferências, modelos, "
-"adiamentos e lembretes de resposta permanecem iguais em todos eles, e "
-"qualquer um pode enviar seus e-mails agendados."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Snoozes, reply reminders and templates everywhere"
-msgstr "Adiamentos, lembretes de resposta e modelos em todos os dispositivos"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Mail accounts, profiles, signatures and preferences"
-msgstr "Contas de e-mail, perfis, assinaturas e preferências"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "No account needed: a recovery code restores it"
-msgstr "Nenhuma conta necessária: um código de recuperação restaura tudo"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Status"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "{n} event"
-#| msgid_plural "{n} events"
-msgid "{n} device"
-msgid_plural "{n} devices"
-msgstr[0] "{n} evento"
-msgstr[1] "{n} eventos"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Your mail stays with your mail provider. Flectar Mail Sync carries your "
-"setup and sign-ins, and a scheduled message until it goes out."
-msgstr ""
-"Seus e-mails permanecem com o provedor. O Flectar Mail Sync transporta suas "
-"configurações e credenciais, além de mensagens agendadas até o envio."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Set up"
-msgstr "Configurar"
-
-#: ui/dialogs/settings-dialog.slint
-#, fuzzy
-#| msgid "Message appearance"
 msgid "Appearance"
 msgstr "Aparência das mensagens"
 
@@ -10493,7 +9731,6 @@ msgstr "Composição de mensagens"
 #. The tab of General settings for language, startup and notifications.
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "System"
 msgctxt "settings tab"
 msgid "System"
 msgstr "Sistema"
@@ -10924,13 +10161,11 @@ msgstr "Imagens remotas"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Link: {}"
 msgid "Links"
 msgstr "Link: {}"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Remove from Windows"
 msgid "Remove tracking from links"
 msgstr "Remover do Windows"
 
@@ -11000,7 +10235,6 @@ msgstr "Formato de hora"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "First day"
 msgid "First day of week"
 msgstr "Data inicial"
 
@@ -11092,12 +10326,11 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"sync devices phone computer pair qr code recovery code encrypted backup "
-"setup server subscription billing trial plan price redeem passwords sign-ins"
+"sync devices phone computer google drive encrypted backup restore setup "
+"password sign-ins"
 msgstr ""
-"sincronização dispositivos celular computador parear código QR recuperação "
-"criptografado backup configuração servidor assinatura cobrança teste plano "
-"preço resgatar senhas credenciais login"
+"sincronizar sincronização dispositivos celular telefone computador google "
+"drive criptografado backup restaurar configuração senha login"
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
@@ -11118,19 +10351,10 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"translation translate languages foreign deepl libretranslate ai model ollama "
-"lm studio always never"
+"translation translate languages foreign deepl libretranslate always never"
 msgstr ""
-"tradução traduzir idiomas estrangeiro deepl libretranslate ia modelo ollama "
-"lm studio sempre nunca"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"ai artificial intelligence assistant model server ollama lm studio openai "
-"summary summarize replies writing proofread prompts"
-msgstr ""
-"ia inteligência artificial assistente modelo servidor ollama lm studio "
-"openai resumo resumir respostas escrita revisar prompts"
+"tradução traduzir idiomas línguas estrangeiro deepl libretranslate sempre "
+"nunca"
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
@@ -11172,14 +10396,6 @@ msgid ""
 msgstr ""
 "agentes ia assistente modelo local llm mcp model context protocol automação "
 "aplicativos conectados acesso atividade"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"services flectar base account sign in subscription paid sync devices "
-"business email custom domain mailbox"
-msgstr ""
-"serviços flectar base conta login assinatura pago sincronização dispositivos "
-"e-mail empresarial domínio personalizado caixa de correio"
 
 #: ui/dialogs/settings-dialog.slint
 msgid "about version credits contributors license flectar"
@@ -11230,10 +10446,6 @@ msgid "Translation"
 msgstr "Tradução"
 
 #: ui/dialogs/settings-dialog.slint
-msgid "AI"
-msgstr "IA"
-
-#: ui/dialogs/settings-dialog.slint
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -11252,10 +10464,6 @@ msgstr "Rede"
 #: ui/dialogs/settings-dialog.slint
 msgid "AI agents"
 msgstr "Agentes de IA"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Services"
-msgstr "Serviços"
 
 #: ui/dialogs/settings-dialog.slint
 msgid "About"
@@ -11476,7 +10684,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Choose a model first."
 msgid "Choose a font"
 msgstr "Escolha um modelo primeiro."
 
@@ -11573,7 +10780,6 @@ msgstr "Os horários aparecem como {}."
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Follow your region, for example {}."
 msgid "Follow your region, which starts weeks on {}."
 msgstr "Seguir sua região, por exemplo, {}."
 
@@ -12096,7 +11302,6 @@ msgstr "Adicionar Gmail"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "For Gmail with an app password, use Connect another provider."
 msgid "For Gmail with an app password, use Add mail account."
 msgstr "Para Gmail com senha de aplicativo, use Conectar outro provedor."
 
@@ -12131,7 +11336,6 @@ msgstr "Conectado · JMAP"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Connected · Gmail"
 msgid "Connected · Exchange"
 msgstr "Conectado · Gmail"
 
@@ -12392,6 +11596,10 @@ msgid "Sync contacts with your Google account."
 msgstr "Sincronize contatos com sua conta Google."
 
 #: ui/dialogs/settings-dialog.slint
+msgid "From this account's JMAP server"
+msgstr ""
+
+#: ui/dialogs/settings-dialog.slint
 msgid "Sync contacts with a standards-compliant CardDAV server."
 msgstr "Sincronize contatos com um servidor compatível com o padrão CardDAV."
 
@@ -12411,9 +11619,17 @@ msgstr "Desconectar"
 msgid "Connect CardDAV"
 msgstr "Conectar CardDAV"
 
+#: ui/dialogs/settings-dialog.slint ui/views/files-view.slint
+msgid "Manage"
+msgstr "Gerenciar"
+
 #: ui/dialogs/settings-dialog.slint
 msgid "Fix CardDAV"
 msgstr "Corrigir CardDAV"
+
+#: ui/dialogs/settings-dialog.slint
+msgid "Switch to JMAP"
+msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Contacts sync error: {}"
@@ -12449,7 +11665,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Advanced: use your own Gmail or Microsoft desktop app registration."
 msgid "Advanced: use your own Microsoft app registration."
 msgstr ""
 "Avançado: use seu próprio registro de aplicativo para desktop Gmail ou "
@@ -12670,7 +11885,6 @@ msgstr "Navegue pelos e-mails sem tirar as mãos do teclado."
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Keyboard shortcuts"
 msgid "Single-key shortcuts"
 msgstr "Atalhos de teclado"
 
@@ -12705,7 +11919,6 @@ msgstr "Pesquisar e-mails"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Mark as unread"
 msgid "Mark as read or unread"
 msgstr "Marcar como não lida"
 
@@ -12716,7 +11929,6 @@ msgstr "Marcar como não lida"
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid "Remove star"
 msgid "Star or remove star"
 msgstr "Remover estrela"
 
@@ -12783,14 +11995,6 @@ msgstr "Ir para a última aba"
 #: ui/dialogs/settings-dialog.slint
 msgid "Quit Flectar Mail"
 msgstr "Sair do Flectar Mail"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Optional paid services from Flectar. Flectar Mail stays free and works "
-"without them."
-msgstr ""
-"Serviços pagos opcionais da Flectar. O Flectar Mail continua gratuito e "
-"funciona sem eles."
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Flectar Mail, its makers, and its community."
@@ -12917,6 +12121,10 @@ msgstr ""
 "Funciona com iCloud, Fastmail, Nextcloud e servidores compatíveis com o "
 "padrão CalDAV."
 
+#: ui/dialogs/settings-dialog.slint ui/link-services.slint ui/translation.slint
+msgid "Server address"
+msgstr "Endereço do servidor"
+
 #: ui/dialogs/settings-dialog.slint
 msgid "https://calendar.example.com/"
 msgstr "https://calendar.example.com/"
@@ -12952,6 +12160,10 @@ msgstr "Deixe em branco para manter a senha atual"
 #: ui/dialogs/settings-dialog.slint
 msgid "Stored securely in your system keyring"
 msgstr "Armazenada com segurança no chaveiro do sistema"
+
+#: ui/dialogs/settings-dialog.slint ui/views/onboarding-view.slint
+msgid "Connecting…"
+msgstr "Conectando…"
 
 #: ui/dialogs/settings-dialog.slint
 msgid "CardDAV settings"
@@ -12994,7 +12206,6 @@ msgstr "name@example.com"
 
 #: ui/dialogs/settings-dialog.slint ui/views/onboarding-view.slint
 #, fuzzy
-#| msgid "Email address"
 msgid "Email address or DOMAIN\\name"
 msgstr "Endereço de e-mail"
 
@@ -13038,10 +12249,6 @@ msgstr "Descoberto a partir do domínio do seu e-mail"
 
 #: ui/dialogs/settings-dialog.slint ui/views/onboarding-view.slint
 #, fuzzy
-#| msgid ""
-#| "For Proton Bridge, export its certificate from Bridge settings and import "
-#| "it here. Only trust certificates from your server administrator. Server "
-#| "names and expiry dates are still checked."
 msgid ""
 "If your organization signs its servers' certificates itself, import its "
 "certificate here. Only trust certificates from your server administrator. "
@@ -13143,6 +12350,10 @@ msgstr "Pastas de {}"
 #: ui/dialogs/settings-dialog.slint
 msgid "Special folders of {}"
 msgstr "Pastas especiais de {}"
+
+#: ui/dialogs/settings-dialog.slint
+msgid "Address books of {}"
+msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Delete all local data?"
@@ -13316,11 +12527,11 @@ msgstr "Excluir sincronização de todos os dispositivos?"
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"Removes your encrypted setup from the sync server and turns sync off on all "
-"your devices."
+"Removes the encrypted sync data from your Google Drive and turns sync off on "
+"all your devices."
 msgstr ""
-"Remove suas configurações criptografadas do servidor de sincronização e "
-"desativa a sincronização em todos os dispositivos."
+"Remove os dados criptografados de sincronização do seu Google Drive e "
+"desativa a sincronização em todos os seus dispositivos."
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
@@ -13343,14 +12554,19 @@ msgid "Remove device?"
 msgstr "Remover dispositivo?"
 
 #: ui/dialogs/settings-dialog.slint
-msgid ""
-"It may still be signed in to {}. If it's lost or not yours, change those "
-"passwords, and remove Flectar Mail's access in each account's security "
-"settings."
+msgid "A removed device stops syncing the next time it connects."
 msgstr ""
-"Ele ainda pode estar conectado a {}. Se foi perdido ou não pertence a você, "
-"altere essas senhas e remova o acesso do Flectar Mail nas configurações de "
-"segurança de cada conta."
+"Um dispositivo removido para de sincronizar na próxima vez que se conectar."
+
+#: ui/dialogs/settings-dialog.slint
+msgid ""
+"It keeps the accounts and sign-ins it has. If it's lost or not yours, change "
+"your mail passwords and the sync password, and remove Flectar Mail's access "
+"in your Google Account."
+msgstr ""
+"Ele mantém as contas e os logins que já tem. Se foi perdido ou não é seu, "
+"altere as senhas de e-mail e a senha de sincronização e remova o acesso do "
+"Flectar Mail na sua Conta do Google."
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
@@ -13368,15 +12584,57 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 #, fuzzy
-#| msgid ""
-#| "Gmail also works without app keys. Close this, choose Connect another "
-#| "provider, and sign in with a Google app password."
 msgid ""
 "Gmail can’t sign in with Google in this copy of the app. To use this account "
 "here, remove it and add it again with a Google app password."
 msgstr ""
 "O Gmail também funciona sem chaves de aplicativo. Feche esta janela, escolha "
 "Conectar outro provedor e entre com uma senha de aplicativo Google."
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid "The calendar database is damaged"
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid "The files database is damaged"
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid "The mail database is damaged"
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid ""
+"Flectar Mail found damage in its calendar database on this device. Some "
+"events may not show or save until it is repaired."
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid ""
+"Flectar Mail found damage in its files database on this device. Offline "
+"files and transfers may not show or save until it is repaired."
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid ""
+"Flectar Mail found damage in its mail database on this device. Some mail may "
+"not show or save until it is repaired."
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid ""
+"Calendars on your servers are not affected. Copy the diagnostics for support."
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid ""
+"Files on your servers are not affected. Copy the diagnostics for support."
+msgstr ""
+
+#: ui/dialogs/store-damage-dialog.slint
+msgid ""
+"Mail on your mail servers is not affected. Copy the diagnostics for support."
+msgstr ""
 
 #: ui/dialogs/unsubscribe-dialog.slint
 msgid "Could not unsubscribe"
@@ -13501,7 +12759,6 @@ msgstr "Data"
 
 #: ui/dialogs/when-dialog.slint
 #, fuzzy
-#| msgid "Choose folders"
 msgid "Choose date"
 msgstr "Escolher pastas"
 
@@ -13511,7 +12768,6 @@ msgstr "Horário"
 
 #: ui/dialogs/when-dialog.slint
 #, fuzzy
-#| msgid "Choose folders"
 msgid "Choose time"
 msgstr "Escolher pastas"
 
@@ -13643,10 +12899,6 @@ msgstr "Ativar {} ({})"
 #: ui/link-services.slint
 msgid "Stop turning on {} ({})"
 msgstr "Interromper a ativação de {} ({})"
-
-#: ui/link-services.slint
-msgid "Finish signing in in your browser."
-msgstr "Conclua o login no navegador."
 
 #: ui/link-services.slint
 msgid "Nextcloud or ownCloud"
@@ -13811,6 +13063,10 @@ msgid ""
 msgstr ""
 "Muitos proxies HTTP permitem apenas conexões web, portanto conexões com "
 "servidores de e-mail podem ser recusadas."
+
+#: ui/network.slint
+msgid "Server"
+msgstr "Servidor"
 
 #: ui/network.slint
 msgid "User name, if the proxy asks for one"
@@ -14105,6 +13361,14 @@ msgstr ""
 "novamente."
 
 #: ui/translation.slint
+msgid ""
+"The server address has to start with https://, or with http://localhost for "
+"a server on this computer."
+msgstr ""
+"O endereço do servidor deve começar com https:// ou, para um servidor neste "
+"computador, com http://localhost."
+
+#: ui/translation.slint
 msgid "This message is too long to translate."
 msgstr "Esta mensagem é longa demais para ser traduzida."
 
@@ -14165,6 +13429,10 @@ msgid "Translation settings…"
 msgstr "Configurações de tradução…"
 
 #: ui/translation.slint
+msgid "Remove {}"
+msgstr "Remover {}"
+
+#: ui/translation.slint
 msgid ""
 "Translate messages in other languages with a service you choose. Nothing is "
 "sent until you translate a message, or ask for a language to be translated "
@@ -14204,14 +13472,6 @@ msgstr ""
 "texto que você traduz."
 
 #: ui/translation.slint
-msgid ""
-"The AI server in Settings → AI translates, and receives the text you "
-"translate. Ollama or LM Studio on this computer keeps it here."
-msgstr ""
-"O servidor de IA em Configurações → IA traduz e recebe o texto que você "
-"traduz. Ollama ou LM Studio neste computador mantém o texto aqui."
-
-#: ui/translation.slint
 msgid "Messages aren't translated."
 msgstr "As mensagens não são traduzidas."
 
@@ -14220,20 +13480,20 @@ msgid "None"
 msgstr "Nenhum"
 
 #: ui/translation.slint
-msgid "AI model"
-msgstr "Modelo de IA"
+msgid "A key is saved."
+msgstr "Uma chave está salva."
 
 #: ui/translation.slint
-msgid "Translates with {} on {}."
-msgstr "Traduz com {} em {}."
-
-#: ui/translation.slint
-msgid "Set up an AI server to translate with a model."
-msgstr "Configure um servidor de IA para traduzir com um modelo."
+msgid "Remove key"
+msgstr "Remover chave"
 
 #: ui/translation.slint
 msgid "API key"
 msgstr "Chave de API"
+
+#: ui/translation.slint
+msgid "API key, if the server asks for one"
+msgstr "Chave de API, se exigida pelo servidor"
 
 #: ui/translation.slint
 msgid "Checking the service…"
@@ -14403,10 +13663,6 @@ msgid "Learned from mail. Save this person to add them to your address book."
 msgstr ""
 "Identificada a partir dos e-mails. Salve esta pessoa para adicioná-la à sua "
 "agenda de endereços."
-
-#: ui/views/contacts-view.slint
-msgid "Read-only"
-msgstr "Somente leitura"
 
 #: ui/views/contacts-view.slint
 msgid "Synced"
@@ -15295,10 +14551,6 @@ msgid "Translate message"
 msgstr "Traduzir mensagem"
 
 #: ui/views/mail-reading-pane.slint
-msgid "Summarize conversation"
-msgstr "Resumir conversa"
-
-#: ui/views/mail-reading-pane.slint
 msgid "Change reminder…"
 msgstr "Alterar lembrete…"
 
@@ -15308,7 +14560,6 @@ msgstr "Lembrar-me se não houver resposta…"
 
 #: ui/views/mail-reading-pane.slint
 #, fuzzy
-#| msgid "Create rule…"
 msgid "Create event…"
 msgstr "Criar regra…"
 
@@ -15447,13 +14698,11 @@ msgstr "Salvar…"
 #. A picture in the message, opened or saved like an attachment.
 #: ui/views/mail-reading-pane.slint
 #, fuzzy
-#| msgid "Open message"
 msgid "Open image"
 msgstr "Abrir mensagem"
 
 #: ui/views/mail-reading-pane.slint
 #, fuzzy
-#| msgid "Remove image"
 msgid "Save image"
 msgstr "Remover imagem"
 
@@ -15473,18 +14722,19 @@ msgstr "Copiar todo o texto do e-mail"
 msgid "Select all email text"
 msgstr "Selecionar todo o texto do e-mail"
 
-#. The user's prompts on the selected text (#241).
-#: ui/views/mail-reading-pane.slint
-msgid "Ask AI"
-msgstr "Perguntar à IA"
-
-#: ui/views/mail-reading-pane.slint
-msgid "Explain"
-msgstr "Explicar"
-
 #: ui/views/mail-reading-pane.slint
 msgid "Link: {}"
 msgstr "Link: {}"
+
+#. Under an Outlook message file, which opens as the message it holds.
+#: ui/views/mail-reading-pane.slint
+msgid "Open to see the message inside."
+msgstr ""
+
+#. Under a winmail.dat attachment, which opens as the files inside it.
+#: ui/views/mail-reading-pane.slint
+msgid "Open to see the files inside."
+msgstr ""
 
 #: ui/views/mail-reading-pane.slint
 msgid "Heading: {}"
@@ -15580,6 +14830,14 @@ msgid "Add your own app key to enable Outlook."
 msgstr "Adicione sua própria chave de aplicativo para habilitar Outlook."
 
 #: ui/views/onboarding-view.slint
+msgid "Already syncing on another device?"
+msgstr "Já sincroniza em outro dispositivo?"
+
+#: ui/views/onboarding-view.slint
+msgid "Restore from Google Drive"
+msgstr "Restaurar do Google Drive"
+
+#: ui/views/onboarding-view.slint
 msgid "Moving from Thunderbird, K-9 Mail, or another device?"
 msgstr "Migrando do Thunderbird, K-9 Mail ou de outro dispositivo?"
 
@@ -15619,7 +14877,6 @@ msgstr ""
 
 #: ui/views/onboarding-view.slint
 #, fuzzy
-#| msgid "Leave blank to discover /.well-known/jmap from your email domain."
 msgid "Leave blank to find it with Autodiscover from your email domain."
 msgstr ""
 "Deixe em branco para descobrir /.well-known/jmap a partir do domínio do seu "
@@ -15628,151 +14885,3 @@ msgstr ""
 #: ui/window-chrome.slint
 msgid "Restore"
 msgstr "Restaurar"
-
-#~ msgid "Coming soon"
-#~ msgstr "Em breve"
-
-#~ msgid "Learn more"
-#~ msgstr "Saiba mais"
-
-#~ msgid "Writing"
-#~ msgstr "Escrita"
-
-#~ msgid "Flectar account"
-#~ msgstr "Conta Flectar"
-
-#~ msgid "Not signed in"
-#~ msgstr "Não conectado"
-
-#~ msgid ""
-#~ "A Flectar account is only needed for business email. Flectar Mail Sync "
-#~ "works without one. Learn more at flectar.com/mail."
-#~ msgstr ""
-#~ "Uma conta Flectar é necessária apenas para e-mail empresarial. O Flectar "
-#~ "Mail Sync funciona sem ela. Saiba mais em flectar.com/mail."
-
-#~ msgid "Sign in with Flectar"
-#~ msgstr "Entrar com Flectar"
-
-#~ msgid "Sign-in coming soon"
-#~ msgstr "Login em breve"
-
-#~ msgid "Business email"
-#~ msgstr "E-mail empresarial"
-
-#~ msgid "Mailboxes on your own domain"
-#~ msgstr "Caixas de correio no seu próprio domínio"
-
-#~ msgid ""
-#~ "Professional addresses such as you@yourcompany.com, hosted by Flectar."
-#~ msgstr ""
-#~ "Endereços profissionais como you@yourcompany.com, hospedados pela Flectar."
-
-#~ msgid "Connect a domain you already own"
-#~ msgstr "Conecte um domínio que você já possui"
-
-#~ msgid "Create and manage mailboxes for your team"
-#~ msgstr "Crie e gerencie caixas de correio para sua equipe"
-
-#~ msgid "New mailboxes appear in Flectar Mail automatically"
-#~ msgstr "Novas caixas de correio aparecem automaticamente no Flectar Mail"
-
-#~ msgid "Billed per mailbox."
-#~ msgstr "Cobrança por caixa de correio."
-
-#~ msgid "Plans and prices will be announced on flectar.com/mail."
-#~ msgstr "Planos e preços serão anunciados em flectar.com/mail."
-
-#~ msgid "Enter the date as YYYY-MM-DD and a time, such as {}."
-#~ msgstr "Informe a data no formato YYYY-MM-DD e um horário, como {}."
-
-#~ msgid "English"
-#~ msgstr "Inglês"
-
-#~ msgid "Spanish"
-#~ msgstr "Espanhol"
-
-#~ msgid "Turkish"
-#~ msgstr "Turco"
-
-#~ msgid "Simplified Chinese"
-#~ msgstr "Chinês simplificado"
-
-#~ msgid "Russian"
-#~ msgstr "Russo"
-
-#~ msgid "Use YYYY-MM-DD for the date and a time such as {}."
-#~ msgstr "Use YYYY-MM-DD para a data e um horário como {}."
-
-#~ msgid "Event duration must be a number of minutes."
-#~ msgstr "A duração do evento deve ser um número de minutos."
-
-#~ msgid "Add a title and choose a duration from 15 to 1440 minutes."
-#~ msgstr "Adicione um título e escolha uma duração de 15 a 1440 minutos."
-
-#~ msgid "Event saved. Provider sync will run when enabled."
-#~ msgstr ""
-#~ "Evento salvo. A sincronização com o provedor será executada quando "
-#~ "habilitada."
-
-#~ msgid "DATE"
-#~ msgstr "DATA"
-
-#~ msgid "START TIME"
-#~ msgstr "HORÁRIO DE INÍCIO"
-
-#~ msgid "DURATION (MINUTES)"
-#~ msgstr "DURAÇÃO (MINUTOS)"
-
-#~ msgid "60"
-#~ msgstr "60"
-
-#~ msgid "Blue calendar"
-#~ msgstr "Calendário azul"
-
-#~ msgid "Purple calendar"
-#~ msgstr "Calendário roxo"
-
-#~ msgid "Orange calendar"
-#~ msgstr "Calendário laranja"
-
-#~ msgid "Green calendar"
-#~ msgstr "Calendário verde"
-
-#~ msgid "Google Android client ID"
-#~ msgstr "ID do cliente Google para Android"
-
-#~ msgid ""
-#~ "Create an Android client in Google Cloud for the package {} with this "
-#~ "app’s signing certificate, and enable the Gmail API."
-#~ msgstr ""
-#~ "Crie um cliente Android no Google Cloud para o pacote {} com o "
-#~ "certificado de assinatura deste aplicativo e habilite a API do Gmail."
-
-#~ msgid "Show fewer labels"
-#~ msgstr "Exibir menos marcadores"
-
-#~ msgid "Show more labels"
-#~ msgstr "Exibir mais marcadores"
-
-#~ msgid "Keep running in system tray"
-#~ msgstr "Manter em execução na bandeja do sistema"
-
-#~ msgid "Disabled by default; Quit from the tray menu stops the app."
-#~ msgstr ""
-#~ "Desabilitado por padrão; Sair no menu da bandeja encerra o aplicativo."
-
-#~ msgid ""
-#~ "Disabled by default; open Flectar Mail again to bring its window back."
-#~ msgstr ""
-#~ "Desabilitado por padrão; abra o Flectar Mail novamente para recuperar sua "
-#~ "janela."
-
-#~ msgid "Opens Flectar Mail when you sign in."
-#~ msgstr "Abre o Flectar Mail quando você entra no sistema."
-
-#~ msgid "Only events created in Flectar Mail can be edited."
-#~ msgstr "Somente eventos criados no Flectar Mail podem ser editados."
-
-#~ msgid "Open meeting link"
-#~ msgstr "Abrir link da reunião"

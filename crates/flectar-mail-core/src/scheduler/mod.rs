@@ -49,8 +49,7 @@ pub fn spawn(
             }
             let now = now_ms();
 
-            // 1. Wake snoozed threads, on every device: the shared snooze
-            // goes too.
+            // 1. Wake snoozed threads.
             let woken = db.read(move |conn| repo::snoozes::woken(conn, now)).await;
             if let Ok(woken) = woken {
                 let mut shown = Vec::new();
@@ -70,18 +69,6 @@ pub fn spawn(
                     bus.emit(CoreEvent::MailUpdated { thread_ids: shown });
                 }
             }
-            // Written only when there is something to drop: the writer
-            // stays closed while the user is elsewhere in the app.
-            if db
-                .read(move |conn| repo::snoozes::any_expired(conn, now))
-                .await
-                .unwrap_or(false)
-            {
-                let _ = db
-                    .write(move |conn| repo::snoozes::drop_expired(conn, now))
-                    .await;
-            }
-
             // 1b. Reply reminders: a conversation nobody replied to in time
             // comes back to the top of the inbox, and a reply ends its
             // reminder. Only reminders whose time has passed are looked at,

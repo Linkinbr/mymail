@@ -282,9 +282,6 @@ struct ActionResult {
     reported: bool,
     /// Nothing in the batch was done.
     stopped: Option<Stopped>,
-    /// It cancelled a send that another of the user's devices may still
-    /// make.
-    may_still_go_out: bool,
 }
 
 impl ActionResult {
@@ -302,7 +299,6 @@ impl ActionResult {
             transfer_started: None,
             reported: false,
             stopped: Some(stopped),
-            may_still_go_out: false,
         }
     }
 }
@@ -548,7 +544,6 @@ async fn run(request: ActionRequest) -> ActionResult {
         cancels_sends,
     } = request;
     let ids = || operations.iter().map(|(id, _, _)| *id).collect::<Vec<_>>();
-    let mut may_still_go_out = false;
     match check_sends(&core, &operations, cancels_sends).await {
         Ok(Sends::Go) => {}
         Ok(Sends::Ask(question)) => {
@@ -567,7 +562,6 @@ async fn run(request: ActionRequest) -> ActionResult {
             for draft in drafts {
                 match core.cancel_scheduled_send(draft).await {
                     Ok(CancelledSend::NotScheduled | CancelledSend::Cancelled) => {}
-                    Ok(CancelledSend::MayStillGoOut) => may_still_go_out = true,
                     Err(error) => {
                         let message = UiMessage::detail("Could not cancel the send: {}", error);
                         return ActionResult::stopped(epoch, ids(), Stopped::Tells(message));
@@ -580,13 +574,11 @@ async fn run(request: ActionRequest) -> ActionResult {
             return ActionResult::stopped(epoch, ids(), Stopped::Tells(message));
         }
     }
-    let mut result = collect_results(epoch, operations, move |target, operation| {
+    collect_results(epoch, operations, move |target, operation| {
         let core = core.clone();
         async move { operation.perform(&core, target).await }
     })
-    .await;
-    result.may_still_go_out = may_still_go_out;
-    result
+    .await
 }
 
 /// What the moves and deletions of a batch would leave where it is because
@@ -751,12 +743,6 @@ fn report(app: &AppWindow, result: ActionResult) {
         Some(error) => {
             crate::undo::warn(app, UiMessage::detail("Message action failed: {}", error))
         }
-        // Trash or a deletion cancelled the send here, and the user must
-        // know another device may still make it.
-        None if result.may_still_go_out => crate::undo::warn(
-            app,
-            UiMessage::plain("Send cancelled here, but another of your devices may still send it."),
-        ),
         // What became of it is told once the other account has it.
         None if result.transfer_started == Some(true) => {
             app.set_render_status(UiMessage::plain("Moving mail to the other account…"))
@@ -1009,7 +995,6 @@ where
         transfer_started: None,
         reported: true,
         stopped: None,
-        may_still_go_out: false,
     };
     for (id, target, operation) in operations {
         result.reported &= operation.reports_itself();

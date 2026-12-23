@@ -1,6 +1,6 @@
-//! The dialogs of Flectar Mail Sync take the focus as they open, and again when
-//! a step removes the control that had it, so keys reach the dialog and not
-//! the button that opened it behind the scrim.
+//! The dialog of Sync takes the focus as it opens, and again when a step
+//! removes the control that had it, so keys reach the dialog and not the
+//! button that opened it behind the scrim.
 
 use slint::platform::{
     Key, Platform, PointerEventButton, WindowAdapter, WindowEvent,
@@ -11,46 +11,31 @@ use std::{cell::RefCell, rc::Rc};
 slint::slint! {
     #[edition = "1.19"]
     import { Button } from "../ui/components/button.slint";
-    import { InviteDeviceDialog, JoinDeviceDialog, SyncUi } from "../ui/device-sync.slint";
+    import { SyncDialog, SyncUi } from "../ui/device-sync.slint";
     export { SyncUi } from "../ui/device-sync.slint";
 
     export component SyncFocusHarness inherits Window {
         preferred-width: 600px;
         preferred-height: 700px;
         in-out property <int> opener-presses;
-        in-out property <int> closes;
         out property <bool> opener-ring: opener.focus-visible;
 
-        // The button that opens the dialog, as Enter code does on the
-        // welcome screen. The dialog covers it.
+        // The button that opens the dialog, as Restore from Google Drive
+        // does on the welcome screen. The dialog covers it.
         opener := Button {
             x: 20px;
             y: 20px;
             width: 160px;
-            text: "Enter code";
+            text: "Restore from Google Drive";
             clicked => {
                 root.opener-presses += 1;
-                SyncUi.join-method = "code";
-                SyncUi.dialog = "join";
+                SyncUi.dialog = "connect";
             }
         }
 
-        if SyncUi.dialog == "join" : JoinDeviceDialog {
+        if SyncUi.dialog != "" : SyncDialog {
             width: parent.width;
             height: parent.height;
-            closed => {
-                root.closes += 1;
-                SyncUi.dialog = "";
-            }
-        }
-
-        if SyncUi.dialog == "invite" : InviteDeviceDialog {
-            width: parent.width;
-            height: parent.height;
-            closed => {
-                root.closes += 1;
-                SyncUi.dialog = "";
-            }
         }
     }
 }
@@ -111,9 +96,22 @@ fn tap_opener(ui: &SyncFocusHarness) {
     });
 }
 
+/// Counts how often the dialog closes, and closes it.
+fn closes(ui: &SyncFocusHarness) -> Rc<RefCell<usize>> {
+    let closes = Rc::new(RefCell::new(0));
+    let count = closes.clone();
+    let weak = ui.as_weak();
+    ui.global::<SyncUi>().on_dismiss(move || {
+        *count.borrow_mut() += 1;
+        weak.unwrap().global::<SyncUi>().set_dialog("".into());
+    });
+    closes
+}
+
 #[test]
 fn keys_reach_the_dialog_as_it_opens() {
     let (ui, window) = harness();
+    let closes = closes(&ui);
     tap_opener(&ui);
     settle(&window);
     assert_eq!(ui.get_opener_presses(), 1);
@@ -131,13 +129,14 @@ fn keys_reach_the_dialog_as_it_opens() {
     );
 
     key(&ui, Key::Escape);
-    assert_eq!(ui.get_closes(), 1, "Escape closes the dialog as it opens");
+    assert_eq!(*closes.borrow(), 1, "Escape closes the dialog as it opens");
     assert!(ui.global::<SyncUi>().get_dialog().is_empty());
 }
 
 #[test]
 fn tab_stays_in_the_dialog() {
     let (ui, window) = harness();
+    let closes = closes(&ui);
     tap_opener(&ui);
     settle(&window);
 
@@ -148,62 +147,58 @@ fn tab_stays_in_the_dialog() {
         }
     }
     key(&ui, Key::Escape);
-    assert_eq!(ui.get_closes(), 1, "Escape closes after cycling with Tab");
+    assert_eq!(*closes.borrow(), 1, "Escape closes after cycling with Tab");
 }
 
-// Connecting removes the code field that had the focus.
+// Signed in, the dialog asks for a password: typing goes to its field.
 #[test]
-fn connecting_returns_the_focus_to_the_dialog() {
+fn the_password_field_has_the_focus_and_a_short_password_goes_nowhere() {
     let (ui, window) = harness();
+    let closes = closes(&ui);
     let sync = ui.global::<SyncUi>();
-    let codes = Rc::new(RefCell::new(Vec::new()));
-    let sent = codes.clone();
-    sync.on_join_with_code(move |code| sent.borrow_mut().push(code.to_string()));
+    let passwords = Rc::new(RefCell::new(Vec::new()));
+    let sent = passwords.clone();
+    sync.on_turn_on(move |password| sent.borrow_mut().push(password.to_string()));
     tap_opener(&ui);
     settle(&window);
+    sync.set_dialog("enter".into());
+    settle(&window);
 
-    key(&ui, Key::Tab);
-    type_text(&ui, "12345678");
+    // Nothing typed, nothing sent.
     key(&ui, Key::Return);
-    assert_eq!(
-        *codes.borrow(),
-        ["12345678"],
-        "the code field had the focus"
-    );
+    assert!(passwords.borrow().is_empty());
+    type_text(&ui, "a long password");
+    key(&ui, Key::Return);
+    assert_eq!(*passwords.borrow(), ["a long password"]);
 
-    sync.set_pairing_stage("starting".into());
+    // A new one is typed twice, and starts out empty.
+    sync.set_dialog("create".into());
+    settle(&window);
     settle(&window);
     key(&ui, Key::Escape);
-    assert_eq!(
-        ui.get_closes(),
-        1,
-        "Escape closes the dialog once the field is gone"
-    );
+    assert_eq!(*closes.borrow(), 1, "Escape closes the next step too");
+    sync.set_dialog("create".into());
+    settle(&window);
+    type_text(&ui, "another password");
+    key(&ui, Key::Return);
+    assert_eq!(passwords.borrow().len(), 1, "typed only once");
 }
 
-// Answering a request replaces the buttons, the one with the focus too.
+// The last step has no field: Escape still closes the dialog.
 #[test]
-fn a_new_step_returns_the_focus_to_the_dialog() {
+fn a_step_without_a_field_returns_the_focus_to_the_dialog() {
     let (ui, window) = harness();
+    let closes = closes(&ui);
     let sync = ui.global::<SyncUi>();
-    let accepted = Rc::new(RefCell::new(0));
-    let count = accepted.clone();
-    sync.on_accept(move || *count.borrow_mut() += 1);
-    sync.set_pairing_stage("request".into());
-    sync.set_dialog("invite".into());
+    sync.set_dialog("enter".into());
     settle(&window);
-
-    key(&ui, Key::Tab);
-    key(&ui, Key::Tab);
-    key(&ui, Key::Return);
-    assert_eq!(*accepted.borrow(), 1, "the Add device button had the focus");
-
-    sync.set_pairing_stage("added".into());
+    type_text(&ui, "a long password");
+    sync.set_dialog("done".into());
     settle(&window);
     key(&ui, Key::Escape);
     assert_eq!(
-        ui.get_closes(),
+        *closes.borrow(),
         1,
-        "Escape closes the dialog once its buttons changed"
+        "Escape closes the dialog once the field is gone"
     );
 }

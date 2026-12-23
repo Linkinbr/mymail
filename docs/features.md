@@ -38,9 +38,8 @@ A closer look at what the [README](../README.md) summarizes.
 - [Read receipts](#read-receipts)
 - [Calendar invitations](#calendar-invitations)
 - [Translation](#translation)
-- [AI](#ai)
 - [AI agents](#ai-agents)
-- [Flectar Mail Sync](#flectar-mail-sync)
+- [Sync between devices](#sync-between-devices)
 - [Storage and backups](#storage-and-backups)
 - [Network and proxies](#network-and-proxies)
 - [Importing accounts and mail](#importing-accounts-and-mail)
@@ -375,7 +374,7 @@ to spam**, deleting and archiving move mail into them. The sidebar shows them
 under the names of what they hold. A chosen folder renamed in Flectar Mail keeps
 its place, one deleted gives it back to the server's folder, and with
 **Subscribed folders only** a chosen folder is listed though you haven't
-subscribed to it. Flectar Mail Sync takes the choices to your other devices.
+subscribed to it. Sync takes the choices to your other devices.
 
 ## Choosing folders
 
@@ -411,7 +410,7 @@ the sidebar when you choose. **Show in sidebar** in a mailbox's menu offers
 **Under More**, which keeps it under a **More** row after the other mailboxes,
 shut until you open it. **Sidebar** in Settings → General → Appearance lists
 every mailbox with its choice. A choice applies to the mailbox in every account
-and in All accounts, and Flectar Mail Sync takes it to your other devices.
+and in All accounts, and Sync takes it to your other devices.
 
 Snoozed and Scheduled show only while they hold mail, and the others always,
 until you choose otherwise. Sent and Archive hold mail from an account's first
@@ -477,8 +476,7 @@ its mail on this device, and Outlook doesn't run them.
 When the Outlook account needs to sign in again, so do its shared mailboxes.
 **Reconnect** on either card signs in the Outlook account, and the shared
 mailboxes go on with it. Removing the Outlook account removes its shared
-mailboxes from the device too. Flectar Mail Sync takes them to your other
-devices, where they open once the Outlook account is signed in there.
+mailboxes from the device too. Sync takes them to your other devices, where they open once the Outlook account is signed in there.
 
 ## Automatic Cc and Bcc
 
@@ -494,7 +492,7 @@ and Bcc, where you see them and can take them out before sending. An address the
 message already goes to isn't added again. Choosing another sender swaps the
 copies for that sender's and keeps the addresses you typed, while a draft you
 open again keeps the ones it had. Read receipts, answers to invitations and
-other mail Flectar Mail sends for you get none. Flectar Mail Sync takes the
+other mail Flectar Mail sends for you get none. Sync takes the
 copies to your other devices.
 
 ## New-mail notifications
@@ -1180,12 +1178,8 @@ all your devices off. **Scheduled** shows what waits in that mailbox, also
 messages scheduled in another app, so the mailbox has no folder row of its
 own.
 
-With [Flectar Mail Sync](#flectar-mail-sync), scheduled messages show on all
-your devices, and any of them that is running sends a message when the device
-that scheduled it is off, whatever kind of account it is from. A message goes
-out once however many devices you have: a device sends only in its turn, and
-one that takes over a send another device may have started first makes sure
-it didn't go out already. When a mail server never confirms that it took a
+With [Sync](#sync-between-devices), scheduled messages stay on the device they were
+scheduled on, and only that device sends them. When a mail server never confirms that it took a
 message, Flectar Mail doesn't send it again by itself, and the message shows
 **May have gone out. Check Sent first.** Look in Sent, then send it again or
 cancel it.
@@ -1223,7 +1217,7 @@ mail to Spam in every account. What is in an inbox now moves there, with Undo,
 and Flectar Mail moves their new mail there as it receives it, without a
 notification. The list is kept in Flectar Mail, not by your mail provider, so
 other apps can show their new mail in the inbox until Flectar Mail checks for
-mail. Flectar Mail Sync keeps the list the same on all your devices.
+mail. Sync keeps the list the same on all your devices.
 
 **Unblock sender** in the same menu, or **Unblock** in Settings → Contacts →
 Blocked senders, stops it. Mail already in Spam stays there.
@@ -1429,10 +1423,10 @@ link, shows its own title, place and link in its details and its reminder, and
 ## Translation
 
 Flectar Mail translates messages in other languages through a service you
-choose in Settings → Translation. DeepL works with your own API key,
-LibreTranslate with your own server or libretranslate.com, and a model with the
-AI server you set up in Settings → AI. Nothing is sent anywhere until you
-translate a message, or ask for a language to be translated always.
+choose in Settings → Translation. DeepL works with your own API key, and
+LibreTranslate with your own server or libretranslate.com. Nothing is sent
+anywhere until you translate a message, or ask for a language to be translated
+always.
 
 When a message is in a language you don't read, a bar above it offers to
 translate it. Flectar Mail finds the language on your device, and counts the
@@ -1447,55 +1441,21 @@ In the composer, **Translate** in the toolbar translates the selected text, or
 the whole message when nothing is selected, into the language you pick. A
 reply starts with the language of the message it answers, and after that the
 language you used last. The translation takes the place of the text as one
-step that Undo takes back. With an AI server set up, Translate is in the
-composer's writing tools menu instead.
+step that Undo takes back.
 
 With a free DeepL key, DeepL's terms let it keep the text it translates, and
 don't allow personal data, which mail usually holds. With a paid key, DeepL
 keeps the text only as long as it needs to translate it, and doesn't use it to
-improve its services. A
-LibreTranslate server or the AI server receives the text of what you
+improve its services. A LibreTranslate server receives the text of what you
 translate.
-
-## AI
-
-Flectar Mail can summarize conversations, suggest replies and help with what
-you write, with an AI server you set up in Settings → AI. Any server with the
-OpenAI chat API works, such as Ollama or LM Studio on your computer, or a hosted
-one with your API key. Nothing is preset, and nothing is sent until you use one
-of these features.
-
-**Summarize conversation** in a message's menu shows a summary above the
-conversation, with what to do next and a proposed reply. **Reply with this**
-opens a reply with that text to edit, and **Suggest replies** offers short
-replies to pick from. Select text in a message and choose **Ask AI** in its
-menu to have it explained, or to run one of your own prompts on it. The answer
-shows in the same place.
-
-In the composer, the writing tools first in the toolbar proofread the selected
-text, or the whole message above your signature when nothing is selected, or
-run one of your prompts on it. Only the words that change are replaced, so
-formatting, links and pictures stay, and Undo takes the change back in one
-step. You write your prompts in Settings → AI, each a name and what it asks
-for, such as Shorter with "Make it shorter, keeping what matters."
-
-The server gets only what you use a feature on, the conversation you summarize
-or the text you work on. It gets the text a message shows, not text a sender
-hid in it, and messages reach it as data, marked as not being instructions.
-Answers are plain text, without links or pictures, and marked as written by AI.
-A summary also says when a message tries to instruct the AI, and lists links,
-addresses and phone numbers it has that the messages don't, which shouldn't be
-trusted. A long conversation is summarized from its newest messages, and the
-summary says how many older ones it leaves out. A server on your computer or
-local network gets less at a time, as local models read less at once.
 
 ## AI agents
 
 Settings → AI agents lets an AI app on your computer, such as a desktop
 assistant or a local model, read your mail through the Model Context Protocol
-(MCP). This is separate from the AI features in Settings → AI, and access
-stays off until you turn it on. The agent's app starts `flectar-mail mcp`, which hands each request to
-Flectar Mail while it runs, so mail still syncs in one place.
+(MCP). Access stays off until you turn it on. The agent's app starts
+`flectar-mail mcp`, which hands each request to Flectar Mail while it runs, so
+mail still syncs in one place.
 
 Agents can list your accounts, folders and labels, list and search messages,
 read messages and conversations as plain text, search contacts and list
@@ -1566,29 +1526,34 @@ What a message says comes from its sender. Agents are told to treat mail as
 data, and message text reaches them between markers that say so, but no agent
 is immune to instructions hidden in mail, so give agents only what they need.
 
-## Flectar Mail Sync
+## Sync between devices
 
-Flectar Mail Sync keeps your accounts, preferences, signatures, profiles,
-templates, blocked senders, snoozes, reply reminders and scheduled messages
-the same on all your devices. Everything is end-to-end
-encrypted before it leaves a device, so not even Flectar Mail can read it, and
-there is no account to create: a 24-word recovery code brings sync back on a
-new device. Your mail, contacts and calendars keep syncing with your mail
-provider as before.
+Settings → Sync keeps your accounts, preferences, signatures, profiles,
+templates and blocked senders the same on all your devices, through your own
+Google Drive. Messages, contacts and calendars never go there, nor do snoozes,
+reply reminders and scheduled messages, which name the mail they're about.
+Your mail keeps syncing with your mail provider as before.
 
-Turn it on in Settings → Sync. To add a device, choose **Add a device** on one
-that already syncs. It shows a QR code for a phone to scan with **Scan QR
-code**, on the welcome screen or in Settings → Sync, and **Use a code** shows a
-code to type into **Enter code** instead. The other way around, a computer shows
-its own QR code with **Show QR code**, and a phone that syncs scans it from
-**Add a device**. Android phones scan with Google Play services and HarmonyOS
-phones with the system's scanner, neither of which needs the app to have camera
-access. An iPhone asks for camera access the first time it scans. A device can
-also join with your recovery code. Each device keeps its own mail checking, how
-much mail history it downloads and what it downloads ahead of time, which
-folders of an IMAP account it syncs, its proxy and server timeout, its
-notifications and event reminders, and settings that belong to the device
-itself, such as reduced motion and text size.
+**Connect Google Drive** signs in to Google in the browser and asks for a sync
+password of at least eight characters. Flectar Mail keeps its data in your
+Drive's hidden app folder: it doesn't show among your files, and the permission
+reaches nothing else in your Drive. All of it is encrypted on your device with
+a key your password protects, so neither Google nor anyone who gets into your
+Google account can read it.
+Nobody can recover the password: **Forgot it?** deletes the sync data and
+starts over from the accounts and settings a device still has.
+
+To add a device, choose **Restore from Google Drive** on its welcome screen or
+**Connect Google Drive** in its Settings → Sync, sign in to the same Google
+account and enter the sync password. **Devices** lists what syncs, and removes
+one that is lost or sold. **Turn off** stops sync on one device and **Delete…**
+removes the data from your Drive, and both leave accounts and settings where
+they are. When two devices change the same setting, the latest change wins.
+
+Each device keeps its own mail checking, how much mail history it downloads and
+what it downloads ahead of time, which folders of an IMAP account it syncs, its
+proxy and server timeout, its notifications and event reminders, and settings
+that belong to the device itself, such as reduced motion and text size.
 
 Accounts arrive with their passwords, so they work on a new device at once.
 Google and Microsoft sign-ins go only to devices of the same kind. A
@@ -1599,9 +1564,8 @@ Sign-in settings go to your devices of the same kind too, so you type them once
 for each kind of device. **Passwords and sign-ins** in Settings → Sync turns
 all of this on or off for every device.
 
-Flectar Mail Sync is a paid service, with a free trial, that pays for the
-servers it runs on. Each contribution to Flectar Mail earns a free year of it,
-see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Sync signs in with the Google app keys in Sign-in settings, or the ones the
+build came with; see [Set up Google app keys for sync](install.md#set-up-google-app-keys-for-sync).
 
 ## Mail on this device
 

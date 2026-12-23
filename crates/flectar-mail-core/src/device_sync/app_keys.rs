@@ -10,14 +10,13 @@
 //! device whose keys the group lacks shares them; every other device takes
 //! on what the group has. Clearing the keys clears them everywhere.
 
-use super::sign_ins::{Sealed, fingerprint, open, seal, this_family};
-use super::store;
+use super::sign_ins::this_family;
+use super::{store, vault};
 use crate::Core;
 use crate::db::repo::{self, app_keys::Share};
 use crate::error::Result;
 use crate::events::CoreEvent;
 use crate::models::{Provider, Settings};
-use flectar_mail_sync_client::{Secrets, SyncClient};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -91,7 +90,7 @@ fn record_name(provider: Provider, family: &str) -> String {
 
 /// The record body of a share, if it has keys to give.
 pub(super) fn body(share: &Share) -> Option<Value> {
-    let sealed: Value = serde_json::from_str(share.sealed.as_deref()?).ok()?;
+    let sealed = share.sealed.as_deref()?;
     Some(json!({
         "provider": share.provider,
         "family": share.family,
@@ -113,11 +112,10 @@ pub(super) fn parse(body: &Value) -> Option<Record<'_>> {
     if !PROVIDERS.contains(&provider) {
         return None;
     }
-    let sealed: Sealed = serde_json::from_value(body.get("sealed")?.clone()).ok()?;
     Some(Record {
         provider,
         family: body.get("family")?.as_str()?,
-        sealed: serde_json::to_string(&sealed).ok()?,
+        sealed: body.get("sealed")?.as_str()?.to_owned(),
     })
 }
 
@@ -141,7 +139,7 @@ pub(crate) fn note_saved(conn: &Connection, previous: &Settings, next: &Settings
 impl Core {
     /// Before an upload: seal the keys saved here since, and keys this
     /// device has that the group lacks.
-    pub(super) async fn share_app_keys(&self, client: &SyncClient) {
+    pub(super) async fn share_app_keys(&self, vault: &vault::Keys) {
         let family = this_family();
         let found = self
             .db
@@ -159,7 +157,6 @@ impl Core {
         if !settings.sync_sign_ins {
             return;
         }
-        let mut secrets = None;
         for provider in PROVIDERS {
             let share = shares
                 .iter()
@@ -177,16 +174,9 @@ impl Core {
             if !share.fresh && !offered {
                 continue;
             }
-            let record_id = match share.record_id {
-                Some(id) => id,
-                None => match client.named_record_id(&record_name(provider, family)).await {
-                    Ok(id) => id,
-                    Err(error) => {
-                        tracing::debug!(%error, "could not name an app keys record yet");
-                        return;
-                    }
-                },
-            };
+            let record_id = share
+                .record_id
+                .unwrap_or_else(|| vault.named_record_id(&record_name(provider, family)));
             if offered {
                 let mirrored = self
                     .db
@@ -197,30 +187,14 @@ impl Core {
                     continue;
                 }
             }
-            let secrets: &Secrets = match &secrets {
-                Some(secrets) => secrets,
-                None => secrets.insert(client.secrets().await),
-            };
             let Ok(plain) = serde_json::to_vec(&keys) else {
                 continue;
             };
-            let Ok(digest) = fingerprint(secrets, &plain) else {
-                return;
-            };
+            let digest = vault.fingerprint(&plain);
             // Saved again as the group has them.
             let unchanged =
                 share.sealed.is_some() && share.fingerprint.as_deref() == Some(digest.as_slice());
-            let sealed = if unchanged {
-                None
-            } else {
-                match seal(secrets, &plain) {
-                    Ok(sealed) => Some(sealed),
-                    Err(error) => {
-                        tracing::warn!(%error, "could not share app keys");
-                        continue;
-                    }
-                }
-            };
+            let sealed = (!unchanged).then(|| vault.seal_secret(&plain));
             let saved = self
                 .db
                 .write(move |conn| {
@@ -253,7 +227,7 @@ impl Core {
 
     /// After a download: put the keys other devices of this kind shared in
     /// this device's settings.
-    pub(super) async fn install_app_keys(&self, client: &SyncClient) {
+    pub(super) async fn install_app_keys(&self, vault: &vault::Keys) {
         let family = this_family();
         let found = self
             .db
@@ -272,14 +246,13 @@ impl Core {
         if arrivals.is_empty() {
             return;
         }
-        let secrets = client.secrets().await;
         let mut installed = false;
         for share in arrivals {
             let (Some(provider), Some(sealed)) = (Provider::parse(&share.provider), share.arrived)
             else {
                 continue;
             };
-            match self.install_app_key(&secrets, provider, sealed).await {
+            match self.install_app_key(vault, provider, sealed).await {
                 Ok(changed) => installed |= changed,
                 Err(error) => tracing::warn!(%error, "could not take on shared app keys"),
             }
@@ -297,12 +270,13 @@ impl Core {
     /// this device's settings changed.
     async fn install_app_key(
         &self,
-        secrets: &Secrets,
+        vault: &vault::Keys,
         provider: Provider,
         sealed: String,
     ) -> Result<bool> {
         let family = this_family();
-        let keys = open(secrets, &sealed)
+        let keys = vault
+            .open_secret(&sealed)
             .ok()
             .and_then(|plain| serde_json::from_slice::<Keys>(&plain).ok())
             .map(Keys::normalized)
@@ -317,7 +291,7 @@ impl Core {
                 .await?;
             return Ok(false);
         };
-        let digest = fingerprint(secrets, &serde_json::to_vec(&keys)?)?;
+        let digest = vault.fingerprint(&serde_json::to_vec(&keys)?);
         self.db
             .write(move |conn| {
                 let tx = conn.transaction()?;
@@ -402,7 +376,7 @@ mod tests {
             provider: "microsoft".into(),
             family: "android".into(),
             record_id: Some([1; 16]),
-            sealed: Some(r#"{"epoch":2,"data":"AAAA"}"#.into()),
+            sealed: Some("AAAA".into()),
             ..Share::default()
         };
         let body = body(&share).unwrap();
@@ -411,7 +385,7 @@ mod tests {
             Some(Record {
                 provider: Provider::Microsoft,
                 family: "android",
-                sealed: r#"{"epoch":2,"data":"AAAA"}"#.into(),
+                sealed: "AAAA".into(),
             })
         );
         // Nothing to give yet.
@@ -426,7 +400,7 @@ mod tests {
         // Other providers' keys never travel.
         assert_eq!(
             parse(&json!({"provider": "generic", "family": "android",
-                "sealed": {"epoch": 1, "data": "AAAA"}})),
+                "sealed": "AAAA"})),
             None
         );
         assert_eq!(

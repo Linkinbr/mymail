@@ -1,9 +1,7 @@
 //! "Remind me if no reply" (issue #39). Unless someone replies to a sent
 //! message by the time the user chose, its conversation comes back to the
 //! top of the inbox, marked as waiting for a reply, until a reply arrives or
-//! the user dismisses it. Each reminder names its message by Message-ID, so
-//! Flectar Mail Sync carries it to the user's other devices, and each device
-//! finds the conversation there.
+//! the user dismisses it. Each reminder names its message by Message-ID.
 
 use crate::error::Result;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -66,8 +64,8 @@ fn thread_of(conn: &Connection, account_id: i64, message_id: &str) -> Result<Opt
 }
 
 /// Remind the user at `remind_at` unless someone replies to the message by
-/// then, here and on the user's other devices. A message has one reminder:
-/// setting it again moves it. Returns its sync id.
+/// then. A message has one reminder: setting it again moves it. Returns its
+/// id.
 pub fn set(conn: &Connection, account_id: i64, message_id: &str, remind_at: i64) -> Result<String> {
     let thread_id = thread_of(conn, account_id, message_id)?;
     let existing: Option<String> = conn
@@ -92,65 +90,6 @@ pub fn set(conn: &Connection, account_id: i64, message_id: &str, remind_at: i64)
         params![account_id, message_id, remind_at, thread_id],
         |row| row.get(0),
     )?)
-}
-
-/// Take on a reminder another device set or moved. When two reminders name
-/// one message, the one with the smaller sync id holds it on every device:
-/// this device drops the other, and its deletion reaches the rest. Returns
-/// the conversation whose reminder changed here, if its mail is here.
-pub fn put_shared(
-    conn: &Connection,
-    sync_id: &str,
-    account_id: i64,
-    message_id: &str,
-    remind_at: i64,
-) -> Result<Option<i64>> {
-    let other: Option<String> = conn
-        .query_row(
-            "SELECT sync_id FROM reply_reminders
-             WHERE account_id = ?1 AND message_id = ?2 AND sync_id <> ?3",
-            params![account_id, message_id, sync_id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    if let Some(other) = other {
-        if other.as_str() < sync_id {
-            conn.execute(
-                "DELETE FROM reply_reminders WHERE sync_id = ?1",
-                params![sync_id],
-            )?;
-            return Ok(None);
-        }
-        conn.execute(
-            "DELETE FROM reply_reminders WHERE sync_id = ?1",
-            params![other],
-        )?;
-    }
-    let thread_id = thread_of(conn, account_id, message_id)?;
-    let before = get(conn, sync_id)?;
-    match before {
-        Some(before) if before.remind_at == remind_at && before.account_id == account_id => {
-            Ok(None)
-        }
-        Some(_) => {
-            settle(conn, sync_id)?;
-            conn.execute(
-                "UPDATE reply_reminders SET account_id = ?2, message_id = ?3, remind_at = ?4,
-                        thread_id = COALESCE(?5, thread_id)
-                 WHERE sync_id = ?1",
-                params![sync_id, account_id, message_id, remind_at, thread_id],
-            )?;
-            Ok(thread_id)
-        }
-        None => {
-            conn.execute(
-                "INSERT INTO reply_reminders (sync_id, account_id, message_id, remind_at, thread_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![sync_id, account_id, message_id, remind_at, thread_id],
-            )?;
-            Ok(thread_id)
-        }
-    }
 }
 
 /// A due reminder stops waiting: its conversation goes back to the place
@@ -301,27 +240,6 @@ pub fn check(conn: &Connection, now_ms: i64) -> Result<Checked> {
         }
     }
     Ok(checked)
-}
-
-/// Find the conversations of reminders whose message has arrived since.
-/// Returns them.
-pub fn attach_waiting(conn: &Connection) -> Result<Vec<i64>> {
-    let mut statement = conn.prepare(
-        "UPDATE reply_reminders SET thread_id = (
-           SELECT m.thread_id FROM messages m
-           WHERE m.account_id = reply_reminders.account_id
-             AND m.message_id = reply_reminders.message_id AND m.thread_id IS NOT NULL
-           ORDER BY m.is_draft, m.id LIMIT 1)
-         WHERE thread_id IS NULL AND EXISTS (
-           SELECT 1 FROM messages m
-           WHERE m.account_id = reply_reminders.account_id
-             AND m.message_id = reply_reminders.message_id AND m.thread_id IS NOT NULL)
-         RETURNING thread_id",
-    )?;
-    let threads = statement
-        .query_map([], |row| row.get::<_, i64>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(threads)
 }
 
 /// Forget reminders whose message never arrived here, long past their time.
@@ -505,24 +423,13 @@ mod tests {
     }
 
     #[test]
-    fn setting_it_again_moves_it_and_two_devices_keep_the_smaller_id() {
+    fn setting_it_again_moves_it() {
         let conn = testutil::conn();
         testutil::seed_account(&conn);
         sent(&conn);
         let id = set(&conn, 1, "offer@test.dev", 5000).unwrap();
         assert_eq!(set(&conn, 1, "offer@test.dev", 8000).unwrap(), id);
         assert_eq!(get(&conn, &id).unwrap().unwrap().remind_at, 8000);
-
-        // Another device set one too: the smaller id stays.
-        let smaller = "0".repeat(32);
-        let larger = "f".repeat(32);
-        put_shared(&conn, &larger, 1, "offer@test.dev", 9000).unwrap();
-        assert_eq!(get(&conn, &larger).unwrap(), None);
-        put_shared(&conn, &smaller, 1, "offer@test.dev", 9000).unwrap();
-        let left = all(&conn).unwrap();
-        assert_eq!(left.len(), 1);
-        assert_eq!(left[0].sync_id, smaller);
-        assert_eq!(left[0].remind_at, 9000);
     }
 
     #[test]
@@ -543,7 +450,7 @@ mod tests {
     fn a_reminder_whose_message_never_arrived_is_forgotten() {
         let conn = testutil::conn();
         testutil::seed_account(&conn);
-        put_shared(&conn, &"a".repeat(32), 1, "elsewhere@test.dev", 1000).unwrap();
+        set(&conn, 1, "elsewhere@test.dev", 1000).unwrap();
         assert_eq!(next_remind_at(&conn).unwrap(), Some(1000));
         assert_eq!(drop_stale(&conn, 1000).unwrap(), 0);
         assert_eq!(drop_stale(&conn, 1001).unwrap(), 1);

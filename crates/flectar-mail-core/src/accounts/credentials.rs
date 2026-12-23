@@ -47,19 +47,14 @@ pub enum Slot {
     /// CardDAV app password. Kept separate because a user may configure
     /// different DAV providers for calendars and contacts.
     CarddavPassword,
-    /// This device's Flectar Mail Sync keys (stored under account id 0).
+    /// This device's sync keys and its sign-in to Google Drive (stored under
+    /// account id 0).
     DeviceSync,
-    /// The Flectar Mail Sync servers this device had a free trial on, so a
-    /// group it starts there again begins without one (stored under account
-    /// id 0). Not a secret: the credential store keeps it because it outlives
-    /// the app's own data where the platform allows.
-    SyncTrial,
     /// The app password of the storage service with this id that files go by link from,
     /// kept under account id 0 as the service belongs to no account.
     LinkServicePassword(i64),
     /// The keys of the translation services (#240), under account id 0.
-    /// Each service keeps its own, so switching services keeps them. A model
-    /// uses the AI server's key.
+    /// Each service keeps its own, so switching services keeps them.
     DeeplKey,
     LibreTranslateKey,
     /// The password of a proxy (#250): the app's under account id 0, and an
@@ -86,7 +81,6 @@ impl Slot {
             }
             Slot::CarddavPassword => "carddav_password".into(),
             Slot::DeviceSync => "device_sync".into(),
-            Slot::SyncTrial => "sync_trial".into(),
             Slot::LinkServicePassword(service_id) => {
                 format!("link_service_password:{service_id}").into()
             }

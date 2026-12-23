@@ -620,7 +620,7 @@ pub struct AccountSettings {
     pub identity_copies: std::collections::BTreeMap<String, AutomaticCopies>,
     /// The folders of an IMAP account chosen by hand for roles such as Sent,
     /// as their paths by role (#252). A role without one goes to the folder
-    /// the server suggests. Always written, empty too: Flectar Mail Sync
+    /// the server suggests. Always written, empty too: Sync
     /// keeps the fields a record leaves out as a newer version's.
     #[serde(default)]
     pub folder_roles: std::collections::BTreeMap<String, String>,
@@ -877,7 +877,7 @@ mod account_settings_tests {
     fn copies_join_the_account_the_identity_and_its_provider() {
         let mut settings: AccountSettings = serde_json::from_str(MINIMAL_SETTINGS).unwrap();
         assert!(settings.copies.is_empty() && settings.identity_copies.is_empty());
-        // Always written, so Flectar Mail Sync carries an emptied list too.
+        // Always written, so Sync carries an emptied list too.
         let json = serde_json::to_value(&settings).unwrap();
         assert_eq!(json["copies"], serde_json::json!({"cc": [], "bcc": []}));
         assert_eq!(json["identityCopies"], serde_json::json!({}));
@@ -978,7 +978,7 @@ mod account_settings_tests {
     }
 
     /// No folder starts hidden, and the hidden ones are always written, so
-    /// Flectar Mail Sync carries showing the last one again (#253).
+    /// Sync carries showing the last one again (#253).
     #[test]
     fn hidden_folders_start_empty_and_are_always_written() {
         let mut settings: AccountSettings = serde_json::from_str(MINIMAL_SETTINGS).unwrap();
@@ -2967,10 +2967,6 @@ pub enum CancelledSend {
     NotScheduled,
     /// The send is cancelled.
     Cancelled,
-    /// The send is cancelled here, but another of the user's devices may
-    /// still send it: it holds the send, may be sending it right now, or
-    /// can't hear of the cancel yet.
-    MayStillGoOut,
 }
 
 /// The drafts a move or permanent deletion leaves where they are because they
@@ -4062,7 +4058,7 @@ pub struct Settings {
     /// Show which account each mail-list row belongs to with a color marker.
     #[serde(default)]
     pub show_account_badges: bool,
-    /// Flectar Mail Sync carries passwords and sign-ins between the user's
+    /// Sync carries passwords and sign-ins between the user's
     /// devices too, end-to-end encrypted, so accounts arrive signed in.
     #[serde(default = "default_true")]
     pub sync_sign_ins: bool,

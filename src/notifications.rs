@@ -1,14 +1,14 @@
 //! New-mail notifications.
 //!
 //! Core keeps a durable outbox of new mail and decides what to notify for: the
-//! user's Important/All/tabs scope, mail that is still new and unread, and
-//! threads whose AI route has resolved. This module shows what it hands over
-//! through the platform's notification service, a [`NotificationHost`]: one
-//! notification per message, or one summary per account when more arrive at
-//! once. The words are translated here, so the shared core never emits
-//! user-visible English text. A notification is taken back once its mail is
-//! read, archived, moved or deleted, here or on another device, and clicks and
-//! buttons open the conversation or act on the message.
+//! user's Important/All/tabs scope, and mail that is still new and unread.
+//! This module shows what it hands over through the platform's notification
+//! service, a [`NotificationHost`]: one notification per message, or one
+//! summary per account when more arrive at once. The words are translated
+//! here, so the shared core never emits user-visible English text. A
+//! notification is taken back once its mail is read, archived, moved or
+//! deleted, here or on another device, and clicks and buttons open the
+//! conversation or act on the message.
 //!
 //! What every platform's guidelines and peer mail clients agree on shapes the
 //! rest: no notification for mail that lands in the list the user is looking

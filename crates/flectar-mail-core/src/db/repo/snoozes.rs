@@ -1,37 +1,11 @@
-//! Snoozed conversations. `snoozes` hides them on this device;
-//! `synced_snoozes` is what Flectar Mail Sync carries to the user's other
-//! devices, naming each conversation by an anchor they can find.
+//! Snoozed conversations, which `snoozes` hides on this device.
 
 use crate::error::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value};
 
-/// Snooze a conversation here and on the user's other devices.
+/// Snooze a conversation.
 pub fn set(
-    conn: &Connection,
-    thread_id: i64,
-    account_id: i64,
-    wake_at: i64,
-    orig_folder_id: Option<i64>,
-) -> Result<()> {
-    set_local(conn, thread_id, account_id, wake_at, orig_folder_id)?;
-    let anchor = anchor(conn, thread_id)?.to_string();
-    let updated = conn.execute(
-        "UPDATE synced_snoozes SET wake_at = ?2, anchor = ?3 WHERE thread_id = ?1",
-        params![thread_id, wake_at, anchor],
-    )?;
-    if updated == 0 {
-        conn.execute(
-            "INSERT INTO synced_snoozes (sync_id, account_id, anchor, wake_at, thread_id)
-             VALUES (lower(hex(randomblob(16))), ?1, ?2, ?3, ?4)",
-            params![account_id, anchor, wake_at, thread_id],
-        )?;
-    }
-    Ok(())
-}
-
-/// Snooze a conversation on this device only, as another device asked.
-pub fn set_local(
     conn: &Connection,
     thread_id: i64,
     account_id: i64,
@@ -47,18 +21,8 @@ pub fn set_local(
     Ok(())
 }
 
-/// End a conversation's snooze here and on the user's other devices.
+/// End a conversation's snooze.
 pub fn clear(conn: &Connection, thread_id: i64) -> Result<()> {
-    clear_local(conn, thread_id)?;
-    conn.execute(
-        "DELETE FROM synced_snoozes WHERE thread_id = ?1",
-        params![thread_id],
-    )?;
-    Ok(())
-}
-
-/// End a conversation's snooze on this device only.
-pub fn clear_local(conn: &Connection, thread_id: i64) -> Result<()> {
     conn.execute(
         "DELETE FROM snoozes WHERE thread_id = ?1",
         params![thread_id],
@@ -89,24 +53,6 @@ pub fn mark_woken(conn: &Connection, thread_id: i64, at: i64) -> Result<()> {
     Ok(())
 }
 
-/// Whether a shared snooze's time has passed, so there is one to drop.
-pub fn any_expired(conn: &Connection, now_ms: i64) -> Result<bool> {
-    Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM synced_snoozes WHERE wake_at <= ?1)",
-        params![now_ms],
-        |row| row.get(0),
-    )?)
-}
-
-/// Forget shared snoozes whose time has passed while their conversation
-/// never arrived here.
-pub fn drop_expired(conn: &Connection, now_ms: i64) -> Result<usize> {
-    Ok(conn.execute(
-        "DELETE FROM synced_snoozes WHERE wake_at <= ?1",
-        params![now_ms],
-    )?)
-}
-
 pub fn next_wake_at(conn: &Connection) -> Result<Option<i64>> {
     Ok(conn
         .query_row("SELECT MIN(wake_at) FROM snoozes", [], |r| {
@@ -116,7 +62,7 @@ pub fn next_wake_at(conn: &Connection) -> Result<Option<i64>> {
         .flatten())
 }
 
-/// How another device finds this conversation: the provider's thread id
+/// The conversation as migration 055 names it: the provider's thread id
 /// where the account has one, and the newest message's Message-ID.
 pub fn anchor(conn: &Connection, thread_id: i64) -> Result<Value> {
     let mut anchor = Map::new();
@@ -151,108 +97,6 @@ pub fn anchor(conn: &Connection, thread_id: i64) -> Result<Value> {
     Ok(Value::Object(anchor))
 }
 
-/// The conversation an anchor names in an account on this device.
-pub fn resolve(conn: &Connection, account_id: i64, anchor: &Value) -> Result<Option<i64>> {
-    let text = |key: &str| anchor.get(key).and_then(Value::as_str);
-    let by_thread = |column: &str, id: &str| -> Result<Option<i64>> {
-        Ok(conn
-            .query_row(
-                &format!("SELECT id FROM threads WHERE account_id = ?1 AND {column} = ?2 LIMIT 1"),
-                params![account_id, id],
-                |row| row.get(0),
-            )
-            .optional()?)
-    };
-    if let Some(id) = text("gmThrid")
-        && let Some(thread) = by_thread("gm_thrid", id)?
-    {
-        return Ok(Some(thread));
-    }
-    if let Some(id) = text("jmapThread")
-        && let Some(thread) = by_thread("jmap_id", id)?
-    {
-        return Ok(Some(thread));
-    }
-    if let Some(id) = text("messageId") {
-        return Ok(
-            super::messages::by_message_id(conn, account_id, id)?.and_then(|row| row.thread_id)
-        );
-    }
-    Ok(None)
-}
-
-/// Snooze the conversation a shared snooze names, if its mail is here.
-/// When two shared snoozes name one conversation, the one with the smaller
-/// sync id holds it on every device, and this device drops the other: its
-/// deletion reaches the rest. Returns the conversation if it is snoozed now.
-pub fn attach(
-    conn: &Connection,
-    sync_id: &str,
-    account_id: i64,
-    anchor: &Value,
-    wake_at: i64,
-) -> Result<Option<i64>> {
-    let Some(thread_id) = resolve(conn, account_id, anchor)? else {
-        return Ok(None);
-    };
-    let holder: Option<String> = conn
-        .query_row(
-            "SELECT sync_id FROM synced_snoozes WHERE thread_id = ?1 AND sync_id <> ?2",
-            params![thread_id, sync_id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    match holder {
-        Some(holder) if holder.as_str() < sync_id => {
-            conn.execute(
-                "DELETE FROM synced_snoozes WHERE sync_id = ?1",
-                params![sync_id],
-            )?;
-            return Ok(None);
-        }
-        Some(holder) => {
-            conn.execute(
-                "DELETE FROM synced_snoozes WHERE sync_id = ?1",
-                params![holder],
-            )?;
-        }
-        None => {}
-    }
-    conn.execute(
-        "UPDATE synced_snoozes SET thread_id = ?2 WHERE sync_id = ?1",
-        params![sync_id, thread_id],
-    )?;
-    set_local(conn, thread_id, account_id, wake_at, None)?;
-    Ok(Some(thread_id))
-}
-
-/// Snooze the conversations of shared snoozes whose mail has arrived since.
-/// Returns the conversations snoozed now.
-pub fn attach_waiting(conn: &Connection, now_ms: i64) -> Result<Vec<i64>> {
-    let mut statement = conn.prepare(
-        "SELECT sync_id, account_id, anchor, wake_at FROM synced_snoozes
-         WHERE thread_id IS NULL AND wake_at > ?1",
-    )?;
-    let waiting = statement
-        .query_map(params![now_ms], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, i64>(3)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    let mut snoozed = Vec::new();
-    for (sync_id, account_id, anchor, wake_at) in waiting {
-        let anchor: Value = serde_json::from_str(&anchor).unwrap_or_default();
-        if let Some(thread) = attach(conn, &sync_id, account_id, &anchor, wake_at)? {
-            snoozed.push(thread);
-        }
-    }
-    Ok(snoozed)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,17 +121,5 @@ mod tests {
 
         clear(&c, t1).unwrap();
         assert_eq!(next_wake_at(&c).unwrap(), Some(6_000));
-    }
-
-    #[test]
-    fn only_a_shared_snooze_whose_time_passed_is_dropped() {
-        let c = testutil::conn();
-        testutil::seed_account(&c);
-        let (thread, _) = testutil::seed_message(&c, "a@b.c", "one", false);
-        set(&c, thread, 1, 5_000, None).unwrap();
-        assert!(!any_expired(&c, 4_999).unwrap());
-        assert!(any_expired(&c, 5_000).unwrap());
-        assert_eq!(drop_expired(&c, 5_000).unwrap(), 1);
-        assert!(!any_expired(&c, 5_000).unwrap());
     }
 }

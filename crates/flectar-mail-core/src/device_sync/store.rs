@@ -1,36 +1,63 @@
-//! The sync state this device keeps in its database, and the store the sync
-//! engine works on during one run.
+//! The sync state this device keeps in its database, and the records one run
+//! works on.
 //!
-//! A run loads the mirror and outbox into a [`RunStore`], lets the engine
-//! pull, merge and push, then saves the result and hands the app the
-//! changes it must take on, in one transaction.
+//! A run loads the mirror (every record as this device last had it from
+//! Google Drive) and the outbox (changes made here since) into a
+//! [`RunStore`], takes on what the other devices wrote, then saves the
+//! result and hands the app the changes it must take on, in one transaction.
 
 use super::merge;
+pub(crate) use super::record::RecordId;
+use super::record::{Clock, Content, Entry, Stamp, Version};
 use crate::error::{CoreError, Result};
-use flectar_mail_sync_client::{
-    ChainOp, Claim, Clock, Content, Entry, Mirrored, Pending, Remote, Secrets, Stamp, Store,
-    StoreError,
-};
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-pub(crate) type RecordId = [u8; 16];
+/// The version of [`DriveState`].
+const STATE_FORMAT: u32 = 1;
+
+/// Which files in Google Drive this device knows, and in which version. By
+/// id, since a name in Drive can stand for more than one file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DriveState {
+    format: u32,
+    pub vault_file: String,
+    pub vault_md5: String,
+    /// This device's own file, once it uploaded it.
+    pub own_file: Option<String>,
+    pub own_md5: String,
+    /// The other devices' files this device has taken on, and the version
+    /// of each.
+    pub files: BTreeMap<String, String>,
+}
+
+impl DriveState {
+    pub fn new(vault_file: String, vault_md5: String) -> Self {
+        Self {
+            format: STATE_FORMAT,
+            vault_file,
+            vault_md5,
+            ..Self::default()
+        }
+    }
+}
 
 /// This device's row in `device_sync`.
 #[derive(Clone, Debug)]
 pub(crate) struct SyncRow {
-    pub server_url: String,
-    pub chain: Vec<ChainOp>,
-    pub cursor: u64,
-    pub seen: u64,
+    /// The Google account whose Drive holds the sync data.
+    pub account: String,
+    /// `None` for a row Flectar's own sync service left, which this version
+    /// doesn't use.
+    pub state: Option<DriveState>,
     pub clock: (u64, u32),
     pub adopting: bool,
     pub last_synced_at: Option<i64>,
     pub last_error: Option<String>,
-    /// The server turned this device away, unconfirmed by the chain.
-    pub turned_away: Option<Claim>,
 }
 
 fn to_i64(value: u64) -> i64 {
@@ -47,19 +74,8 @@ fn record_id(bytes: Vec<u8>) -> Result<RecordId> {
         .map_err(|_| CoreError::Other("a stored sync record id is not 16 bytes".into()))
 }
 
-/// The sequence number of the last change this device took on, while sync
-/// is on.
-pub(crate) fn cursor(conn: &Connection) -> Result<Option<u64>> {
-    Ok(conn
-        .query_row("SELECT cursor FROM device_sync WHERE id = 1", [], |row| {
-            row.get::<_, i64>(0)
-        })
-        .optional()?
-        .map(to_u64))
-}
-
-/// Whether this device is taking on the group's items after joining:
-/// `None` while sync is off.
+/// Whether this device is taking on the other devices' items after joining
+/// them: `None` while sync is off.
 pub(crate) fn adopting(conn: &Connection) -> Result<Option<bool>> {
     Ok(conn
         .query_row("SELECT adopting FROM device_sync WHERE id = 1", [], |row| {
@@ -68,7 +84,7 @@ pub(crate) fn adopting(conn: &Connection) -> Result<Option<bool>> {
         .optional()?)
 }
 
-/// Whether local changes wait for the server.
+/// Whether no local change waits to go up.
 pub(crate) fn outbox_is_empty(conn: &Connection) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT NOT EXISTS (SELECT 1 FROM device_sync_outbox)",
@@ -78,62 +94,37 @@ pub(crate) fn outbox_is_empty(conn: &Connection) -> Result<bool> {
 }
 
 pub(crate) fn load_row(conn: &Connection) -> Result<Option<SyncRow>> {
-    let row = conn
+    Ok(conn
         .query_row(
-            "SELECT server_url, chain, cursor, seen, clock_ms, clock_counter, adopting,
-                    last_synced_at, last_error, turned_away
+            "SELECT server_url, chain, clock_ms, clock_counter, adopting, last_synced_at,
+                    last_error
              FROM device_sync WHERE id = 1",
             [],
             |row| {
-                Ok((
-                    (
-                        row.get::<_, String>(0)?,
-                        row.get::<_, String>(1)?,
-                        row.get::<_, i64>(2)?,
-                        row.get::<_, i64>(3)?,
-                        row.get::<_, i64>(4)?,
-                        row.get::<_, i64>(5)?,
+                Ok(SyncRow {
+                    account: row.get(0)?,
+                    state: serde_json::from_str(&row.get::<_, String>(1)?)
+                        .ok()
+                        .filter(|state: &DriveState| state.format == STATE_FORMAT),
+                    clock: (
+                        to_u64(row.get(2)?),
+                        u32::try_from(row.get::<_, i64>(3)?).unwrap_or(0),
                     ),
-                    row.get::<_, bool>(6)?,
-                    row.get::<_, Option<i64>>(7)?,
-                    row.get::<_, Option<String>>(8)?,
-                    row.get::<_, Option<String>>(9)?,
-                ))
+                    adopting: row.get(4)?,
+                    last_synced_at: row.get(5)?,
+                    last_error: row.get(6)?,
+                })
             },
         )
-        .optional()?;
-    let Some((
-        (server_url, chain, cursor, seen, ms, counter),
-        adopting,
-        last_synced_at,
-        last_error,
-        turned_away,
-    )) = row
-    else {
-        return Ok(None);
-    };
-    Ok(Some(SyncRow {
-        server_url,
-        chain: serde_json::from_str(&chain)?,
-        cursor: to_u64(cursor),
-        seen: to_u64(seen),
-        clock: (to_u64(ms), u32::try_from(counter).unwrap_or(0)),
-        adopting,
-        last_synced_at,
-        last_error,
-        turned_away: match turned_away.as_deref() {
-            Some("removed") => Some(Claim::Removed),
-            Some("deleted") => Some(Claim::GroupDeleted),
-            _ => None,
-        },
-    }))
+        .optional()?)
 }
 
-/// Start syncing on this device. Any state of an earlier group is dropped.
+/// Start syncing on this device through the Drive of the Google account
+/// `account`. Any earlier sync state is dropped.
 pub(crate) fn create_row(
     conn: &Connection,
-    server_url: &str,
-    chain: &[ChainOp],
+    account: &str,
+    state: &DriveState,
     adopting: bool,
     now_ms: i64,
 ) -> Result<()> {
@@ -141,19 +132,29 @@ pub(crate) fn create_row(
     conn.execute(
         "INSERT INTO device_sync (id, server_url, chain, adopting, created_at)
          VALUES (1, ?1, ?2, ?3, ?4)",
-        params![server_url, serde_json::to_string(chain)?, adopting, now_ms],
+        params![account, serde_json::to_string(state)?, adopting, now_ms],
     )?;
     Ok(())
 }
 
-/// Stop syncing on this device: the group's state goes, the app's data stays.
+/// Stop syncing on this device: the sync state goes, the app's data stays.
 pub(crate) fn clear(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "DELETE FROM device_sync;
          DELETE FROM device_sync_mirror;
          DELETE FROM device_sync_outbox;
          DELETE FROM device_sync_local;
-         DELETE FROM sign_in_holds;",
+         DELETE FROM sign_in_shares;
+         DELETE FROM sign_in_arrivals;
+         DELETE FROM app_key_shares;",
+    )?;
+    Ok(())
+}
+
+pub(crate) fn set_state(conn: &Connection, state: &DriveState) -> Result<()> {
+    conn.execute(
+        "UPDATE device_sync SET chain = ?1 WHERE id = 1",
+        params![serde_json::to_string(state)?],
     )?;
     Ok(())
 }
@@ -166,138 +167,168 @@ pub(crate) fn set_error(conn: &Connection, error: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// The server turned this device away, saying `claim`, which the chain
-/// this device verified doesn't show. A sync that gets through clears it.
-pub(crate) fn set_turned_away(conn: &Connection, claim: Claim) -> Result<()> {
-    let claim = match claim {
-        Claim::Removed => "removed",
-        Claim::GroupDeleted => "deleted",
-    };
-    conn.execute(
-        "UPDATE device_sync SET turned_away = ?1 WHERE id = 1",
-        params![claim],
-    )?;
-    Ok(())
-}
-
 fn stamp(ms: i64, counter: i64, device: Vec<u8>) -> Result<Stamp> {
     Ok(Stamp {
         ms: to_u64(ms),
         counter: u32::try_from(counter).unwrap_or(0),
-        device: device
-            .try_into()
-            .map_err(|_| CoreError::Other("a stored sync stamp is damaged".into()))?,
+        device: record_id(device)?,
     })
 }
 
-/// A stored version: its item, or with neither schema nor body, its
-/// deletion.
+/// A stored version: its item, or without a body, its deletion.
 fn content(collection: String, schema: Option<i64>, body: Option<String>) -> Result<Content> {
-    Ok(match (schema, body) {
-        (Some(schema), Some(body)) => Content::Entry(Entry {
+    Ok(match body {
+        Some(body) => Content::Entry(Entry {
             collection,
-            schema: u32::try_from(schema).unwrap_or(0),
+            schema: schema
+                .and_then(|schema| u32::try_from(schema).ok())
+                .unwrap_or(0),
             body: serde_json::from_str(&body)?,
         }),
-        _ => Content::Deleted { collection },
+        None => Content::Deleted { collection },
     })
 }
 
-pub(crate) fn load_mirror(conn: &Connection) -> Result<BTreeMap<RecordId, Mirrored>> {
-    let mut statement = conn.prepare(
-        "SELECT record_id, seq, stamp_ms, stamp_counter, stamp_device, collection, schema, body,
-                compacted
-         FROM device_sync_mirror",
-    )?;
-    let rows = statement.query_map([], |row| {
-        Ok((
-            row.get::<_, Vec<u8>>(0)?,
-            row.get::<_, i64>(1)?,
-            row.get::<_, i64>(2)?,
-            row.get::<_, i64>(3)?,
-            row.get::<_, Vec<u8>>(4)?,
-            row.get::<_, String>(5)?,
-            row.get::<_, Option<i64>>(6)?,
-            row.get::<_, Option<String>>(7)?,
-            row.get::<_, bool>(8)?,
-        ))
-    })?;
-    let mut mirror = BTreeMap::new();
-    for row in rows {
-        let (id, seq, ms, counter, device, collection, schema, body, compacted) = row?;
-        mirror.insert(
-            record_id(id)?,
-            Mirrored {
-                seq: to_u64(seq),
-                stamp: stamp(ms, counter, device)?,
-                content: content(collection, schema, body)?,
-                compacted,
-            },
-        );
-    }
-    Ok(mirror)
+/// The two tables of versions, which hold the same columns.
+#[derive(Clone, Copy)]
+enum Table {
+    Mirror,
+    Outbox,
 }
 
-pub(crate) fn load_outbox(conn: &Connection) -> Result<BTreeMap<RecordId, Pending>> {
-    let mut statement = conn.prepare(
-        "SELECT record_id, base_seq, stamp_ms, stamp_counter, stamp_device, collection, schema, body
-         FROM device_sync_outbox",
-    )?;
-    let rows = statement.query_map([], |row| {
-        Ok((
-            row.get::<_, Vec<u8>>(0)?,
-            row.get::<_, i64>(1)?,
-            row.get::<_, i64>(2)?,
-            row.get::<_, i64>(3)?,
-            row.get::<_, Vec<u8>>(4)?,
-            row.get::<_, String>(5)?,
-            row.get::<_, i64>(6)?,
-            row.get::<_, Option<String>>(7)?,
-        ))
-    })?;
-    let mut outbox = BTreeMap::new();
-    for row in rows {
-        let (id, base_seq, ms, counter, device, collection, schema, body) = row?;
-        let record_id = record_id(id)?;
-        // A deletion keeps 0 for its schema.
-        let schema = body.as_ref().map(|_| schema);
-        outbox.insert(
-            record_id,
-            Pending {
-                record_id,
-                base_seq: to_u64(base_seq),
-                stamp: stamp(ms, counter, device)?,
-                content: content(collection, schema, body)?,
-            },
-        );
+impl Table {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Mirror => "device_sync_mirror",
+            Self::Outbox => "device_sync_outbox",
+        }
     }
-    Ok(outbox)
-}
 
-fn save_outbox_entry(conn: &Connection, pending: &Pending) -> Result<()> {
-    let (schema, body) = match &pending.content {
-        Content::Entry(entry) => (
-            i64::from(entry.schema),
-            Some(serde_json::to_string(&entry.body)?),
-        ),
-        Content::Deleted { .. } => (0, None),
-    };
-    conn.execute(
-        "INSERT OR REPLACE INTO device_sync_outbox
-           (record_id, base_seq, stamp_ms, stamp_counter, stamp_device, collection, schema, body)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![
-            &pending.record_id[..],
-            to_i64(pending.base_seq),
-            to_i64(pending.stamp.ms),
-            i64::from(pending.stamp.counter),
-            &pending.stamp.device[..],
-            pending.content.collection(),
+    /// Left from when a server numbered every version.
+    fn sequence(self) -> &'static str {
+        match self {
+            Self::Mirror => "seq",
+            Self::Outbox => "base_seq",
+        }
+    }
+
+    /// The schema a deletion keeps: the outbox's column takes no NULL, the
+    /// mirror's asks for one.
+    fn deletion_schema(self) -> Option<u32> {
+        match self {
+            Self::Mirror => None,
+            Self::Outbox => Some(0),
+        }
+    }
+
+    fn load(self, conn: &Connection) -> Result<BTreeMap<RecordId, Version>> {
+        let mut statement = conn.prepare(&format!(
+            "SELECT record_id, stamp_ms, stamp_counter, stamp_device, collection, schema, body
+             FROM {}",
+            self.name()
+        ))?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, Vec<u8>>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, Vec<u8>>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, Option<i64>>(5)?,
+                row.get::<_, Option<String>>(6)?,
+            ))
+        })?;
+        let mut versions = BTreeMap::new();
+        for row in rows {
+            let (id, ms, counter, device, collection, schema, body) = row?;
+            versions.insert(
+                record_id(id)?,
+                Version {
+                    stamp: stamp(ms, counter, device)?,
+                    content: content(collection, schema, body)?,
+                },
+            );
+        }
+        Ok(versions)
+    }
+
+    fn put(self, conn: &Connection, id: &RecordId, version: &Version) -> Result<()> {
+        let (schema, body) = match &version.content {
+            Content::Entry(entry) => (
+                Some(entry.schema),
+                Some(serde_json::to_string(&entry.body)?),
+            ),
+            Content::Deleted { .. } => (self.deletion_schema(), None),
+        };
+        conn.prepare_cached(&format!(
+            "INSERT OR REPLACE INTO {}
+               (record_id, {}, stamp_ms, stamp_counter, stamp_device, collection, schema, body)
+             VALUES (?1, 0, ?2, ?3, ?4, ?5, ?6, ?7)",
+            self.name(),
+            self.sequence()
+        ))?
+        .execute(params![
+            &id[..],
+            to_i64(version.stamp.ms),
+            version.stamp.counter,
+            &version.stamp.device[..],
+            version.content.collection(),
             schema,
             body
-        ],
-    )?;
-    Ok(())
+        ])?;
+        Ok(())
+    }
+
+    /// Write what changed from `loaded` to `now`: most runs take on a few
+    /// records of many.
+    fn save(
+        self,
+        conn: &Connection,
+        loaded: &BTreeMap<RecordId, Version>,
+        now: &BTreeMap<RecordId, Version>,
+    ) -> Result<()> {
+        for id in loaded.keys().filter(|id| !now.contains_key(*id)) {
+            conn.execute(
+                &format!("DELETE FROM {} WHERE record_id = ?1", self.name()),
+                params![&id[..]],
+            )?;
+        }
+        for (id, version) in now {
+            if loaded.get(id) != Some(version) {
+                self.put(conn, id, version)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Every record as this device last had it from Google Drive.
+pub(crate) fn load_mirror(conn: &Connection) -> Result<BTreeMap<RecordId, Version>> {
+    Table::Mirror.load(conn)
+}
+
+/// The changes made here that wait to go up.
+pub(crate) fn load_outbox(conn: &Connection) -> Result<BTreeMap<RecordId, Version>> {
+    Table::Outbox.load(conn)
+}
+
+/// Queue the deletion of a record, such as that of another device's own.
+pub(crate) fn delete_record(
+    conn: &Connection,
+    id: &RecordId,
+    collection: &str,
+    clock: &Clock,
+) -> Result<()> {
+    Table::Outbox.put(
+        conn,
+        id,
+        &Version {
+            stamp: clock.now(),
+            content: Content::Deleted {
+                collection: collection.to_owned(),
+            },
+        },
+    )
 }
 
 /// The hash `device_sync_local` keeps of a record body.
@@ -344,8 +375,7 @@ pub(crate) fn set_local_hash(
     Ok(())
 }
 
-/// The server's version of one record, if it has one.
-/// When the server's version of a record was written, in ms since the epoch.
+/// When the shared version of a record was written, in ms since the epoch.
 pub(crate) fn mirrored_stamp_ms(conn: &Connection, id: &RecordId) -> Result<Option<i64>> {
     Ok(conn
         .query_row(
@@ -357,6 +387,7 @@ pub(crate) fn mirrored_stamp_ms(conn: &Connection, id: &RecordId) -> Result<Opti
         .flatten())
 }
 
+/// The shared version of a record, if there's one.
 pub(crate) fn mirrored_entry(conn: &Connection, id: &RecordId) -> Result<Option<Entry>> {
     let row = conn
         .query_row(
@@ -377,17 +408,6 @@ pub(crate) fn mirrored_entry(conn: &Connection, id: &RecordId) -> Result<Option<
     })
 }
 
-/// Whether a local change to the record waits to reach the server.
-pub(crate) fn has_pending(conn: &Connection, id: &RecordId) -> Result<bool> {
-    Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM device_sync_outbox WHERE record_id = ?1)",
-        params![&id[..]],
-        |row| row.get(0),
-    )?)
-}
-
-/// Record local changes: compare the app's items with the hashes of the last
-/// check, and queue an upload for each one that changed or vanished.
 /// Whether [`track`] has anything to look at: an item that changed since
 /// the last check, or one that went.
 pub(crate) fn untracked(conn: &Connection, local: &BTreeMap<RecordId, Entry>) -> Result<bool> {
@@ -398,6 +418,8 @@ pub(crate) fn untracked(conn: &Connection, local: &BTreeMap<RecordId, Entry>) ->
         || hashes.keys().any(|id| !local.contains_key(id)))
 }
 
+/// Record local changes: compare the app's items with the hashes of the last
+/// check, and queue an upload for each one that changed or vanished.
 pub(crate) fn track(
     conn: &Connection,
     local: &BTreeMap<RecordId, Entry>,
@@ -406,36 +428,28 @@ pub(crate) fn track(
     let hashes = load_local_hashes(conn)?;
     let mirror = load_mirror(conn)?;
     let outbox = load_outbox(conn)?;
-    let base_seq = |id: &RecordId| mirror.get(id).map_or(0, |mirrored| mirrored.seq);
     let mut queued = 0;
     for (id, entry) in local {
         let hash = body_hash(entry);
         if hashes.get(id) == Some(&hash) {
             continue;
         }
+        let mirrored = mirror.get(id).and_then(|version| version.content.entry());
         // A newer version wrote this record with fields this one would drop:
         // leave it alone until this device updates.
-        if mirror
-            .get(id)
-            .and_then(|mirrored| mirrored.content.entry())
-            .is_some_and(|mirrored| {
-                mirrored.collection == entry.collection && mirrored.schema > entry.schema
-            })
-        {
+        if mirrored.is_some_and(|mirrored| {
+            mirrored.collection == entry.collection && mirrored.schema > entry.schema
+        }) {
             continue;
         }
-        // The item may only now match what the server has, after a merge.
-        let unchanged = mirror
-            .get(id)
-            .and_then(|mirrored| mirrored.content.entry())
-            .is_some_and(|mirrored| body_hash(mirrored) == hash)
+        // The item may only now match what the others have, after a merge.
+        let unchanged = mirrored.is_some_and(|mirrored| body_hash(mirrored) == hash)
             && !outbox.contains_key(id);
         if !unchanged {
-            save_outbox_entry(
+            Table::Outbox.put(
                 conn,
-                &Pending {
-                    record_id: *id,
-                    base_seq: outbox.get(id).map_or_else(|| base_seq(id), |p| p.base_seq),
+                id,
+                &Version {
                     stamp: clock.now(),
                     content: Content::Entry(entry.clone()),
                 },
@@ -446,22 +460,13 @@ pub(crate) fn track(
     }
     for id in hashes.keys().filter(|id| !local.contains_key(*id)) {
         // The deletion names the collection of what it deletes: as the
-        // server has it, or as it waits to go up.
+        // others have it, or as it waits to go up.
         let collection = mirror
             .get(id)
-            .map(|mirrored| mirrored.content.collection())
-            .or_else(|| outbox.get(id).map(|pending| pending.content.collection()))
-            .unwrap_or_default()
-            .to_owned();
-        save_outbox_entry(
-            conn,
-            &Pending {
-                record_id: *id,
-                base_seq: outbox.get(id).map_or_else(|| base_seq(id), |p| p.base_seq),
-                stamp: clock.now(),
-                content: Content::Deleted { collection },
-            },
-        )?;
+            .or_else(|| outbox.get(id))
+            .map(|version| version.content.collection())
+            .unwrap_or_default();
+        delete_record(conn, id, collection, clock)?;
         set_local_hash(conn, id, None)?;
         queued += 1;
     }
@@ -477,38 +482,38 @@ pub(crate) struct Incoming {
     pub next: Option<Entry>,
 }
 
-/// The engine's store for one run, in memory.
+/// The records of one run, in memory.
 pub(crate) struct RunStore {
-    pub cursor: u64,
-    pub seen: u64,
-    pub mirror: BTreeMap<RecordId, Mirrored>,
-    pub outbox: BTreeMap<RecordId, Pending>,
+    pub state: DriveState,
+    pub mirror: BTreeMap<RecordId, Version>,
+    pub outbox: BTreeMap<RecordId, Version>,
     pub incoming: BTreeMap<RecordId, Incoming>,
-    pub chain: Option<Vec<ChainOp>>,
-    pub secrets: Option<Secrets>,
     clock: Arc<Clock>,
     /// The mirror and outbox as loaded: [`RunStore::save`] writes only what
     /// the run changed.
-    loaded_mirror: BTreeMap<RecordId, Mirrored>,
-    loaded_outbox: BTreeMap<RecordId, Pending>,
+    loaded_mirror: BTreeMap<RecordId, Version>,
+    loaded_outbox: BTreeMap<RecordId, Version>,
 }
 
 impl RunStore {
-    pub fn load(conn: &Connection, row: &SyncRow, clock: Arc<Clock>) -> Result<Self> {
+    pub fn load(conn: &Connection, state: DriveState, clock: Arc<Clock>) -> Result<Self> {
         let mirror = load_mirror(conn)?;
         let outbox = load_outbox(conn)?;
         Ok(Self {
-            cursor: row.cursor,
-            seen: row.seen,
+            state,
             loaded_mirror: mirror.clone(),
             loaded_outbox: outbox.clone(),
             mirror,
             outbox,
             incoming: BTreeMap::new(),
-            chain: None,
-            secrets: None,
             clock,
         })
+    }
+
+    /// Whether this device's file in Drive misses something this device
+    /// knows: a change made here, or one another device made.
+    pub fn has_news(&self) -> bool {
+        !self.outbox.is_empty() || self.mirror != self.loaded_mirror
     }
 
     fn take(&mut self, id: RecordId, previous: Option<Entry>, next: Option<Entry>) {
@@ -519,304 +524,101 @@ impl RunStore {
         self.incoming.insert(id, Incoming { previous, next });
     }
 
-    /// Save what the run changed. The app's items are updated separately,
-    /// in the same transaction, from [`RunStore::incoming`].
-    pub fn save(&self, conn: &Connection, clock: &Clock, now_ms: i64) -> Result<()> {
-        let floor = clock.floor();
-        conn.execute(
-            "UPDATE device_sync SET cursor = ?1, seen = ?2, clock_ms = ?3, clock_counter = ?4,
-                    last_synced_at = ?5, last_error = NULL, turned_away = NULL
-             WHERE id = 1",
-            params![
-                to_i64(self.cursor),
-                to_i64(self.seen),
-                to_i64(floor.ms),
-                i64::from(floor.counter),
-                now_ms
-            ],
-        )?;
-        if let Some(chain) = &self.chain {
-            conn.execute(
-                "UPDATE device_sync SET chain = ?1 WHERE id = 1",
-                params![serde_json::to_string(chain)?],
-            )?;
-        }
-        // Only the rows the run changed: most runs take on a few records of
-        // many.
-        let mut insert = conn.prepare(
-            "INSERT OR REPLACE INTO device_sync_mirror
-               (record_id, seq, stamp_ms, stamp_counter, stamp_device, collection, schema, body,
-                compacted)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        )?;
-        let mut remove = conn.prepare("DELETE FROM device_sync_mirror WHERE record_id = ?1")?;
-        for id in self.loaded_mirror.keys() {
-            if !self.mirror.contains_key(id) {
-                remove.execute(params![&id[..]])?;
-            }
-        }
-        for (id, mirrored) in &self.mirror {
-            if self.loaded_mirror.get(id) == Some(mirrored) {
+    /// Take on what the other devices wrote. A version older than the one
+    /// this device knows changes nothing; a change made here that hasn't
+    /// gone up yet merges with the newer version field by field.
+    pub fn take_on(&mut self, changes: BTreeMap<RecordId, Version>) {
+        for (id, change) in changes {
+            self.clock.observe(&change.stamp);
+            let known = self.mirror.get(&id);
+            if known.is_some_and(|known| known.stamp >= change.stamp) {
                 continue;
             }
-            let (schema, body) = match &mirrored.content {
-                Content::Entry(entry) => (
-                    Some(i64::from(entry.schema)),
-                    Some(serde_json::to_string(&entry.body)?),
-                ),
-                Content::Deleted { .. } => (None, None),
-            };
-            insert.execute(params![
-                &id[..],
-                to_i64(mirrored.seq),
-                to_i64(mirrored.stamp.ms),
-                i64::from(mirrored.stamp.counter),
-                &mirrored.stamp.device[..],
-                mirrored.content.collection(),
-                schema,
-                body,
-                mirrored.compacted
-            ])?;
-        }
-        let mut remove = conn.prepare("DELETE FROM device_sync_outbox WHERE record_id = ?1")?;
-        for id in self.loaded_outbox.keys() {
-            if !self.outbox.contains_key(id) {
-                remove.execute(params![&id[..]])?;
-            }
-        }
-        for pending in self.outbox.values() {
-            if self.loaded_outbox.get(&pending.record_id) == Some(pending) {
-                continue;
-            }
-            save_outbox_entry(conn, pending)?;
-        }
-        Ok(())
-    }
-}
-
-impl Store for RunStore {
-    fn cursor(&mut self) -> std::result::Result<u64, StoreError> {
-        Ok(self.cursor)
-    }
-
-    fn seen(&mut self) -> std::result::Result<u64, StoreError> {
-        Ok(self.seen)
-    }
-
-    fn set_seen(&mut self, seq: u64) -> std::result::Result<(), StoreError> {
-        self.seen = seq;
-        Ok(())
-    }
-
-    fn mirrored(
-        &mut self,
-        record_id: &RecordId,
-    ) -> std::result::Result<Option<Mirrored>, StoreError> {
-        Ok(self.mirror.get(record_id).cloned())
-    }
-
-    fn mirrored_ids(&mut self) -> std::result::Result<Vec<RecordId>, StoreError> {
-        Ok(self.mirror.keys().copied().collect())
-    }
-
-    fn apply(&mut self, changes: &[Remote], cursor: u64) -> std::result::Result<(), StoreError> {
-        for change in changes {
-            let id = change.record_id;
-            let base_entry = self
-                .mirror
-                .get(&id)
-                .and_then(|mirrored| mirrored.content.entry().cloned());
-            self.mirror.insert(
-                id,
-                Mirrored {
-                    seq: change.seq,
-                    stamp: change.stamp,
-                    content: change.content.clone(),
-                    compacted: false,
-                },
-            );
+            let base = known.and_then(|known| known.content.entry().cloned());
+            self.mirror.insert(id, change.clone());
             let pending = self.outbox.get(&id).cloned();
-            match (&change.content, pending) {
-                // Another device sealed its deletion, which wins over local
-                // edits.
+            match (change.content, pending) {
+                // Another device's deletion wins over an edit here.
                 (Content::Deleted { .. }, _) => {
                     self.outbox.remove(&id);
-                    self.take(id, base_entry, None);
+                    self.take(id, base, None);
                 }
-                (Content::Entry(remote), None) => self.take(id, base_entry, Some(remote.clone())),
-                // A local deletion wins over the other device's edit. It
-                // must be newer than the edit, or the other devices would
-                // refuse it as a rollback.
+                (Content::Entry(remote), None) => self.take(id, base, Some(remote)),
+                // A deletion here wins over another device's edit, and must
+                // be the newer one for the others to see it so.
                 (
                     Content::Entry(_),
-                    Some(Pending {
-                        content: Content::Deleted { .. },
+                    Some(Version {
+                        content: content @ Content::Deleted { .. },
                         ..
                     }),
                 ) => {
-                    if let Some(pending) = self.outbox.get_mut(&id) {
-                        pending.base_seq = change.seq;
-                        if pending.stamp < change.stamp {
-                            pending.stamp = self.clock.now();
-                        }
-                    }
+                    let stamp = self.clock.now();
+                    self.outbox.insert(id, Version { stamp, content });
                 }
                 (
                     Content::Entry(remote),
-                    Some(Pending {
+                    Some(Version {
                         content: Content::Entry(local),
                         stamp,
-                        ..
                     }),
                 ) => {
-                    let remote_newer = change.stamp > stamp;
-                    if local.collection != remote.collection {
-                        self.outbox.remove(&id);
-                        self.take(id, base_entry, Some(remote.clone()));
-                        continue;
-                    }
-                    let base_body = base_entry
-                        .as_ref()
-                        .filter(|base| base.collection == remote.collection)
-                        .map(|base| &base.body);
-                    let mut body = merge::merge(base_body, &local.body, &remote.body, remote_newer);
-                    if remote.collection == super::collections::SCHEDULED {
-                        super::scheduled::settle(base_body, &local.body, &remote.body, &mut body);
-                    }
+                    let body = if local.collection == remote.collection {
+                        let base = base
+                            .as_ref()
+                            .filter(|base| base.collection == remote.collection)
+                            .map(|base| &base.body);
+                        merge::merge(base, &local.body, &remote.body, change.stamp > stamp)
+                    } else {
+                        remote.body.clone()
+                    };
                     if body == remote.body {
                         self.outbox.remove(&id);
-                        self.take(id, base_entry, Some(remote.clone()));
+                        self.take(id, base, Some(remote));
                     } else {
                         let merged = Entry {
-                            collection: remote.collection.clone(),
+                            collection: remote.collection,
                             schema: local.schema.max(remote.schema),
                             body,
                         };
-                        // Newer than the version it was merged with, since the
-                        // clock has seen that version's stamp.
+                        // Newer than the version it was merged with, since
+                        // the clock has seen that version's stamp.
                         self.outbox.insert(
                             id,
-                            Pending {
-                                record_id: id,
-                                base_seq: change.seq,
+                            Version {
                                 stamp: self.clock.now(),
                                 content: Content::Entry(merged.clone()),
                             },
                         );
-                        self.take(id, base_entry, Some(merged));
+                        self.take(id, base, Some(merged));
                     }
                 }
             }
         }
-        self.cursor = cursor;
-        Ok(())
     }
 
-    fn pending(&mut self, limit: usize) -> std::result::Result<Vec<Pending>, StoreError> {
-        let mut pending: Vec<Pending> = self.outbox.values().cloned().collect();
-        pending.sort_by_key(|change| change.stamp);
-        pending.truncate(limit);
-        Ok(pending)
+    /// The changes made here went up with this device's file.
+    pub fn commit(&mut self) {
+        self.mirror.append(&mut self.outbox);
     }
 
-    fn committed(&mut self, committed: &[(Pending, u64)]) -> std::result::Result<(), StoreError> {
-        for (change, seq) in committed {
-            self.mirror.insert(
-                change.record_id,
-                Mirrored {
-                    seq: *seq,
-                    stamp: change.stamp,
-                    content: change.content.clone(),
-                    compacted: false,
-                },
-            );
-            match self.outbox.get_mut(&change.record_id) {
-                Some(newer) if newer.stamp != change.stamp => newer.base_seq = *seq,
-                _ => {
-                    self.outbox.remove(&change.record_id);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn discard(&mut self, pending: &Pending) -> std::result::Result<(), StoreError> {
-        if self
-            .outbox
-            .get(&pending.record_id)
-            .is_some_and(|stored| stored.stamp == pending.stamp)
-        {
-            self.outbox.remove(&pending.record_id);
-        }
-        Ok(())
-    }
-
-    fn requeue(
-        &mut self,
-        record_id: &RecordId,
-        base_seq: u64,
-    ) -> std::result::Result<(), StoreError> {
-        if let Some(pending) = self.outbox.get_mut(record_id) {
-            pending.base_seq = base_seq;
-            return Ok(());
-        }
-        if let Some(mirrored) = self.mirror.get(record_id) {
-            self.outbox.insert(
-                *record_id,
-                Pending {
-                    record_id: *record_id,
-                    base_seq,
-                    stamp: mirrored.stamp,
-                    content: mirrored.content.clone(),
-                },
-            );
-        }
-        Ok(())
-    }
-
-    fn compacted(&mut self, record_id: &RecordId, seq: u64) -> std::result::Result<(), StoreError> {
-        let Some(mirrored) = self.mirror.get_mut(record_id) else {
-            return Ok(());
-        };
-        if !mirrored.content.is_deleted() {
-            return Ok(());
-        }
-        mirrored.seq = seq;
-        mirrored.compacted = true;
-        if let Some(pending) = self.outbox.get_mut(record_id) {
-            pending.base_seq = seq;
-        }
-        Ok(())
-    }
-
-    fn compactable(
-        &mut self,
-        before_ms: u64,
-        limit: usize,
-    ) -> std::result::Result<Vec<(RecordId, u64)>, StoreError> {
-        Ok(self
-            .mirror
-            .iter()
-            .filter(|(id, mirrored)| {
-                mirrored.content.is_deleted()
-                    && !mirrored.compacted
-                    && mirrored.seq > 0
-                    && mirrored.stamp.ms < before_ms
-                    && !self.outbox.contains_key(*id)
-            })
-            .take(limit)
-            .map(|(id, mirrored)| (*id, mirrored.seq))
-            .collect())
-    }
-
-    fn save_chain(&mut self, chain: &[ChainOp]) -> std::result::Result<(), StoreError> {
-        self.chain = Some(chain.to_vec());
-        Ok(())
-    }
-
-    fn save_secrets(&mut self, secrets: &Secrets) -> std::result::Result<(), StoreError> {
-        self.secrets = Some(secrets.clone());
-        Ok(())
+    /// Save what the run changed. The app's items are updated separately,
+    /// in the same transaction, from [`RunStore::incoming`].
+    pub fn save(&self, conn: &Connection, now_ms: i64) -> Result<()> {
+        let (ms, counter) = self.clock.floor();
+        conn.execute(
+            "UPDATE device_sync SET chain = ?1, clock_ms = ?2, clock_counter = ?3,
+                    last_synced_at = ?4, last_error = NULL
+             WHERE id = 1",
+            params![
+                serde_json::to_string(&self.state)?,
+                to_i64(ms),
+                counter,
+                now_ms
+            ],
+        )?;
+        Table::Mirror.save(conn, &self.loaded_mirror, &self.mirror)?;
+        Table::Outbox.save(conn, &self.loaded_outbox, &self.outbox)
     }
 }
 
@@ -824,7 +626,9 @@ impl Store for RunStore {
 mod tests {
     use super::*;
     use crate::db::testutil;
-    use serde_json::json;
+    use serde_json::{Value, json};
+
+    const ID: RecordId = [4; 16];
 
     fn pref(value: &str) -> Entry {
         Entry {
@@ -832,70 +636,6 @@ mod tests {
             schema: 1,
             body: json!({"key": "theme", "value": value}),
         }
-    }
-
-    #[test]
-    fn a_run_saves_only_the_records_it_changed() {
-        let conn = testutil::conn();
-        create_row(&conn, "https://sync.test", &[], false, 1).unwrap();
-        let (kept, changed, sent) = ([1u8; 16], [2u8; 16], [3u8; 16]);
-        for id in [kept, changed] {
-            conn.execute(
-                "INSERT INTO device_sync_mirror
-                   (record_id, seq, stamp_ms, stamp_counter, stamp_device, collection, schema, body)
-                 VALUES (?1, 1, 1, 0, ?2, 'pref', 1, '{}')",
-                params![&id[..], &[7u8; 16][..]],
-            )
-            .unwrap();
-        }
-        let stamp = Stamp {
-            ms: 1,
-            counter: 0,
-            device: [7; 16],
-        };
-        save_outbox_entry(
-            &conn,
-            &Pending {
-                record_id: sent,
-                base_seq: 0,
-                stamp,
-                content: Content::Entry(pref("carbon")),
-            },
-        )
-        .unwrap();
-        let clock = Arc::new(Clock::new([7; 16], None));
-        let row = load_row(&conn).unwrap().unwrap();
-        let mut run = RunStore::load(&conn, &row, Arc::clone(&clock)).unwrap();
-        // A record the run leaves alone is not written back over.
-        conn.execute(
-            "UPDATE device_sync_mirror SET seq = 9 WHERE record_id = ?1",
-            params![&kept[..]],
-        )
-        .unwrap();
-        run.mirror.get_mut(&changed).unwrap().seq = 5;
-        run.outbox.remove(&sent);
-        run.save(&conn, &clock, 2).unwrap();
-        let mirror = load_mirror(&conn).unwrap();
-        assert_eq!(mirror[&changed].seq, 5);
-        assert_eq!(mirror[&kept].seq, 9);
-        assert!(load_outbox(&conn).unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_check_sees_what_changed_since_the_last() {
-        let conn = testutil::conn();
-        create_row(&conn, "https://sync.test", &[], false, 1).unwrap();
-        let clock = Clock::new([7; 16], None);
-        let id = [4u8; 16];
-        let mut local = BTreeMap::from([(id, pref("carbon"))]);
-        assert!(untracked(&conn, &local).unwrap());
-        track(&conn, &local, &clock).unwrap();
-        assert!(!untracked(&conn, &local).unwrap());
-        local.insert(id, pref("snow"));
-        assert!(untracked(&conn, &local).unwrap());
-        track(&conn, &local, &clock).unwrap();
-        local.clear();
-        assert!(untracked(&conn, &local).unwrap(), "a deletion counts too");
     }
 
     fn stamp(ms: u64, device: u8) -> Stamp {
@@ -906,198 +646,170 @@ mod tests {
         }
     }
 
-    fn deleted() -> Content {
-        Content::Deleted {
-            collection: "pref".into(),
+    fn version(ms: u64, device: u8, entry: Entry) -> Version {
+        Version {
+            stamp: stamp(ms, device),
+            content: Content::Entry(entry),
         }
     }
 
-    /// A run over a device that mirrors `id` at seq 3 as `content`.
-    fn run_with(conn: &Connection, id: RecordId, content: Content) -> (RunStore, Arc<Clock>) {
-        create_row(conn, "https://sync.test", &[], false, 1).unwrap();
-        let clock = Arc::new(Clock::new([7; 16], None));
-        let row = load_row(conn).unwrap().unwrap();
-        let mut run = RunStore::load(conn, &row, Arc::clone(&clock)).unwrap();
-        run.mirror.insert(
-            id,
-            Mirrored {
-                seq: 3,
-                stamp: stamp(10, 8),
-                content,
-                compacted: false,
+    fn deletion(ms: u64, device: u8) -> Version {
+        Version {
+            stamp: stamp(ms, device),
+            content: Content::Deleted {
+                collection: "pref".into(),
             },
-        );
-        (run, clock)
+        }
+    }
+
+    fn turned_on() -> Connection {
+        let conn = testutil::conn();
+        let state = DriveState::new("vault".into(), "1".into());
+        create_row(&conn, "me@example.com", &state, false, 1).unwrap();
+        conn
+    }
+
+    fn load(conn: &Connection, clock: &Arc<Clock>) -> RunStore {
+        let state = load_row(conn).unwrap().unwrap().state.unwrap();
+        RunStore::load(conn, state, Arc::clone(clock)).unwrap()
+    }
+
+    /// A run over a device that has [`ID`] as another device wrote it at 10.
+    fn run_with(conn: &Connection, entry: Entry) -> (RunStore, Arc<Clock>) {
+        Table::Mirror
+            .put(conn, &ID, &version(10, 8, entry))
+            .unwrap();
+        let clock = Arc::new(Clock::new([7; 16], (0, 0)));
+        (load(conn, &clock), clock)
     }
 
     #[test]
-    fn a_deletion_keeps_its_stamp_and_collection() {
-        let conn = testutil::conn();
-        let id = [4u8; 16];
-        let (mut run, clock) = run_with(&conn, id, Content::Entry(pref("carbon")));
-        run.apply(
-            &[Remote {
-                record_id: id,
-                seq: 5,
-                stamp: stamp(20, 8),
-                content: deleted(),
-            }],
-            5,
+    fn a_run_saves_only_the_records_it_changed() {
+        let conn = turned_on();
+        let kept = [1u8; 16];
+        Table::Mirror
+            .put(&conn, &kept, &version(1, 8, pref("carbon")))
+            .unwrap();
+        let (mut run, clock) = run_with(&conn, pref("carbon"));
+        assert!(!run.has_news());
+        run.outbox.insert([3; 16], version(12, 7, pref("paper")));
+        assert!(run.has_news());
+        run.take_on(BTreeMap::from([(ID, version(20, 8, pref("snow")))]));
+        // A record the run leaves alone is not written back over.
+        conn.execute(
+            "UPDATE device_sync_mirror SET stamp_ms = 9 WHERE record_id = ?1",
+            params![&kept[..]],
         )
         .unwrap();
-        assert!(run.incoming[&id].next.is_none());
-        run.save(&conn, &clock, 2).unwrap();
-        let mirrored = &load_mirror(&conn).unwrap()[&id];
-        assert_eq!(
-            (
-                mirrored.seq,
-                mirrored.stamp,
-                &mirrored.content,
-                mirrored.compacted
-            ),
-            (5, stamp(20, 8), &deleted(), false)
-        );
+        run.commit();
+        run.state.own_file = Some("mine".into());
+        run.save(&conn, 2).unwrap();
 
-        // The server holds a bare tombstone in its place: the deletion stands.
+        let mirror = load_mirror(&conn).unwrap();
+        assert_eq!(mirror[&ID], version(20, 8, pref("snow")));
+        assert_eq!(mirror[&kept].stamp.ms, 9);
+        assert_eq!(mirror[&[3; 16]], version(12, 7, pref("paper")));
+        assert!(load_outbox(&conn).unwrap().is_empty());
         let row = load_row(&conn).unwrap().unwrap();
-        let mut run = RunStore::load(&conn, &row, Arc::clone(&clock)).unwrap();
-        run.compacted(&id, 6).unwrap();
-        run.save(&conn, &clock, 3).unwrap();
-        let mirrored = &load_mirror(&conn).unwrap()[&id];
-        assert_eq!((mirrored.seq, mirrored.stamp), (6, stamp(20, 8)));
-        assert!(mirrored.compacted && mirrored.content.is_deleted());
+        assert_eq!(row.state.unwrap().own_file.as_deref(), Some("mine"));
+        assert_eq!((row.clock, row.last_synced_at), (clock.floor(), Some(2)));
+        assert_eq!(row.clock.0, 20, "it saw the other device's stamp");
     }
 
     #[test]
-    fn a_local_deletion_that_wins_is_newer_than_the_edit_it_beat() {
-        let conn = testutil::conn();
-        let id = [4u8; 16];
-        let (mut run, clock) = run_with(&conn, id, Content::Entry(pref("carbon")));
-        run.outbox.insert(
-            id,
-            Pending {
-                record_id: id,
-                base_seq: 3,
-                stamp: stamp(15, 7),
-                content: deleted(),
-            },
-        );
-        // The engine's clock observes every stamp it opens.
-        let edit = stamp(30, 8);
-        clock.observe(&edit);
-        run.apply(
-            &[Remote {
-                record_id: id,
-                seq: 6,
-                stamp: edit,
-                content: Content::Entry(pref("snow")),
-            }],
-            6,
-        )
-        .unwrap();
-        let pending = &run.outbox[&id];
-        assert!(pending.content.is_deleted());
-        assert_eq!(pending.base_seq, 6);
-        assert!(pending.stamp > edit, "or the others refuse it");
-        assert!(run.incoming.is_empty(), "the item stays deleted here");
-    }
-
-    #[test]
-    fn what_goes_back_up_is_the_mirrored_version_deletions_too() {
-        let conn = testutil::conn();
-        let (kept, gone) = ([4u8; 16], [5u8; 16]);
-        let (mut run, _) = run_with(&conn, kept, Content::Entry(pref("carbon")));
-        run.mirror.insert(
-            gone,
-            Mirrored {
-                seq: 4,
-                stamp: stamp(12, 9),
-                content: deleted(),
-                compacted: false,
-            },
-        );
-        run.requeue(&kept, 8).unwrap();
-        run.requeue(&gone, 9).unwrap();
-        assert_eq!(
-            run.outbox[&kept],
-            Pending {
-                record_id: kept,
-                base_seq: 8,
-                stamp: stamp(10, 8),
-                content: Content::Entry(pref("carbon")),
-            }
-        );
-        assert_eq!(
-            run.outbox[&gone],
-            Pending {
-                record_id: gone,
-                base_seq: 9,
-                stamp: stamp(12, 9),
-                content: deleted(),
-            }
-        );
-        assert!(run.incoming.is_empty(), "nothing changes here");
-    }
-
-    #[test]
-    fn only_old_sealed_deletions_are_compacted() {
-        let conn = testutil::conn();
-        let (live, old, recent, compacted, waiting) =
-            ([1u8; 16], [2u8; 16], [3u8; 16], [4u8; 16], [5u8; 16]);
-        let (mut run, _) = run_with(&conn, live, Content::Entry(pref("carbon")));
-        for (id, ms, done) in [
-            (old, 10, false),
-            (recent, 500, false),
-            (compacted, 10, true),
-            (waiting, 10, false),
-        ] {
-            run.mirror.insert(
-                id,
-                Mirrored {
-                    seq: 2,
-                    stamp: stamp(ms, 9),
-                    content: deleted(),
-                    compacted: done,
-                },
-            );
-        }
-        run.outbox.insert(
-            waiting,
-            Pending {
-                record_id: waiting,
-                base_seq: 2,
-                stamp: stamp(600, 7),
-                content: Content::Entry(pref("snow")),
-            },
-        );
-        assert_eq!(run.compactable(100, 10).unwrap(), vec![(old, 2)]);
+    fn a_check_sees_what_changed_since_the_last() {
+        let conn = turned_on();
+        let clock = Clock::new([7; 16], (0, 0));
+        let mut local = BTreeMap::from([(ID, pref("carbon"))]);
+        assert!(untracked(&conn, &local).unwrap());
+        track(&conn, &local, &clock).unwrap();
+        assert!(!untracked(&conn, &local).unwrap());
+        local.insert(ID, pref("snow"));
+        assert!(untracked(&conn, &local).unwrap());
+        track(&conn, &local, &clock).unwrap();
+        local.clear();
+        assert!(untracked(&conn, &local).unwrap(), "a deletion counts too");
     }
 
     #[test]
     fn a_local_deletion_names_what_it_deletes() {
-        let conn = testutil::conn();
-        create_row(&conn, "https://sync.test", &[], false, 1).unwrap();
-        let clock = Clock::new([7; 16], None);
-        let id = [4u8; 16];
-        track(&conn, &BTreeMap::from([(id, pref("carbon"))]), &clock).unwrap();
+        let conn = turned_on();
+        let clock = Clock::new([7; 16], (0, 0));
+        track(&conn, &BTreeMap::from([(ID, pref("carbon"))]), &clock).unwrap();
         track(&conn, &BTreeMap::new(), &clock).unwrap();
-        assert_eq!(load_outbox(&conn).unwrap()[&id].content, deleted());
+        let queued = &load_outbox(&conn).unwrap()[&ID].content;
+        assert_eq!((queued.collection(), queued.entry()), ("pref", None));
     }
 
     #[test]
-    fn a_sync_that_gets_through_ends_a_server_s_refusal() {
-        let conn = testutil::conn();
-        create_row(&conn, "https://sync.test", &[], false, 1).unwrap();
-        assert_eq!(load_row(&conn).unwrap().unwrap().turned_away, None);
-        set_turned_away(&conn, Claim::GroupDeleted).unwrap();
-        let row = load_row(&conn).unwrap().unwrap();
-        assert_eq!(row.turned_away, Some(Claim::GroupDeleted));
-        set_turned_away(&conn, Claim::Removed).unwrap();
-        let row = load_row(&conn).unwrap().unwrap();
-        assert_eq!(row.turned_away, Some(Claim::Removed));
-        let clock = Arc::new(Clock::new([7; 16], None));
-        let run = RunStore::load(&conn, &row, Arc::clone(&clock)).unwrap();
-        run.save(&conn, &clock, 2).unwrap();
-        assert_eq!(load_row(&conn).unwrap().unwrap().turned_away, None);
+    fn an_older_version_changes_nothing() {
+        let conn = turned_on();
+        let (mut run, _) = run_with(&conn, pref("carbon"));
+        for older in [version(9, 9, pref("snow")), deletion(10, 8)] {
+            run.take_on(BTreeMap::from([(ID, older)]));
+        }
+        assert!(run.incoming.is_empty() && !run.has_news());
+    }
+
+    #[test]
+    fn a_deletion_elsewhere_wins_over_an_edit_here() {
+        let conn = turned_on();
+        let (mut run, _) = run_with(&conn, pref("carbon"));
+        run.outbox.insert(ID, version(30, 7, pref("snow")));
+        run.take_on(BTreeMap::from([(ID, deletion(20, 8))]));
+        assert!(run.outbox.is_empty());
+        assert!(run.incoming[&ID].next.is_none());
+        assert_eq!(run.incoming[&ID].previous, Some(pref("carbon")));
+        run.save(&conn, 2).unwrap();
+        assert_eq!(load_mirror(&conn).unwrap()[&ID], deletion(20, 8));
+    }
+
+    #[test]
+    fn a_deletion_here_that_wins_is_newer_than_the_edit_it_beat() {
+        let conn = turned_on();
+        let (mut run, _) = run_with(&conn, pref("carbon"));
+        run.outbox.insert(ID, deletion(15, 7));
+        run.take_on(BTreeMap::from([(ID, version(30, 8, pref("snow")))]));
+        assert!(run.incoming.is_empty(), "the item stays deleted here");
+        run.commit();
+        assert!(run.mirror[&ID].content.entry().is_none());
+        assert!(
+            run.mirror[&ID].stamp > stamp(30, 8),
+            "or the others skip it"
+        );
+    }
+
+    #[test]
+    fn edits_on_both_sides_merge_field_by_field() {
+        let conn = turned_on();
+        let body = |name: &str, color: &str| Entry {
+            collection: "profile".into(),
+            schema: 1,
+            body: json!({"name": name, "color": color}),
+        };
+        let (mut run, _) = run_with(&conn, body("Work", "blue"));
+        run.outbox
+            .insert(ID, version(15, 7, body("Office", "blue")));
+        run.take_on(BTreeMap::from([(
+            ID,
+            version(30, 8, body("Work", "green")),
+        )]));
+        let merged: &Value = &run.incoming[&ID].next.as_ref().unwrap().body;
+        assert_eq!(*merged, json!({"name": "Office", "color": "green"}));
+        assert!(run.outbox[&ID].stamp > stamp(30, 8));
+        run.commit();
+        assert_eq!(
+            run.mirror[&ID].content.entry(),
+            Some(&body("Office", "green"))
+        );
+    }
+
+    #[test]
+    fn what_flectars_sync_service_left_is_no_drive_state() {
+        let conn = turned_on();
+        assert!(load_row(&conn).unwrap().unwrap().state.is_some());
+        conn.execute("UPDATE device_sync SET chain = '[{\"seq\":0}]'", [])
+            .unwrap();
+        assert!(load_row(&conn).unwrap().unwrap().state.is_none());
     }
 }

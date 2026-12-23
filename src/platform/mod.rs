@@ -128,15 +128,7 @@ pub fn google_sign_in_available() -> bool {
     }
 }
 
-/// Whether this build may send people to the web checkout for Flectar Mail Sync.
-/// Direct downloads, Flathub and the Microsoft Store allow it; a store that
-/// requires its own in-app purchases doesn't.
-#[cfg(desktop)]
-pub(crate) fn sells_sync() -> bool {
-    true
-}
-
-/// How this device appears in Flectar Mail Sync's device list: its host name and
+/// How this device appears in Sync's device list: its host name and
 /// operating system.
 #[cfg(desktop)]
 pub(crate) fn device_description() -> flectar_mail_core::device_sync::DeviceDescription {

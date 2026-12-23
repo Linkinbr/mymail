@@ -1,12 +1,12 @@
 //! Passwords and sign-ins that follow the user to every device, so a device
-//! restored with the recovery code, or paired, has its accounts signed in at
-//! once. On unless the user turns it off, for every device of the group.
+//! that starts syncing has its accounts signed in at once. On unless the
+//! user turns it off, for every device.
 //!
 //! A secret is never readable in the app database. Records carry it sealed
-//! under a key derived from the group's root key, which lives in the system
-//! credential store with the rest of Flectar Mail Sync's keys, so the sync
-//! mirror and outbox only ever hold ciphertext; each device moves it straight
-//! into its own credential store. Flectar's server sees it encrypted twice.
+//! under the vault's keys, which live in the system credential store, so the
+//! sync mirror and outbox only ever hold ciphertext; each device moves it
+//! straight into its own credential store. In Google Drive it is encrypted
+//! twice.
 //!
 //! What travels:
 //! - an account's password, to every device;
@@ -33,6 +33,7 @@
 //! account's own retries take over.
 
 use super::store;
+use super::vault::Keys;
 use crate::Core;
 use crate::accounts::credentials::{self, Slot};
 use crate::db::repo;
@@ -41,8 +42,6 @@ use crate::error::{CoreError, Result};
 use crate::models::{AccountConfig, AuthKind, Provider, now_ms};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use flectar_mail_sync_client::{Secrets, SyncClient};
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 /// How long a share goes without reading the credential store again.
@@ -67,9 +66,6 @@ fn due(share: &Share, now: i64) -> bool {
 /// works once it is this old: each device refreshes its own, and Microsoft
 /// ends a refresh token nobody used for 90 days.
 const RESHARE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
-
-const KEY_LABEL: &[u8] = b"flectar-mail/v1 sign-in";
-const FINGERPRINT_LABEL: &[u8] = b"flectar-mail/v1 sign-in fingerprint";
 
 /// What a record carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,7 +154,7 @@ fn travels(kind: Kind, secret: &str) -> bool {
 
 /// Whether a failed check means the provider rejected the sign-in itself,
 /// rather than that it could not be reached.
-fn is_rejection(error: &CoreError) -> bool {
+pub(super) fn is_rejection(error: &CoreError) -> bool {
     match error {
         CoreError::NeedsReauth => true,
         CoreError::Auth(message) => crate::oauth::tokens::is_refresh_rejection(message),
@@ -207,68 +203,6 @@ fn record_name(account_sync_id: &str, kind: Kind, family: &str) -> String {
     format!("signin/{account_sync_id}/{}/{family}", kind.as_str())
 }
 
-/// A secret sealed for the group, under the key of one epoch.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Sealed {
-    epoch: u64,
-    data: String,
-}
-
-fn key(secrets: &Secrets, epoch: u64) -> Option<[u8; 32]> {
-    let root = secrets.roots.get(&epoch)?;
-    Some(flectar_mail_sync_crypto::hkdf_sha256(
-        root.as_bytes(),
-        &[KEY_LABEL, &epoch.to_be_bytes()],
-    ))
-}
-
-fn newest_key(secrets: &Secrets) -> Result<(u64, [u8; 32])> {
-    let epoch = *secrets
-        .roots
-        .keys()
-        .next_back()
-        .ok_or_else(|| CoreError::Other("Flectar Mail Sync has no keys yet".into()))?;
-    let key = key(secrets, epoch)
-        .ok_or_else(|| CoreError::Other("Flectar Mail Sync has no keys yet".into()))?;
-    Ok((epoch, key))
-}
-
-/// Seal `secret` for the group, under its newest keys.
-pub(super) fn seal(secrets: &Secrets, secret: &[u8]) -> Result<String> {
-    let (epoch, key) = newest_key(secrets)?;
-    let data = flectar_mail_sync_crypto::seal_file(&key, secret)
-        .map_err(|error| CoreError::Other(format!("could not seal a sign-in: {error}")))?;
-    Ok(serde_json::to_string(&Sealed {
-        epoch,
-        data: STANDARD.encode(data),
-    })?)
-}
-
-/// Open a secret sealed for the group, under whichever epoch's keys.
-pub(super) fn open(secrets: &Secrets, sealed: &str) -> Result<Vec<u8>> {
-    let sealed: Sealed = serde_json::from_str(sealed)?;
-    let key = key(secrets, sealed.epoch)
-        .ok_or_else(|| CoreError::Other("a sign-in is sealed under unknown keys".into()))?;
-    let data = STANDARD
-        .decode(sealed.data)
-        .map_err(|_| CoreError::Other("a sealed sign-in is damaged".into()))?;
-    flectar_mail_sync_crypto::open_file(&key, &data)
-        .map_err(|_| CoreError::Other("a sealed sign-in does not open".into()))
-}
-
-/// A keyed digest of `secret`: shows when it changes, and gives nothing away
-/// without the group's keys. Keyed by the group's first keys, which every
-/// device keeps, so a secret keeps its fingerprint when the keys change.
-pub(super) fn fingerprint(secrets: &Secrets, secret: &[u8]) -> Result<Vec<u8>> {
-    let key = secrets
-        .roots
-        .keys()
-        .next()
-        .and_then(|epoch| key(secrets, *epoch))
-        .ok_or_else(|| CoreError::Other("Flectar Mail Sync has no keys yet".into()))?;
-    Ok(flectar_mail_sync_crypto::hkdf_sha256(&key, &[FINGERPRINT_LABEL, secret]).to_vec())
-}
-
 /// The record body of a share, if it has anything to say. Every field is
 /// there, null when empty.
 pub(super) fn body(share: &Share, account_sync_id: &str) -> Option<Value> {
@@ -279,10 +213,7 @@ pub(super) fn body(share: &Share, account_sync_id: &str) -> Option<Value> {
             .map(|rejected| STANDARD.encode(rejected));
         (Value::Null, json!(rejected))
     } else {
-        (
-            serde_json::from_str(share.sealed.as_deref()?).ok()?,
-            Value::Null,
-        )
+        (json!(share.sealed.as_deref()?), Value::Null)
     };
     Some(json!({
         "account": account_sync_id,
@@ -315,8 +246,7 @@ pub(super) fn parse(body: &Value) -> Option<Record<'_>> {
             .and_then(|digest| STANDARD.decode(digest).ok());
         (None, rejected)
     } else {
-        let sealed: Sealed = serde_json::from_value(body.get("sealed")?.clone()).ok()?;
-        (Some(serde_json::to_string(&sealed).ok()?), None)
+        (Some(body.get("sealed")?.as_str()?.to_owned()), None)
     };
     Some(Record {
         account: body.get("account")?.as_str()?,
@@ -345,7 +275,7 @@ impl Core {
 
     /// Before an upload: read the credential store for the shares that may
     /// have changed, and seal what goes up.
-    pub(super) async fn share_sign_ins(&self, client: &SyncClient) {
+    pub(super) async fn share_sign_ins(&self, keys: &Keys) {
         if !self.sign_ins_enabled().await {
             return;
         }
@@ -357,9 +287,6 @@ impl Core {
                     .prepare("SELECT id, sync_id FROM accounts WHERE sync_id IS NOT NULL")?
                     .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                     .collect::<rusqlite::Result<_>>()?;
-                // Accounts this device had before it joined share only once
-                // the user says so.
-                let held = repo::sign_ins::held(conn)?;
                 // A shared mailbox has no sign-in of its own: it opens with
                 // its Outlook account's.
                 let shared: std::collections::HashSet<i64> = repo::accounts::list_configs(conn)?
@@ -369,7 +296,7 @@ impl Core {
                     .collect();
                 let candidates = repo::accounts::list(conn)?
                     .into_iter()
-                    .filter(|account| !held.contains(&account.id) && !shared.contains(&account.id))
+                    .filter(|account| !shared.contains(&account.id))
                     .filter_map(|account| {
                         Some(Candidate {
                             id: account.id,
@@ -385,7 +312,6 @@ impl Core {
         let Ok((candidates, shares)) = found else {
             return;
         };
-        let mut secrets = None;
         for candidate in candidates {
             let family = family_of(candidate.kind);
             let mut share = shares
@@ -409,24 +335,10 @@ impl Core {
             if candidate.kind == Kind::Oauth && candidate.needs_sign_in {
                 continue;
             }
-            let record_id = match share.record_id {
-                Some(id) => id,
-                None => match client
-                    .named_record_id(&record_name(&candidate.sync_id, candidate.kind, family))
-                    .await
-                {
-                    Ok(id) => id,
-                    Err(error) => {
-                        tracing::debug!(%error, "could not name a sign-in record yet");
-                        return;
-                    }
-                },
-            };
+            let record_id = share.record_id.unwrap_or_else(|| {
+                keys.named_record_id(&record_name(&candidate.sync_id, candidate.kind, family))
+            });
             share.record_id = Some(record_id);
-            let secrets = match &secrets {
-                Some(secrets) => secrets,
-                None => secrets.insert(client.secrets().await),
-            };
             // Nothing stored here, such as for an account waiting for its
             // sign-in, shares nothing; nor does a sign-in only this device
             // can use.
@@ -455,9 +367,7 @@ impl Core {
                 }
             };
             if let Some(secret) = stored {
-                let Ok(digest) = fingerprint(secrets, secret.as_bytes()) else {
-                    return;
-                };
+                let digest = keys.fingerprint(secret.as_bytes());
                 let (mirrored, shared_at) = self
                     .db
                     .read(move |conn| {
@@ -477,17 +387,9 @@ impl Core {
                     &digest,
                     now,
                 ) {
-                    match seal(secrets, secret.as_bytes()) {
-                        Ok(sealed) => {
-                            share.sealed = Some(sealed);
-                            share.fingerprint = Some(digest);
-                            share.stale = false;
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "could not share a sign-in");
-                            continue;
-                        }
-                    }
+                    share.sealed = Some(keys.seal_secret(secret.as_bytes()));
+                    share.fingerprint = Some(digest);
+                    share.stale = false;
                 }
             }
             share.fresh = false;
@@ -505,7 +407,7 @@ impl Core {
 
     /// After a download: move the passwords and sign-ins other devices shared
     /// into this device's credential store, and start their accounts.
-    pub(super) async fn install_sign_ins(&self, client: &SyncClient) {
+    pub(super) async fn install_sign_ins(&self, keys: &Keys) {
         if !self.sign_ins_enabled().await {
             return;
         }
@@ -515,9 +417,8 @@ impl Core {
         if arrivals.is_empty() {
             return;
         }
-        let secrets = client.secrets().await;
         for arrival in arrivals {
-            if let Err(error) = self.install_sign_in(&secrets, &arrival).await {
+            if let Err(error) = self.install_sign_in(keys, &arrival).await {
                 tracing::warn!(%error, "could not take on a shared sign-in");
                 continue;
             }
@@ -529,7 +430,7 @@ impl Core {
         }
     }
 
-    async fn install_sign_in(&self, secrets: &Secrets, arrival: &Arrival) -> Result<()> {
+    async fn install_sign_in(&self, keys: &Keys, arrival: &Arrival) -> Result<()> {
         let account_id = arrival.account_id;
         let account = self
             .db
@@ -545,12 +446,12 @@ impl Core {
         if kind_for(account.auth_kind, account.provider) != Some(kind) {
             return Ok(());
         }
-        let secret = String::from_utf8(open(secrets, &arrival.sealed)?)
+        let secret = String::from_utf8(keys.open_secret(&arrival.sealed)?)
             .map_err(|_| CoreError::Other("a shared sign-in is damaged".into()))?;
         if !travels(kind, &secret) {
             return Ok(());
         }
-        let digest = fingerprint(secrets, secret.as_bytes())?;
+        let digest = keys.fingerprint(secret.as_bytes());
         // The very sign-in that failed here never comes back.
         let rejected = {
             let (kind, family, digest) = (kind.as_str(), arrival.family.clone(), digest.clone());
@@ -698,8 +599,6 @@ mod shares {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flectar_mail_sync_client::DeviceIdentity;
-    use std::collections::BTreeMap;
 
     #[test]
     fn a_new_sign_in_is_read_at_once_and_again_soon_after_a_failed_read() {
@@ -719,46 +618,6 @@ mod tests {
         share.fresh = false;
         assert!(!due(&share, now + READ_RETRY_MS));
         assert!(due(&share, now + RECHECK_MS));
-    }
-
-    fn secrets(epochs: &[(u64, u8)]) -> Secrets {
-        let mut roots = BTreeMap::new();
-        for (epoch, byte) in epochs {
-            roots.insert(
-                *epoch,
-                flectar_mail_sync_crypto::RootKey::from_bytes([*byte; 32]),
-            );
-        }
-        Secrets {
-            identity: DeviceIdentity::generate("https://mail-sync.example", [3; 16]).unwrap(),
-            roots,
-        }
-    }
-
-    #[test]
-    fn a_sealed_sign_in_opens_with_the_groups_keys_only() {
-        let group = secrets(&[(1, 1), (2, 2)]);
-        let sealed = seal(&group, b"app-password").unwrap();
-        assert!(!sealed.contains("app-password"));
-        assert_eq!(open(&group, &sealed).unwrap(), b"app-password");
-        // Sealed under the newest epoch; an older one still opens.
-        let older = seal(&secrets(&[(1, 1)]), b"older").unwrap();
-        assert_eq!(open(&group, &older).unwrap(), b"older");
-        // Another group's keys do not open it.
-        assert!(open(&secrets(&[(2, 9)]), &sealed).is_err());
-        // The fingerprint shows a change, and nothing without the keys.
-        assert_eq!(
-            fingerprint(&group, b"app-password").unwrap(),
-            fingerprint(&group, b"app-password").unwrap()
-        );
-        assert_ne!(
-            fingerprint(&group, b"app-password").unwrap(),
-            fingerprint(&group, b"another").unwrap()
-        );
-        assert_ne!(
-            fingerprint(&group, b"app-password").unwrap(),
-            fingerprint(&secrets(&[(2, 9)]), b"app-password").unwrap()
-        );
     }
 
     #[test]
@@ -813,7 +672,7 @@ mod tests {
             kind: "oauth".into(),
             family: "desktop".into(),
             record_id: Some([4; 16]),
-            sealed: Some(seal(&secrets(&[(1, 1)]), b"token").unwrap()),
+            sealed: Some("sealed".into()),
             ..Share::default()
         };
         let body = body(&share, "aa").unwrap();

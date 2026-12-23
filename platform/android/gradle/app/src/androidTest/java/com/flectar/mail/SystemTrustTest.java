@@ -63,12 +63,12 @@ public final class SystemTrustTest {
     }
 
     /**
-     * Let's Encrypt's certificates, the sync server's, and Google's, Gmail's, name no OCSP
+     * Let's Encrypt's certificates, its own, and Google's, Gmail's, name no OCSP
      * responder. The verifier before SystemTrust refused them as revoked.
      */
     @Test
     public void publicServersWithoutOcspRespondersAreTrusted() throws Exception {
-        assertTrusted("mail-sync.flectar.com", 443);
+        assertTrusted("letsencrypt.org", 443);
         assertTrusted("imap.gmail.com", 993);
     }
 

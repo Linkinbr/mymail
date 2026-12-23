@@ -1,4 +1,4 @@
-//! The name Flectar Mail Sync lists this device by, read from the system
+//! The name Sync lists this device by, read from the system
 //! parameters through Basic Services Kit's `deviceinfo.h`. ArkTS's
 //! `deviceInfo.marketName` and `deviceInfo.productModel` read the same ones.
 
@@ -10,8 +10,6 @@ unsafe extern "C" {
     fn OH_GetMarketName() -> *const c_char;
     /// The product model, such as "HAD-W32".
     fn OH_GetProductModel() -> *const c_char;
-    /// The kind of device, such as "phone", "tablet" or "2in1".
-    fn OH_GetDeviceType() -> *const c_char;
     /// The SDK API level the device runs.
     fn OH_GetSdkApiVersion() -> i32;
 }
@@ -30,15 +28,6 @@ pub(super) fn name() -> Option<String> {
 pub(super) fn sdk_api_version() -> i32 {
     // SAFETY: the call takes nothing and returns an API level.
     unsafe { OH_GetSdkApiVersion() }
-}
-
-/// Whether Scan Kit's scanner runs here: on phones and tablets, not on
-/// computers.
-pub(super) fn scans_qr() -> bool {
-    // SAFETY: the call takes nothing and returns null or a NUL-terminated
-    // string that the system keeps.
-    let kind = unsafe { text(OH_GetDeviceType()) };
-    matches!(kind.as_deref(), Some("phone" | "tablet"))
 }
 
 /// A system string without surrounding space, if it says anything.

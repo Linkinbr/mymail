@@ -153,19 +153,11 @@ pub fn enqueue_missed(
     Ok(queued)
 }
 
-/// How a thread currently routes, for notification-scope filtering.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RoutedTab {
-    /// AI classification is still in flight; the caller should wait and re-check.
-    Pending,
-    /// Resolved route key: "important" | "other" | "label:<id>".
-    Resolved(String),
-}
-
 /// Resolve which inbox tab a thread lands in, mirroring the list view's
 /// Important/Other fallback for threads that carry no explicit `routed_tab`.
-/// Returns `None` when the thread no longer exists.
-pub fn resolve_tab(conn: &Connection, thread_id: i64) -> Result<Option<RoutedTab>> {
+/// Returns its key ("important", "other", "label:<id>"), or `None` when the
+/// thread no longer exists.
+pub fn resolve_tab(conn: &Connection, thread_id: i64) -> Result<Option<String>> {
     let routed: Option<Option<String>> = conn
         .query_row(
             "SELECT routed_tab FROM threads WHERE id = ?1",
@@ -177,12 +169,11 @@ pub fn resolve_tab(conn: &Connection, thread_id: i64) -> Result<Option<RoutedTab
         return Ok(None);
     };
     Ok(Some(match routed.as_deref() {
-        Some("pending") => RoutedTab::Pending,
-        Some(key) => RoutedTab::Resolved(key.to_owned()),
-        // Unrouted (legacy threads): a thread whose incoming mail is entirely
+        Some(key) if key != "pending" => key.to_owned(),
+        // Unrouted, or left waiting by a version that sorted with AI: a thread whose incoming mail is entirely
         // automated shows under Other, otherwise Important - the same split the
         // thread list applies to a null `routed_tab`.
-        None => {
+        _ => {
             let all_automated: bool = conn.query_row(
                 "SELECT EXISTS (SELECT 1 FROM messages
                      WHERE thread_id = ?1 AND is_draft = 0 AND is_outgoing = 0
@@ -193,19 +184,9 @@ pub fn resolve_tab(conn: &Connection, thread_id: i64) -> Result<Option<RoutedTab
                 params![thread_id],
                 |r| r.get(0),
             )?;
-            RoutedTab::Resolved(if all_automated { "other" } else { "important" }.to_owned())
+            if all_automated { "other" } else { "important" }.to_owned()
         }
     }))
-}
-
-/// Push a pending item's next dispatch out without consuming a delivery attempt.
-/// Used to wait for a thread's tab to resolve before applying scope filtering.
-pub fn defer(conn: &Connection, id: i64, not_before: i64) -> Result<bool> {
-    Ok(conn.execute(
-        "UPDATE notification_outbox SET not_before = ?2
-         WHERE id = ?1 AND state = 'pending'",
-        params![id, not_before],
-    )? > 0)
 }
 
 pub fn get(conn: &Connection, id: i64) -> Result<Option<NotificationOutboxItem>> {
@@ -291,9 +272,6 @@ pub fn recover_delivering(conn: &Connection, retry_at: i64) -> Result<usize> {
     )?)
 }
 
-/// How long a notification waits for its thread's AI route before another look.
-pub const ROUTE_WAIT_MS: i64 = 60_000;
-
 /// How long a notification stays up, and settled rows are kept. Windows and
 /// Android drop their own notifications after three days; macOS and the Linux
 /// desktops keep them, so one shown this long ago is taken back (see
@@ -301,10 +279,9 @@ pub const ROUTE_WAIT_MS: i64 = 60_000;
 pub const KEEP_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
 /// How long after an account's summary was last raised new mail still joins
-/// it: the rest of the sync it came from, with the mail whose tab is routed
-/// a little later ([`ROUTE_WAIT_MS`]). Mail after that starts over, on its
+/// it: the rest of the sync it came from. Mail after that starts over, on its
 /// own or in a summary of its own: the user may have dismissed the old one.
-pub const SUMMARY_JOIN_MS: i64 = 2 * ROUTE_WAIT_MS;
+pub const SUMMARY_JOIN_MS: i64 = 120_000;
 
 /// One new-mail notification for the host to raise. The fields are raw
 /// database values, so the host builds the translated title and body itself.
@@ -391,12 +368,11 @@ pub struct Settled {
 
 enum Decision {
     Publish(i64),
-    Wait,
     Suppress(&'static str),
 }
 
 /// Settle up to `limit` due notifications: claim the ones to publish, and
-/// suppress or postpone the rest.
+/// suppress the rest.
 pub fn settle_due(conn: &Connection, settings: &Settings, now: i64, limit: i64) -> Result<Settled> {
     let due = list_due(conn, now, limit)?;
     let mut claimed = Vec::new();
@@ -406,9 +382,6 @@ pub fn settle_due(conn: &Connection, settings: &Settings, now: i64, limit: i64) 
                 if try_claim(conn, item.id, now)? {
                     claimed.push((item.id, notification(conn, settings, item, thread_id)?));
                 }
-            }
-            Decision::Wait => {
-                defer(conn, item.id, now + ROUTE_WAIT_MS)?;
             }
             Decision::Suppress(reason) => {
                 mark_suppressed(conn, item.id, now, reason)?;
@@ -520,8 +493,7 @@ pub fn joinable_summaries(
 /// Whether a due notification goes out. Nothing does while notifications are
 /// off, so turning them on later doesn't replay old mail. Mail stops counting
 /// as new after the window sync uses to queue it, or once it no longer
-/// waits in the Inbox (see [`still_new`]). A thread whose AI route is still
-/// pending waits.
+/// waits in the Inbox (see [`still_new`]).
 fn decide(
     conn: &Connection,
     settings: &Settings,
@@ -542,11 +514,8 @@ fn decide(
     };
     Ok(match resolve_tab(conn, thread_id)? {
         None => Decision::Suppress("thread was deleted"),
-        Some(RoutedTab::Pending) => Decision::Wait,
-        Some(RoutedTab::Resolved(tab)) if scope_allows(settings, &tab) => {
-            Decision::Publish(thread_id)
-        }
-        Some(RoutedTab::Resolved(_)) => Decision::Suppress("outside notification scope"),
+        Some(tab) if scope_allows(settings, &tab) => Decision::Publish(thread_id),
+        Some(_) => Decision::Suppress("outside notification scope"),
     })
 }
 
@@ -797,10 +766,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             resolve_tab(&c, human_thread).unwrap(),
-            Some(RoutedTab::Resolved("split:7".to_owned()))
+            Some("split:7".to_owned())
         );
 
-        // A pending thread reports Pending so the dispatcher can wait.
+        // One an older version left waiting for AI counts as unrouted...
         c.execute(
             "UPDATE threads SET routed_tab = 'pending' WHERE id = ?1",
             params![human_thread],
@@ -808,10 +777,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             resolve_tab(&c, human_thread).unwrap(),
-            Some(RoutedTab::Pending)
+            Some("important".to_owned())
         );
 
-        // Null routed_tab falls back to Important for human mail...
+        // ...and a null routed_tab falls back to Important for human mail...
         c.execute(
             "UPDATE threads SET routed_tab = NULL WHERE id = ?1",
             params![human_thread],
@@ -819,33 +788,17 @@ mod tests {
         .unwrap();
         assert_eq!(
             resolve_tab(&c, human_thread).unwrap(),
-            Some(RoutedTab::Resolved("important".to_owned()))
+            Some("important".to_owned())
         );
 
         // ...and Other for all-automated mail.
         let (auto_thread, _) = testutil::seed_message(&c, "news@test.dev", "Digest", true);
         assert_eq!(
             resolve_tab(&c, auto_thread).unwrap(),
-            Some(RoutedTab::Resolved("other".to_owned()))
+            Some("other".to_owned())
         );
 
         assert_eq!(resolve_tab(&c, 9999).unwrap(), None);
-    }
-
-    #[test]
-    fn defer_pushes_out_pending_dispatch_only() {
-        let c = testutil::conn();
-        testutil::seed_account(&c);
-        let (_, message_id) = testutil::seed_message(&c, "a@test.dev", "One", false);
-        let id = enqueue_at(&c, message_id, false, 10).unwrap();
-
-        assert!(defer(&c, id, 500).unwrap());
-        assert!(list_due(&c, 499, 10).unwrap().is_empty());
-        assert_eq!(list_due(&c, 500, 10).unwrap()[0].attempts, 0);
-
-        // A claimed (in-flight) row is never rewound by defer.
-        assert!(try_claim(&c, id, 500).unwrap());
-        assert!(!defer(&c, id, 900).unwrap());
     }
 
     #[test]
@@ -914,23 +867,15 @@ mod tests {
         )
         .unwrap();
         let (_, bulk) = testutil::seed_message(&c, "news@test.dev", "Digest", true);
-        let (routing_thread, routing) =
-            testutil::seed_message(&c, "dave@test.dev", "Routing", false);
-        c.execute(
-            "UPDATE threads SET routed_tab = 'pending' WHERE id = ?1",
-            params![routing_thread],
-        )
-        .unwrap();
         let (_, old) = testutil::seed_message(&c, "erin@test.dev", "Old", false);
 
         let fresh_id = enqueue_at(&c, fresh, true, now - 1_000).unwrap();
-        let [read_id, trashed_id, snoozed_id, bulk_id, routing_id] =
-            [read, trashed, snoozed, bulk, routing]
-                .map(|id| enqueue_at(&c, id, false, now - 1_000).unwrap());
+        let [read_id, trashed_id, snoozed_id, bulk_id] = [read, trashed, snoozed, bulk]
+            .map(|id| enqueue_at(&c, id, false, now - 1_000).unwrap());
         let old_id = enqueue_at(&c, old, true, now - CHIME_RECENT_MS).unwrap();
 
         let settled = settle_due(&c, &settings, now, 10).unwrap();
-        assert_eq!(settled.read, 7);
+        assert_eq!(settled.read, 6);
         assert_eq!(
             settled.claimed,
             vec![(
@@ -958,30 +903,7 @@ mod tests {
             Some("outside notification scope")
         );
         assert_eq!(suppression(&c, old_id).as_deref(), Some("no longer new"));
-
-        // A pending AI route waits without using up a delivery attempt...
-        let waiting = get(&c, routing_id).unwrap().unwrap();
-        assert_eq!(waiting.state, "pending");
-        assert_eq!(waiting.attempts, 0);
-        assert_eq!(next_due_at(&c, now).unwrap(), Some(now + ROUTE_WAIT_MS));
-        assert!(
-            settle_due(&c, &settings, now, 10)
-                .unwrap()
-                .claimed
-                .is_empty()
-        );
-
-        // ...and goes out once the route resolves.
-        c.execute(
-            "UPDATE threads SET routed_tab = 'important' WHERE id = ?1",
-            params![routing_thread],
-        )
-        .unwrap();
-        let later = settle_due(&c, &settings, now + ROUTE_WAIT_MS, 10).unwrap();
-        assert_eq!(later.claimed.len(), 1);
-        assert_eq!(later.claimed[0].0, routing_id);
-        assert!(!later.claimed[0].1.sound);
-        assert_eq!(next_due_at(&c, now + ROUTE_WAIT_MS).unwrap(), None);
+        assert_eq!(next_due_at(&c, now).unwrap(), None);
     }
 
     #[test]

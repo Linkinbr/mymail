@@ -139,13 +139,13 @@ pub enum CoreEvent {
         account_id: i64,
     },
     /// Settings changed outside the settings screens, such as by another
-    /// device through Flectar Mail Sync.
+    /// device through Sync.
     SettingsChanged,
     /// Accounts were added or changed outside the account screens, such as
-    /// by another device through Flectar Mail Sync. Sync never removes one.
+    /// by another device through Sync. Sync never removes one.
     AccountsChanged,
     /// Another device blocked a sender, or stopped blocking one, through
-    /// Flectar Mail Sync.
+    /// Sync.
     BlockedSendersChanged,
     /// SQLite called one of the stores' files damaged. It comes once for a
     /// store while the app runs, and [`crate::Core::damaged_stores`] lists
@@ -153,14 +153,8 @@ pub enum CoreEvent {
     StoreDamaged {
         store: crate::db::StoreKind,
     },
-    /// Where Flectar Mail Sync stands on this device.
+    /// Where sync between the user's devices stands on this one.
     DeviceSync(Box<crate::device_sync::DeviceSyncStatus>),
-    /// Progress of adding a device to Flectar Mail Sync, in the pairing the call
-    /// that started it returned.
-    DeviceSyncPairing {
-        pairing: u64,
-        event: crate::device_sync::PairingEvent,
-    },
 }
 
 /// Events the bus keeps for subscribers that fall behind. The channel
