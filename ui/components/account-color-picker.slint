@@ -130,7 +130,7 @@ export component AccountColorPicker inherits Rectangle {
                             color: AppTheme.title;
                             font-size: TypeScale.heading;
                             font-weight: 700;
-                            overflow: elide;
+                            wrap: word-wrap;
                         }
                         Text {
                             text: root.account.name == root.account.email ? root.account.email
