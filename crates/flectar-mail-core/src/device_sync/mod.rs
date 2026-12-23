@@ -722,7 +722,9 @@ impl Core {
             let same = vault
                 .as_ref()
                 .is_some_and(|(vault, _)| vault.vault() == Some(link.keys.vault));
-            if !same {
+            // In the same account the data is deleted, which the next run
+            // finds and tells.
+            if !same && google.account != link.google.account {
                 return Err(CoreError::Other(format!(
                     "the Google Drive of {} doesn't hold this device's sync data; sign in to {}",
                     google.account, link.google.account

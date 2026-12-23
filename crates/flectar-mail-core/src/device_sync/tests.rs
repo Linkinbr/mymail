@@ -673,6 +673,28 @@ async fn deleting_sync_stops_every_device_and_leaves_their_data() {
 }
 
 #[tokio::test]
+async fn signing_in_again_after_sync_was_deleted_tells_of_it() {
+    let drive = Drive::start().await;
+    let laptop = Device::new(&drive, "Laptop").await;
+    laptop.join().await;
+    let desktop = Device::new(&drive, "Desktop").await;
+    desktop.join().await;
+    laptop.core.device_sync_delete_everywhere().await.unwrap();
+    {
+        let mut state = lock(&drive.state);
+        state.access_tokens.clear();
+        state.refresh_tokens.clear();
+    }
+    assert!(!desktop.core.device_sync_run().await.unwrap());
+    assert_eq!(desktop.state().await, DeviceSyncState::SignInNeeded);
+
+    assert_eq!(desktop.connect().await, SyncSetup::Resumed);
+    assert!(!desktop.core.device_sync_run().await.unwrap());
+    assert_eq!(desktop.state().await, DeviceSyncState::Deleted);
+    assert_eq!(desktop.connect().await, SyncSetup::ChoosePassword);
+}
+
+#[tokio::test]
 async fn the_password_changes_and_a_lost_one_starts_over() {
     let drive = Drive::start().await;
     let laptop = Device::new(&drive, "Laptop").await;
@@ -735,9 +757,11 @@ async fn a_sign_in_google_ends_waits_for_the_user() {
 
     // Another account's Drive isn't this device's.
     let other = Drive::start().await;
+    let mut someone_else = other.sign_in();
+    someone_else.account = "someone.else@example.com".into();
     let error = laptop
         .core
-        .device_sync_signed_in(other.sign_in())
+        .device_sync_signed_in(someone_else)
         .await
         .unwrap_err();
     assert!(error.to_string().contains("doesn't hold"), "{error}");

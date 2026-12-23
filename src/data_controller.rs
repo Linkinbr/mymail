@@ -1884,7 +1884,7 @@ mod tests {
         for name in [
             "flectar-mail.db",
             "flectar-calendar.db-wal",
-            "flectar-files.db-shm",
+            "flectar-calendar.db-shm",
             "flectar-mail.db-journal",
         ] {
             assert_eq!(
@@ -1894,7 +1894,7 @@ mod tests {
         }
         for name in [
             "flectar-mail.db.backup",
-            "flectar-files.db-old",
+            "flectar-calendar.db-old",
             "other/flectar-mail.db",
         ] {
             assert_eq!(
