@@ -21,8 +21,8 @@ use winit::raw_window_handle::{
 /// Where launchers put the token: Wayland, then X11 startup notification.
 const TOKEN_VARIABLES: [&str; 2] = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"];
 
-/// The token this process was launched with, and the variable it came in.
-static LAUNCH_TOKEN: OnceLock<Option<(&'static str, String)>> = OnceLock::new();
+/// The token this process was launched with.
+static LAUNCH_TOKEN: OnceLock<Option<String>> = OnceLock::new();
 
 /// Keep the launcher's token and remove it from the environment, as the
 /// xdg-activation and startup-notification specifications ask: a browser or
@@ -34,10 +34,7 @@ static LAUNCH_TOKEN: OnceLock<Option<(&'static str, String)>> = OnceLock::new();
 /// Changes the environment: no other thread may be running.
 pub(crate) unsafe fn take_launch_token() {
     let token = TOKEN_VARIABLES.into_iter().find_map(|name| {
-        std::env::var(name)
-            .ok()
-            .filter(|token| !token.is_empty())
-            .map(|token| (name, token))
+        std::env::var(name).ok().filter(|token| !token.is_empty())
     });
     for name in TOKEN_VARIABLES {
         // SAFETY: the caller guarantees no other thread is running.
@@ -48,12 +45,6 @@ pub(crate) unsafe fn take_launch_token() {
 
 /// The token this process was launched with, if any.
 pub(crate) fn launch_token() -> Option<String> {
-    Some(LAUNCH_TOKEN.get()?.as_ref()?.1.clone())
-}
-
-/// The launch token as the environment variable it arrived in, for a process
-/// that replaces this one.
-pub(crate) fn launch_token_variable() -> Option<(&'static str, String)> {
     LAUNCH_TOKEN.get()?.clone()
 }
 

@@ -791,12 +791,12 @@ impl CoreMailSource {
             PageRead::Refresh { open } => (false, false, open),
         };
         let revision = self.account_revision();
-        let mut accounts = self
+        let accounts = self
             .core
             .list_accounts()
             .await
             .map_err(|error| error.to_string())?;
-        let mut folders = self
+        let folders = self
             .core
             .list_shown_folders(None)
             .await
@@ -825,17 +825,11 @@ impl CoreMailSource {
     /// server too, part of one as ordinary read actions. The list is the one
     /// [`Self::load_page`] shows for the scope.
     pub async fn mark_all_read(&self, scope: Scope) -> Result<(), String> {
-        let mut accounts = self
-            .core
-            .list_accounts()
-            .await
-            .map_err(|error| error.to_string())?;
-        let mut folders = self
+        let folders = self
             .core
             .list_shown_folders(None)
             .await
             .map_err(|error| error.to_string())?;
-        let local_mail = self.load_local_mail_account().await?;
         let labels = self
             .core
             .list_labels()
@@ -906,12 +900,12 @@ impl CoreMailSource {
     /// list rendering.
     pub async fn load_mail_metadata(&self, scope: Scope) -> Result<MailMetadata, String> {
         let revision = self.account_revision();
-        let mut accounts = self
+        let accounts = self
             .core
             .list_accounts()
             .await
             .map_err(|error| error.to_string())?;
-        let mut folders = self
+        let folders = self
             .core
             .list_shown_folders(None)
             .await

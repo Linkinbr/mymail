@@ -27,7 +27,6 @@ use crate::error::{CoreError, Result};
 use crate::events::NewEventInfo;
 use crate::graph::{self, ReminderSignal};
 use crate::models::{Calendar, now_ms};
-use crate::net::proxy::Owner;
 
 /// Delta windows are fixed at first sync: 90 days back, ~13 months ahead.
 /// Events outside the window arrive when the token eventually expires (410)
@@ -47,8 +46,7 @@ pub async fn sync_connection(
     connection_id: i64,
     pushes: &[PendingPush],
 ) -> Result<Synced> {
-    let owner = Owner::Account(account_id);
-    let (pushed, push_error) = push_routed(db, owner, token, pushes).await?;
+    let (pushed, push_error) = push_routed(db, token, pushes).await?;
 
     let calendars = db
         .read(move |conn| repo::caldav::connection_calendars(conn, connection_id))
@@ -82,14 +80,13 @@ pub async fn sync_connection(
 /// the row.
 async fn push_routed(
     db: &Db,
-    owner: Owner,
     token: &str,
     pushes: &[PendingPush],
 ) -> Result<(bool, Option<String>)> {
     let mut any = false;
     let mut error = None;
     for push in pushes {
-        match push_row(db, owner, token, push).await {
+        match push_row(db, token, push).await {
             Ok(()) => any = true,
             Err(error @ (CoreError::NeedsReauth | CoreError::Offline)) => return Err(error),
             Err(e) => {
@@ -106,12 +103,12 @@ async fn push_routed(
     Ok((any, error))
 }
 
-async fn push_row(db: &Db, owner: Owner, token: &str, push: &PendingPush) -> Result<()> {
+async fn push_row(db: &Db, token: &str, push: &PendingPush) -> Result<()> {
     let row = &push.row;
     let event_id = row.event.id;
     if row.deleted {
         if let Some(href) = &row.caldav_href {
-            graph::delete_calendar_event(owner, token, href).await?;
+            graph::delete_calendar_event(token, href).await?;
         }
         let href = row.caldav_href.clone();
         let calendar_id = push.calendar.id;
@@ -133,7 +130,7 @@ async fn push_row(db: &Db, owner: Owner, token: &str, push: &PendingPush) -> Res
             if !row.edited.is_empty() {
                 let mut ev = graph_event(&row.event, row.edited);
                 editor_fields(&mut ev, row, row.edited)?;
-                graph::update_calendar_event(owner, token, href, &ev).await?;
+                graph::update_calendar_event(token, href, &ev).await?;
             }
             href.clone()
         }
@@ -145,8 +142,7 @@ async fn push_row(db: &Db, owner: Owner, token: &str, push: &PendingPush) -> Res
             ev.body = ev.body.filter(|body| !body.is_empty());
             // Outlook keeps one reminder.
             ev.reminder = Some(push.reminders.first().copied());
-            let id =
-                graph::create_calendar_event(owner, token, Some(&push.calendar.url), &ev).await?;
+            let id = graph::create_calendar_event(token, Some(&push.calendar.url), &ev).await?;
             if id.is_empty() {
                 return Err(CoreError::Other("graph create returned no event id".into()));
             }
@@ -368,7 +364,7 @@ async fn sync_calendar(
                 "graph delta repeated a pagination link".into(),
             ));
         }
-        let Some(page) = graph::delta_page(Owner::Account(account_id), token, &url).await? else {
+        let Some(page) = graph::delta_page(token, &url).await? else {
             // 410 Gone: the delta token expired, re-anchor the window once.
             if restarted {
                 return Err(CoreError::CalDav("graph delta restarted twice".into()));
@@ -570,7 +566,6 @@ pub(crate) async fn change_occurrence(
                 .map(Option::flatten)
         })
         .await?;
-    let owner = Owner::Account(account_id);
     let target = match instance.as_ref().and_then(|row| row.caldav_href.clone()) {
         Some(id) => id,
         None => {
@@ -579,15 +574,8 @@ pub(crate) async fn change_occurrence(
                 .as_deref()
                 .and_then(|raw| crate::calendar::occurrence_start(raw, original))
                 .unwrap_or(original);
-            let id = graph::occurrence_id(
-                owner,
-                token,
-                series,
-                original,
-                moved_to,
-                master.event.all_day,
-            )
-            .await?;
+            let id = graph::occurrence_id(token, series, original, moved_to, master.event.all_day)
+                .await?;
             match id {
                 Some(id) => id,
                 None => {
@@ -627,7 +615,7 @@ pub(crate) async fn change_occurrence(
         }
     };
     let Some(change) = &queued.change else {
-        graph::delete_calendar_event(owner, token, &target).await?;
+        graph::delete_calendar_event(token, &target).await?;
         if let Some(calendar) = master.event.calendar_id {
             db.write(move |conn| repo::calendar::delete_by_href(conn, calendar, &target))
                 .await?;
@@ -699,7 +687,7 @@ pub(crate) async fn change_occurrence(
     if !fields.is_empty() {
         let mut event = graph_event(&row.event, fields);
         editor_fields_at(&mut event, &row, fields, Some(original))?;
-        graph::update_calendar_event(owner, token, &target, &event).await?;
+        graph::update_calendar_event(token, &target, &event).await?;
         // The action will leave the queue now. Keep its confirmed values in
         // the materialized instance until the next delta arrives, otherwise
         // dropping the pending overlay would briefly undo the user's edit.
@@ -892,7 +880,6 @@ const SLACK_MS: i64 = 60_000;
 pub async fn tell_reminder(
     db: &Db,
     token: &str,
-    account_id: i64,
     row: &SyncRow,
     calendar: &Calendar,
     ack: &QueuedAcknowledgement,
@@ -905,8 +892,7 @@ pub async fn tell_reminder(
     if ack.until.is_some_and(|until| until <= now) {
         return Ok(());
     }
-    let owner = Owner::Account(account_id);
-    if !owns(owner, token, calendar.id, &calendar.url, owned).await? {
+    if !owns(token, calendar.id, &calendar.url, owned).await? {
         return Ok(());
     }
     let (event_id, occurrence) = (ack.event_id, ack.occurrence);
@@ -921,24 +907,24 @@ pub async fn tell_reminder(
         .await?;
     let over = state.is_none_or(|state| state.ends_at <= now);
     let told = match (series, ack.until) {
-        (None, None) => graph::dismiss_reminder(owner, token, href).await,
+        (None, None) => graph::dismiss_reminder(token, href).await,
         (None, Some(_)) if over => Ok(false),
-        (None, Some(until)) => match graph::reminder_signal(owner, token, href).await {
-            Ok(ReminderSignal::At(_)) => graph::snooze_reminder(owner, token, href, until).await,
+        (None, Some(until)) => match graph::reminder_signal(token, href).await {
+            Ok(ReminderSignal::At(_)) => graph::snooze_reminder(token, href, until).await,
             other => other.map(|_| false),
         },
         // Which occurrence Outlook reminds of goes by the time it keeps,
         // which is of another zone for an all-day event (MS-OXOCAL
         // 3.1.5.5), and nothing is left to remind of once it ended.
         (Some(_), _) if row.event.all_day || over => Ok(false),
-        (Some(series), until) => match graph::reminder_signal(owner, token, &series).await {
+        (Some(series), until) => match graph::reminder_signal(token, &series).await {
             Ok(signal) if reminds_now(signal, next, now) => match until {
-                None => graph::dismiss_reminder(owner, token, &series).await,
+                None => graph::dismiss_reminder(token, &series).await,
                 // No later than the next occurrence's reminder (MS-OXORMDR
                 // 3.1.4.7.2).
                 Some(until) => {
                     let until = next.map_or(until, |next| until.min(next));
-                    graph::snooze_reminder(owner, token, &series, until).await
+                    graph::snooze_reminder(token, &series, until).await
                 }
             },
             other => other.map(|_| false),
@@ -968,22 +954,13 @@ pub async fn follow_reminders(
     let reminders = db
         .read(move |conn| repo::event_reminders::outlook_reminders(conn, account_id, now))
         .await?;
-    let owner = Owner::Account(account_id);
     let mut signals: HashMap<String, ReminderSignal> = HashMap::new();
     let mut follow = Vec::new();
     for reminder in reminders {
         let Some(&(_, token)) = tokens.iter().find(|(id, _)| *id == reminder.connection_id) else {
             continue;
         };
-        if !owns(
-            owner,
-            token,
-            reminder.calendar_id,
-            &reminder.calendar,
-            owned,
-        )
-        .await?
-        {
+        if !owns(token, reminder.calendar_id, &reminder.calendar, owned).await? {
             continue;
         }
         // A series' reminder is its master's.
@@ -991,7 +968,7 @@ pub async fn follow_reminders(
         let signal = match signals.get(target) {
             Some(&signal) => signal,
             None => {
-                let signal = match graph::reminder_signal(owner, token, target).await {
+                let signal = match graph::reminder_signal(token, target).await {
                     Ok(signal) => signal,
                     Err(error @ (CoreError::Offline | CoreError::RateLimited { .. })) => {
                         return Err(error);
@@ -1030,7 +1007,6 @@ pub async fn follow_reminders(
 /// [`graph::owns_calendar`]), asked once a cycle. One Graph won't say of
 /// isn't.
 async fn owns(
-    owner: Owner,
     token: &str,
     calendar_id: i64,
     url: &str,
@@ -1039,7 +1015,7 @@ async fn owns(
     if let Some(&known) = owned.get(&calendar_id) {
         return Ok(known);
     }
-    let mine = match graph::owns_calendar(owner, token, url).await {
+    let mine = match graph::owns_calendar(token, url).await {
         Ok(mine) => mine,
         Err(error @ (CoreError::Offline | CoreError::RateLimited { .. })) => return Err(error),
         Err(error) => {

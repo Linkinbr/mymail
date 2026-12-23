@@ -18,7 +18,6 @@ use crate::models::{
     Provider, RuleAction, RuleCondition, RuleField, RuleHere, RuleHereWhy, RuleOp, ServerRules,
     roles,
 };
-use crate::net::proxy::Owner;
 use crate::sync::engine::SyncCtx;
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::{Client, RequestBuilder, StatusCode};
@@ -451,12 +450,12 @@ impl Graph {
                 &crate::oauth::providers::MS_RULES_SCOPES.join(" "),
             )
             .await?;
-        Self::new(Owner::Account(account_id), GRAPH, token)
+        Self::new(GRAPH, token)
     }
 
-    /// Graph at `base`, through the proxy of `owner`.
-    pub(super) fn new(owner: Owner, base: &str, token: String) -> Result<Self> {
-        let http = crate::net::proxy::http_builder(owner)
+    /// Graph at `base`.
+    pub(super) fn new(base: &str, token: String) -> Result<Self> {
+        let http = crate::net::tls::client_builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
             .redirect(reqwest::redirect::Policy::none())

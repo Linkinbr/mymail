@@ -124,8 +124,7 @@ impl Core {
             },
         };
 
-        // The shared mailbox is on its Outlook account's servers, and takes
-        // its proxy too: its connections sign in as that account.
+        // The shared mailbox is on its Outlook account's servers.
         let mut connection = MailConnectionSettings {
             smtp_username: None,
             ..owner.settings.connection.clone()
@@ -150,13 +149,7 @@ impl Core {
             smtp_port: owner.smtp_port,
             settings: AccountSettings::new(connection),
         };
-        // It's opened the way it will connect once added: a mailbox that
-        // moves keeps its own proxy, and a new one takes the account's.
-        let route = match &moving {
-            Some(moved) => moved.proxy_owner(),
-            None => owner.proxy_owner(),
-        };
-        if let Err(refusal) = self.open_shared_mailbox(&owner, &mailbox, route).await? {
+        if let Err(refusal) = self.open_shared_mailbox(&owner, &mailbox).await? {
             return Ok(Err(refusal));
         }
 
@@ -171,9 +164,7 @@ impl Core {
                 id
             }
             None => {
-                let proxy = mailbox.settings.connection.proxy.clone();
-                let id = self
-                    .db
+                self.db
                     .write(move |conn| {
                         repo::accounts::insert(
                             conn,
@@ -196,10 +187,7 @@ impl Core {
                             &mailbox.settings,
                         )
                     })
-                    .await?;
-                // Before its first connection, with the proxy's password.
-                self.copy_account_proxy(owner.id, id, &proxy).await;
-                id
+                    .await?
             }
         };
         // Signed in already, as its Outlook account is: it starts at once.
@@ -213,15 +201,14 @@ impl Core {
         Ok(Ok(account))
     }
 
-    /// Sign in to `mailbox` with `owner`'s token and open its Inbox through
-    /// the proxy of `route`, as its sync will. A refused sign-in tries once
+    /// Sign in to `mailbox` with `owner`'s token and open its Inbox as
+    /// its sync will. A refused sign-in tries once
     /// more with a fresh token, as sync does, so a refusal after it is about
     /// the mailbox.
     async fn open_shared_mailbox(
         &self,
         owner: &AccountConfig,
         mailbox: &AccountConfig,
-        route: crate::net::proxy::Owner,
     ) -> Result<std::result::Result<(), SharedMailboxRefusal>> {
         use SharedMailboxRefusal as Refusal;
         let mut refreshed = false;
@@ -233,8 +220,7 @@ impl Core {
                 }
                 Err(error) => return Err(error),
             };
-            let signed_in = imap::connect_as(
-                route,
+            let signed_in = imap::connect_with_settings(
                 &mailbox.incoming_host,
                 mailbox.incoming_port,
                 imap::ImapCredentials::XOAuth2 {
@@ -543,67 +529,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(accounts.len(), 2);
-    }
-
-    /// Its connections sign in as the Outlook account, so they go through
-    /// that account's proxy, password and all.
-    #[tokio::test]
-    async fn a_shared_mailbox_takes_its_outlook_accounts_proxy() {
-        use crate::net::proxy::{self, AccountOverride, AccountProxy, ManualProxy, ProxyKind};
-        // The proxy in force is the process's (`proxy::test_turns`).
-        let _turn = proxy::test_turns::take();
-        let directory = tempfile::tempdir().unwrap();
-        let (port, _sign_in) = exchange(Exchange::Opens).await;
-        let (core, owner) = outlook(&directory, port).await;
-        // The account's saved proxy, loaded as when the app starts, which
-        // leaves the stand-in Exchange's one connection to the mailbox. It
-        // skips every server, so the stand-in answers directly.
-        let own = AccountProxy::Own(ManualProxy {
-            kind: ProxyKind::Http,
-            host: "proxy.example".into(),
-            port: 3128,
-            user: "megan".into(),
-            bypass: "*".into(),
-        });
-        let mut settings = core
-            .db
-            .read(move |conn| repo::accounts::get_config(conn, owner))
-            .await
-            .unwrap()
-            .unwrap()
-            .settings;
-        settings.connection.proxy = own.clone();
-        core.db
-            .write(move |conn| repo::accounts::set_settings(conn, owner, &settings))
-            .await
-            .unwrap();
-        credentials::store_async(
-            core.credentials.clone(),
-            owner,
-            Slot::ProxyPassword,
-            "s3cret".into(),
-        )
-        .await
-        .unwrap();
-        core.load_proxy_settings().await.unwrap();
-
-        let id = core
-            .add_microsoft_shared_mailbox(owner, "sales@contoso.test")
-            .await
-            .unwrap()
-            .unwrap()
-            .id;
-        let chosen = core.account_network(id).await.unwrap();
-        assert_eq!(chosen.proxy, own);
-        assert!(chosen.password_saved);
-        assert!(matches!(
-            proxy::account_in_force(id),
-            Some(AccountOverride::Own(own))
-                if own.server.credentials.as_ref().is_some_and(|c| c.password == "s3cret")
-        ));
-        for account in [owner, id] {
-            proxy::set_account(account, None);
-        }
     }
 
     fn shared(owner: Option<&str>) -> AccountConfig {

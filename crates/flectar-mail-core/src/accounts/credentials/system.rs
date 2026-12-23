@@ -482,7 +482,6 @@ fn system_delete_all(service: &str, account_id: i64) -> Result<()> {
         Slot::AccountCaldavPassword,
         Slot::CarddavPassword,
         Slot::DeviceSync,
-        Slot::ProxyPassword,
         Slot::SmtpPassword,
     ] {
         system_delete(service, account_id, slot)?;

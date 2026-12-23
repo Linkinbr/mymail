@@ -547,7 +547,7 @@ fn render(windows: &Windows, reader: &WindowReader) {
     );
     reminder.set_open_due(shown.reply_reminder_due);
     reminder.set_can_remind(sent_here);
-    if let Err(error) = apply_email(&host, shown, &reader.renderer, false, allow_remote) {
+    if let Err(error) = apply_email(&host, shown, &reader.renderer, allow_remote) {
         app.set_render_status(UiMessage::detail("Could not show the message: {}", error));
     }
 }
@@ -739,7 +739,7 @@ fn connect(windows: &Rc<Windows>, app: &AppWindow, reader: &Rc<WindowReader>) {
     email.on_ensure_body(move |message_id| ensure_body(id, message_id));
     email.on_retry_images(move || show_again(id));
 
-    register_renderer_input_callbacks(&host, &reader.renderer, false, windows.opener.clone());
+    register_renderer_input_callbacks(&host, &reader.renderer, windows.opener.clone());
     crate::invitation::attach(&host);
     crate::read_receipts::attach(&host);
     crate::translation::attach(&host);

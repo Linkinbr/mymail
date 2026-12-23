@@ -6694,12 +6694,7 @@ async fn real_server_contacts_switch_from_carddav_without_copies() {
 
     // The account's contacts sync over CardDAV, set up as the CardDAV
     // settings do it.
-    let dav = HttpTransport::new(
-        crate::net::proxy::Owner::Account(1),
-        DavAuth::Basic(user.clone(), password),
-        &url,
-    )
-    .unwrap();
+    let dav = HttpTransport::new(DavAuth::Basic(user.clone(), password), &url).unwrap();
     let found = crate::carddav::discovery::discover(&dav, &url)
         .await
         .unwrap();

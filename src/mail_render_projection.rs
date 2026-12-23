@@ -132,7 +132,6 @@ pub(super) fn clear_reader_projection(host: &ReaderRef) {
     reminder.set_open_due(false);
     reminder.set_can_remind(false);
     host.colors().set_original(false);
-    host.preferences().invoke_close_reader();
     host.unsubscribe().set_available(false);
     let block = host.block_sender();
     block.set_available(false);
@@ -274,7 +273,6 @@ pub(super) fn apply_email(
     };
     if !same_message {
         host.colors().set_original(false);
-        host.preferences().invoke_close_reader();
         reader.set_auto_fit(true);
         email_renderer.borrow_mut().set_auto_fit(true);
         reader.set_message_id(email.id);
@@ -399,23 +397,6 @@ pub(super) fn apply_email(
     ui.set_selected_plain_text(plain_text.into());
     update_email_selection(host, email_renderer);
     apply_cpu_frame(host, rendered);
-    return Ok(());
-
-    let links = prepared.links.clone();
-    email_renderer.borrow_mut().set_email(prepared);
-    email_renderer.borrow_mut().restore_selection(bookmark);
-    email_renderer.borrow_mut().loaded_key = Some(key);
-    email_renderer
-        .borrow_mut()
-        .set_visible_region(-scroll, ui.get_email_viewport_height());
-    ui.set_email_tiles(ModelRc::new(VecModel::default()));
-    ui.set_email_links(ModelRc::new(VecModel::from(
-        links.into_iter().map(slint_email_link).collect::<Vec<_>>(),
-    )));
-    ui.set_selected_plain_text(plain_text.into());
-    update_email_selection(host, email_renderer);
-    host.app()
-        .set_render_status(UiMessage::plain("Message ready."));
     Ok(())
 }
 

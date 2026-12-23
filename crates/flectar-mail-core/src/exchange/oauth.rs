@@ -18,7 +18,7 @@
 
 use super::{Client, auth};
 use crate::error::{CoreError, Result};
-use crate::net::proxy::{Owner, SharedClient};
+use crate::net::http::SharedClient;
 use crate::oauth::redirect::{OAUTH_REDIRECT_TIMEOUT, OAuthRedirectBrokerHandle};
 use crate::oauth::tokens::{
     TokenIssuer, is_secure_url, post_form, token_response_error, validate_token_fields,
@@ -117,9 +117,8 @@ impl super::Tokens for SignInToken {
     }
 }
 
-/// Find where the users of `client`'s server sign in. `owner`'s proxy
-/// reaches AD FS.
-pub async fn find_issuer(client: &Client, owner: Owner) -> Result<Issuer> {
+/// Find where the users of `client`'s server sign in.
+pub async fn find_issuer(client: &Client) -> Result<Issuer> {
     let server = &client.server.authority;
     let offered = client.oauth_challenges().await?;
     let page = auth::offered(&offered, "Bearer")
@@ -130,7 +129,7 @@ pub async fn find_issuer(client: &Client, owner: Owner) -> Result<Issuer> {
             ))
         })?;
     let authority = adfs_authority(page, server)?;
-    let (authorization_endpoint, token_endpoint) = discover(&authority, owner).await?;
+    let (authorization_endpoint, token_endpoint) = discover(&authority).await?;
     Ok(Issuer {
         authorization_endpoint,
         token_endpoint,
@@ -139,12 +138,11 @@ pub async fn find_issuer(client: &Client, owner: Owner) -> Result<Issuer> {
 }
 
 /// Sign in in the browser, which `open_url` opens, and come back to the
-/// first of `ports` that's free. `owner`'s proxy reaches AD FS.
+/// first of `ports` that's free.
 pub async fn sign_in(
     issuer: &Issuer,
     ports: &[u16],
     redirects: &OAuthRedirectBrokerHandle,
-    owner: Owner,
     open_url: impl FnOnce(String) -> std::result::Result<(), String> + Send,
 ) -> Result<Granted> {
     let verifier = crate::oauth::flow::random_string(64);
@@ -168,7 +166,7 @@ pub async fn sign_in(
         ("resource", issuer.resource.as_str()),
     ]
     .map(|(name, value)| (name.to_owned(), value.to_owned()));
-    let body = post_form(owner, issuer.token_endpoint.as_str(), &form).await?;
+    let body = post_form(issuer.token_endpoint.as_str(), &form).await?;
     granted(&body)
 }
 
@@ -235,7 +233,7 @@ fn adfs_authority(page: &str, server: &str) -> Result<Url> {
 
 /// The authorization and token endpoints AD FS at `authority` lists in its
 /// discovery document, which must be on the same server.
-async fn discover(authority: &Url, owner: Owner) -> Result<(Url, Url)> {
+async fn discover(authority: &Url) -> Result<(Url, Url)> {
     #[derive(serde::Deserialize)]
     struct Document {
         authorization_endpoint: String,
@@ -246,14 +244,14 @@ async fn discover(authority: &Url, owner: Owner) -> Result<(Url, Url)> {
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(30))
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(crate::net::proxy::USER_AGENT)
+            .user_agent(crate::net::http::USER_AGENT)
     });
     let host = authority.host_str().unwrap_or_default();
     let url = authority
         .join(".well-known/openid-configuration")
         .map_err(|_| CoreError::Exchange(format!("{host} has no sign-in settings")))?;
     let http = HTTP
-        .get(owner)
+        .get()
         .map_err(|error| CoreError::Network(format!("couldn't set up a connection: {error}")))?;
     let response = http
         .get(url)

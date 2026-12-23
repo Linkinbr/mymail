@@ -156,8 +156,7 @@ export component FolderDialog inherits Rectangle {
                 width: parent.width - 44px;
                 text <=> root.name;
                 enabled: root.mode != "delete";
-                // What the empty field is for, as the Files view's New folder
-                // says it, now that a location can come before it.
+                // What the empty field is for, as a location can come before it.
                 placeholder-text: @tr("Name");
                 input-label: @tr("Name");
                 accepted(value) => {

@@ -10,7 +10,8 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{
     AlertDescription, CertificateError, DigitallySignedStruct, PeerIncompatible, SignatureScheme,
 };
-use std::sync::{Arc, LazyLock};
+use std::net::SocketAddr;
+use std::sync::{Arc, LazyLock, OnceLock};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -248,9 +249,19 @@ pub(crate) fn http_config() -> rustls::ClientConfig {
     config
 }
 
+static STAND_IN: OnceLock<(&str, SocketAddr)> = OnceLock::new();
+
+/// Take HTTP requests for `host` to the server a test runs at `address`.
+#[doc(hidden)]
+pub fn stand_in_for_tests(host: &'static str, address: SocketAddr) {
+    STAND_IN.set((host, address)).expect("one stand-in server");
+}
+
 /// The start of every HTTP client of the app: reqwest's builder with these
-/// certificate checks (`http_config`). On Android only these checks work,
-/// so clippy.toml rejects reqwest's own constructors everywhere else.
+/// certificate checks (`http_config`) and straight connections, whatever
+/// proxy the environment or the system names, as mail connections make them.
+/// On Android only these checks work, so clippy.toml rejects reqwest's own
+/// constructors everywhere else.
 ///
 /// Responses come as servers send them. Only a client that asks for gzip,
 /// such as the Gmail API's, gets compressed ones, because reqwest asks for
@@ -259,9 +270,14 @@ pub(crate) fn http_config() -> rustls::ClientConfig {
 /// and a decoded response loses its Content-Length.
 #[allow(clippy::disallowed_methods)]
 pub fn client_builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .tls_backend_preconfigured(http_config())
-        .no_gzip()
+        .no_proxy()
+        .no_gzip();
+    match STAND_IN.get() {
+        Some((host, address)) => builder.resolve(host, *address),
+        None => builder,
+    }
 }
 
 fn system_config() -> Arc<rustls::ClientConfig> {

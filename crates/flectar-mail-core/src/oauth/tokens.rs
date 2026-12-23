@@ -9,7 +9,7 @@
 use crate::accounts::credentials::{self, CredentialStoreHandle, Slot};
 use crate::error::{CoreError, Result};
 use crate::models::Provider;
-use crate::net::proxy::{Owner, SharedClient};
+use crate::net::http::SharedClient;
 use crate::oauth::providers::for_provider;
 use crate::oauth::redirect::OAuthRedirectBrokerHandle;
 use base64::Engine;
@@ -399,7 +399,7 @@ impl TokenProvider {
             form.push(("client_secret".to_string(), cs));
         }
 
-        let body = post_form(Owner::Account(account_id), cfg.token_url, &form).await?;
+        let body = post_form(cfg.token_url, &form).await?;
         let tok: TokenResponse =
             serde_json::from_str(&body).map_err(|_| refresh_response_error(&body, true))?;
         validate_token_fields(
@@ -458,7 +458,7 @@ impl TokenProvider {
             form.push(("client_secret".to_string(), cs));
         }
 
-        let body = post_form(Owner::Account(account_id), cfg.token_url, &form).await?;
+        let body = post_form(cfg.token_url, &form).await?;
         let tok: TokenResponse =
             serde_json::from_str(&body).map_err(|_| refresh_response_error(&body, false))?;
         validate_token_fields(
@@ -493,7 +493,7 @@ impl TokenProvider {
             ("client_id".to_string(), oauth.client_id.clone()),
             ("resource".to_string(), issuer.resource),
         ];
-        let body = post_form(Owner::Account(account_id), &issuer.token_url, &form).await?;
+        let body = post_form(&issuer.token_url, &form).await?;
         let tok: TokenResponse =
             serde_json::from_str(&body).map_err(|_| refresh_response_error(&body, false))?;
         validate_token_fields(
@@ -647,10 +647,9 @@ mod platform_marker_tests {
 
 /// Bounded OAuth form POST. Gmail's REST provider already brings in reqwest;
 /// using it here gives token exchange robust HTTP framing, connection pooling,
-/// proxy support and a hard deadline instead of waiting forever on a silent
-/// identity endpoint. It goes through the proxy of `owner`: the account whose
-/// token is refreshed, or the app while an account signs in.
-pub async fn post_form(owner: Owner, url: &str, form: &[(String, String)]) -> Result<String> {
+/// and a hard deadline instead of waiting forever on a silent identity
+/// endpoint.
+pub async fn post_form(url: &str, form: &[(String, String)]) -> Result<String> {
     const MAX_OAUTH_RESPONSE_BODY_BYTES: usize = 1024 * 1024;
     static HTTP: SharedClient = SharedClient::new(|builder| {
         builder
@@ -659,7 +658,7 @@ pub async fn post_form(owner: Owner, url: &str, form: &[(String, String)]) -> Re
             .redirect(reqwest::redirect::Policy::none())
             .user_agent(concat!("Flectar-Mail/", env!("CARGO_PKG_VERSION")))
     });
-    let http = HTTP.get(owner).map_err(|error| {
+    let http = HTTP.get().map_err(|error| {
         CoreError::Network(format!("OAuth HTTP client configuration failed: {error}"))
     })?;
     let response = http.post(url).form(form).send().await.map_err(|error| {
@@ -707,7 +706,6 @@ impl RefreshedToken {
 /// Renew a Google sign-in the app keeps apart from the accounts', at
 /// `token_url`. Google keeps the refresh token as it is.
 pub(crate) async fn refresh_google(
-    owner: Owner,
     token_url: &str,
     refresh_token: &str,
     client_id: &str,
@@ -721,7 +719,7 @@ pub(crate) async fn refresh_google(
     if let Some(secret) = client_secret {
         form.push(("client_secret".to_string(), secret.to_owned()));
     }
-    let body = post_form(owner, token_url, &form).await?;
+    let body = post_form(token_url, &form).await?;
     let token: TokenResponse =
         serde_json::from_str(&body).map_err(|_| refresh_response_error(&body, false))?;
     validate_token_fields(&token.access_token, token.expires_in, None)?;

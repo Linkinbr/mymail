@@ -1,11 +1,12 @@
 # A proxy, TLS settings, uncompressed responses, null removals, one crypto library and capability fields for jmap-client
 
-Flectar Mail sends its JMAP requests through its own HTTP client, which goes
-through the proxy chosen in Settings (Mail #250). jmap-client 0.4.2 builds a
-new HTTP client for every request it sends itself and has no way to give them
-a proxy. Flectar Mail relies on it for two requests, the session request when
-an account connects and the event source that pushes new mail, so both would
-connect straight to the server, past the proxy.
+Flectar Mail sends its JMAP requests through its own HTTP client, which
+connects straight to the server, whatever proxy the environment or the system
+names. jmap-client 0.4.2 builds a new HTTP client for every request it sends
+itself, and each would follow those proxies. Flectar Mail relies on it for two
+requests, the session request when an account connects and the event source
+that pushes new mail. The proxy patch lets the app give both a proxy that
+sends every address straight to its server.
 
 Those HTTP clients also check certificates with reqwest's own verifier, while
 every other connection of the app checks them as mail connections do

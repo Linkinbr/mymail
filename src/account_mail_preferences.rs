@@ -445,11 +445,7 @@ pub(super) fn register(
         ui.set_sender_identity_policy("never".into());
         clear_sender_form(&ui);
         ui.invoke_edit_signature(-1);
-        ui.set_fingerprint("".into());
-        ui.set_recipient_keys("".into());
-        ui.set_key_inventory("".into());
         ui.set_status("".into());
-        ui.invoke_close_reader();
         ui.invoke_composer_reset();
     });
     let weak = app.as_weak();

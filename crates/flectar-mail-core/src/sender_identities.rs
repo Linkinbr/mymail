@@ -320,7 +320,7 @@ impl Core {
         &self,
         account: &AccountConfig,
     ) -> Result<Vec<SenderIdentity>> {
-        let http = crate::net::proxy::http_builder(account.proxy_owner())
+        let http = crate::net::tls::client_builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(45))
             .redirect(reqwest::redirect::Policy::none())

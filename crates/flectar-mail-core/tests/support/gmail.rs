@@ -3,10 +3,10 @@
 //! The server answers as Google's reference says Gmail does, and where it says
 //! nothing, as the client can least count on.
 //!
-//! The account reaches Gmail through a proxy of its own, which is that server.
-//! The test process trusts its certificate through SSL_CERT_FILE, which only
-//! Linux and the BSDs honour. The verifier reads it once per process, so a file
-//! that uses this module keeps to one test.
+//! The test process sends Gmail's requests to that server, and trusts its
+//! certificate through SSL_CERT_FILE, which only Linux and the BSDs honour. The
+//! verifier reads it once per process, so a file that uses this module keeps to
+//! one test.
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use flectar_mail_core::Core;
@@ -15,7 +15,7 @@ use flectar_mail_core::accounts::credentials::{
 };
 use flectar_mail_core::config::Paths;
 use flectar_mail_core::models::{View, now_ms};
-use flectar_mail_core::net::proxy;
+use flectar_mail_core::net::tls::stand_in_for_tests;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -313,16 +313,12 @@ async fn read_request(
     Ok((head, String::from_utf8(body).unwrap()))
 }
 
-/// Answer one request that comes through a tunnel, as from an HTTP proxy.
+/// Answer one request.
 async fn serve(
     tcp: TcpStream,
     acceptor: TlsAcceptor,
     gmail: Arc<Mutex<Gmail>>,
 ) -> std::io::Result<()> {
-    let mut tcp = BufReader::new(tcp);
-    read_request(&mut tcp).await?;
-    tcp.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")
-        .await?;
     let mut tls = BufReader::new(acceptor.accept(tcp).await?);
     let (head, body) = read_request(&mut tls).await?;
     let Some((method, rest)) = head.first().and_then(|line| line.split_once(' ')) else {
@@ -388,6 +384,7 @@ pub async fn start_core(dir: &std::path::Path, port: u16) -> Core {
     credentials
         .store(1, Slot::OAuthBundle, &sign_in.to_string())
         .unwrap();
+    stand_in_for_tests("gmail.googleapis.com", ([127, 0, 0, 1], port).into());
     let core = Core::start_mail_ui_with_credentials(Paths::for_tests(dir), Arc::new(credentials))
         .await
         .unwrap();
@@ -405,15 +402,6 @@ pub async fn start_core(dir: &std::path::Path, port: u16) -> Core {
         })
         .await
         .unwrap();
-    let server = proxy::ManualProxy {
-        kind: proxy::ProxyKind::Http,
-        host: "127.0.0.1".into(),
-        port,
-        user: String::new(),
-        bypass: String::new(),
-    };
-    let own = proxy::AccountOverride::Own(proxy::Manual::new(&server, None));
-    proxy::set_account(1, Some(own));
     core.start_accounts_now().await;
     core
 }

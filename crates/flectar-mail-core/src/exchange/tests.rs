@@ -2,8 +2,6 @@
 
 use super::test_server::{CERT, FakeExchange, Reply, SERVER_BUSY, Setup, channel_bindings};
 use super::*;
-use crate::net::proxy::test_proxy::{Kind, TestProxy};
-use crate::net::proxy::{AccountOverride, Manual, ManualProxy, ProxyKind, set_account};
 use std::sync::Arc;
 
 fn credentials() -> Credentials {
@@ -17,7 +15,6 @@ fn endpoint(url: &str) -> Endpoint {
     Endpoint {
         url: url.into(),
         trusted_certificate_pem: CERT.into(),
-        owner: Owner::App,
     }
 }
 
@@ -243,45 +240,6 @@ async fn trusts_a_certificate_imported_for_the_account() {
         .check_sign_in()
         .await
         .unwrap();
-}
-
-#[tokio::test]
-async fn connects_through_the_accounts_http_proxy() {
-    let server = FakeExchange::start(Setup::ntlm()).await;
-    let proxy = TestProxy::start(Kind::Http, server.port, None).await;
-    set_account(
-        9_809,
-        Some(AccountOverride::Own(Manual::new(
-            &ManualProxy {
-                kind: ProxyKind::Http,
-                host: "127.0.0.1".into(),
-                port: proxy.port,
-                user: String::new(),
-                bypass: String::new(),
-            },
-            None,
-        ))),
-    );
-    let client = Client::new(
-        &Endpoint {
-            owner: Owner::Account(9_809),
-            ..endpoint("https://exchange.example.test/EWS/Exchange.asmx")
-        },
-        credentials(),
-    )
-    .unwrap();
-    let error = client.check_sign_in().await.unwrap_err();
-    set_account(9_809, None);
-    // The tunnel reached the fake server, whose certificate names
-    // localhost, and TLS checked it for the Exchange server's name.
-    assert_eq!(proxy.asked(), ["exchange.example.test:443"]);
-    let CoreError::Tls(message) = error else {
-        panic!("{error:?}");
-    };
-    assert!(
-        message.contains("server name shown on its certificate"),
-        "{message}"
-    );
 }
 
 #[tokio::test]

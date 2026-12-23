@@ -1,5 +1,5 @@
-//! One HTTP/1.1 connection to an Exchange server, through the proxy the
-//! account's HTTP requests take and with its certificate checks. NTLM signs
+//! One HTTP/1.1 connection to an Exchange server, with the account's
+//! certificate checks. NTLM signs
 //! in a connection rather than a request, so these connections are the
 //! app's own instead of a shared HTTP client's.
 
@@ -14,7 +14,7 @@ use hyper_util::rt::TokioIo;
 use std::time::Duration;
 use tokio_rustls::TlsConnector;
 
-/// How long the server, its proxy and TLS may take to connect.
+/// How long the server and TLS may take to connect.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How long the server may take to start an answer: as long as the EWS
@@ -46,7 +46,7 @@ impl Connection {
     pub(super) async fn open(server: &Server, connector: &TlsConnector) -> Result<Self> {
         let timeout = net::timeouts::scaled(CONNECT_TIMEOUT);
         let tls = tokio::time::timeout(timeout, async {
-            let tcp = net::proxy::connect_http(server.owner, &server.url)
+            let tcp = net::connect_tcp(&server.host, server.port)
                 .await
                 .map_err(|error| {
                     CoreError::Network(format!("connect {}: {error}", server.authority))

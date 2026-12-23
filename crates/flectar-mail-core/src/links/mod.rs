@@ -11,7 +11,6 @@ use crate::accounts::credentials;
 use crate::db::repo;
 use crate::error::{CoreError, Result};
 use crate::models::{Account, CalendarConnectionKind, CardDavKind, Provider};
-use crate::net::proxy::Owner;
 use crate::oauth;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -76,13 +75,6 @@ pub struct LinkService {
     pub login_name: String,
     /// The storage's name.
     pub display_name: String,
-}
-
-impl LinkService {
-    /// Whose proxy settings the service's requests follow.
-    fn owner(&self) -> Owner {
-        Owner::Account(self.account_id)
-    }
 }
 
 /// A file shared by link.
@@ -196,7 +188,7 @@ impl Core {
                     .access_token(account_id, Provider::Gmail)
                     .await?;
                 // Looking for the app's folder shows that Drive answers the app.
-                drive::Drive::new(Owner::Account(account_id), drive::API, token)?
+                drive::Drive::new(drive::API, token)?
                     .find_folder(FOLDER)
                     .await?;
                 (LinkServiceKind::GoogleDrive, drive::API, "Google Drive")
@@ -209,7 +201,7 @@ impl Core {
                         open_url,
                     )
                     .await?;
-                onedrive::OneDrive::new(Owner::Account(account_id), onedrive::API, token)?
+                onedrive::OneDrive::new(onedrive::API, token)?
                     .check()
                     .await?;
                 (LinkServiceKind::OneDrive, onedrive::API, "OneDrive")
@@ -358,16 +350,12 @@ impl Core {
         let service = self.link_service(service_id).await?;
         match service.kind {
             LinkServiceKind::GoogleDrive => {
-                let drive = drive::Drive::new(
-                    service.owner(),
-                    &service.server_url,
-                    self.drive_token(&service).await?,
-                )?;
+                let drive =
+                    drive::Drive::new(&service.server_url, self.drive_token(&service).await?)?;
                 share_on_drive(&drive, service.id, path, name).await
             }
             LinkServiceKind::OneDrive => {
                 let drive = onedrive::OneDrive::new(
-                    service.owner(),
                     &service.server_url,
                     self.onedrive_token(&service).await?,
                 )?;
@@ -411,23 +399,15 @@ impl Core {
         match service.kind {
             // Deleting the file takes its link with it.
             LinkServiceKind::GoogleDrive => {
-                drive::Drive::new(
-                    service.owner(),
-                    &service.server_url,
-                    self.drive_token(&service).await?,
-                )?
-                .delete(&link.share_id)
-                .await
+                drive::Drive::new(&service.server_url, self.drive_token(&service).await?)?
+                    .delete(&link.share_id)
+                    .await
             }
             // The file's folder of its own goes, and the file and its link with it.
             LinkServiceKind::OneDrive => {
-                onedrive::OneDrive::new(
-                    service.owner(),
-                    &service.server_url,
-                    self.onedrive_token(&service).await?,
-                )?
-                .delete(&link.folder)
-                .await
+                onedrive::OneDrive::new(&service.server_url, self.onedrive_token(&service).await?)?
+                    .delete(&link.folder)
+                    .await
             }
         }
     }

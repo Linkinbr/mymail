@@ -177,17 +177,16 @@ fn batches(
 
 // ---- HTTP -----------------------------------------------------------------
 
-/// Translation belongs to no account, so it goes through the app's proxy.
 fn client() -> Result<reqwest::Client, TranslationError> {
-    static CLIENT: crate::net::proxy::SharedClient =
-        crate::net::proxy::SharedClient::new(|builder| {
+    static CLIENT: crate::net::http::SharedClient =
+        crate::net::http::SharedClient::new(|builder| {
             builder
                 .connect_timeout(Duration::from_secs(15))
                 .redirect(reqwest::redirect::Policy::none())
                 .user_agent(concat!("Flectar-Mail/", env!("CARGO_PKG_VERSION")))
         });
     CLIENT
-        .get(crate::net::proxy::Owner::App)
+        .get()
         .map_err(|error| TranslationError::Service(error.to_string()))
 }
 

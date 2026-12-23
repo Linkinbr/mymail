@@ -21,7 +21,7 @@ these aliases with [`cfg_aliases`](https://crates.io/crates/cfg_aliases):
 
 | Alias | Meaning |
 | --- | --- |
-| `mobile` | A host-managed sandbox: no file dialogs, tray, GnuPG or system keychain access from the core. |
+| `mobile` | A host-managed sandbox: no file dialogs, tray or system keychain access from the core. |
 | `desktop` | `not(mobile)` |
 | `linux_desktop` | A Linux desktop session (portals, X11/Wayland, Secret Service). |
 | `glibc` | Linux with the GNU C library. |

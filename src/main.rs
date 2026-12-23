@@ -87,7 +87,6 @@ mod message_appearance;
 mod message_source;
 mod motion;
 mod move_picker;
-mod network;
 mod notifications;
 /// What Android asks of the app without its window.
 #[cfg(background_engine)]
@@ -102,6 +101,7 @@ pub use notifications::{
 };
 mod app_language;
 mod automatic_copies;
+mod metered_downloads;
 pub use app_language::AppLanguage;
 mod number_format;
 mod privacy_consent;
@@ -1909,9 +1909,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     normalize_appimage_environment();
     // Overlaps the system's font lookups with the rest of startup.
     han_fallback::warm_up();
-    // Before any connection: those that follow the system's proxy settings
-    // read them through the platform.
-    platform::install_system_proxy();
 
     // Created before the backend: claiming the profile uses its reactor, and
     // a launch that only forwards to a running instance should exit before
@@ -5165,7 +5162,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                             app.set_startup_diagnostic_id(diagnostic_id.clone().into());
                             // The damaged mail database is named: no
                             // retry opens it. A launch goes on without the
-                            // calendar and the files database.
+                            // calendar database.
                             let damaged =
                                 failure.damaged == Some(flectar_mail_core::db::StoreKind::Mail);
                             app.set_startup_damaged(damaged);
@@ -5338,7 +5335,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                     notifications::ui::core_ready();
                     auto_replies::core_ready(&app, &startup_runtime, core.file_core());
                     mail_rules::core_ready(&startup_runtime, core.file_core());
-                    network::watch_metered(core.file_core(), app.as_weak(), &startup_runtime);
+                    metered_downloads::watch(core.file_core(), app.as_weak(), &startup_runtime);
                     translation::core_ready(core.file_core());
                     if !startup_benchmark_disable_background {
                         core.notify_ui_ready();
@@ -7128,7 +7125,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     address_books::install(&app, &state, &runtime);
     translation::install(&app, &state, &runtime);
     plain_text_view::install(&app, &state, &runtime);
-    network::install(&app, &state, &runtime);
+    metered_downloads::install(&app, &state, &runtime);
     block_sender::install(&app, &state, &runtime);
     saved_searches::install(&app, &state, &runtime);
     sidebar_views::install(&app, &state, &runtime);

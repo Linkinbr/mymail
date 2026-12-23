@@ -4,7 +4,7 @@
 
 use crate::error::{CoreError, Result};
 use crate::models::Provider;
-use crate::net::proxy::{Owner, SharedClient};
+use crate::net::http::SharedClient;
 use crate::oauth::providers::for_provider;
 use crate::oauth::redirect::{
     LoopbackRedirectBroker, OAUTH_REDIRECT_TIMEOUT, OAuthRedirectBrokerHandle,
@@ -244,11 +244,9 @@ async fn authorize_scopes(
         form.push(("scope".to_string(), scope));
     }
 
-    let body = post_form(Owner::App, cfg.token_url, &form)
-        .await
-        .inspect_err(
-            |e| tracing::warn!(?provider, error = %e, "oauth: token endpoint unreachable"),
-        )?;
+    let body = post_form(cfg.token_url, &form).await.inspect_err(
+        |e| tracing::warn!(?provider, error = %e, "oauth: token endpoint unreachable"),
+    )?;
     let tok = parse_exchange_response(&body)
         .inspect_err(|error| tracing::warn!(?provider, %error, "oauth: token exchange rejected"))?;
     super::tokens::validate_token_fields(
@@ -330,7 +328,6 @@ async fn google_identity_from_access_token(access_token: &str) -> Result<OAuthId
         picture: Option<String>,
     }
 
-    // Signing in belongs to no account yet, so it takes the app's proxy.
     static HTTP: SharedClient = SharedClient::new(|builder| {
         builder
             .connect_timeout(std::time::Duration::from_secs(10))
@@ -338,7 +335,7 @@ async fn google_identity_from_access_token(access_token: &str) -> Result<OAuthId
             .redirect(reqwest::redirect::Policy::none())
     });
     let http = HTTP
-        .get(Owner::App)
+        .get()
         .map_err(|error| CoreError::Network(format!("Google identity HTTP client: {error}")))?;
     let response = http
         .get("https://openidconnect.googleapis.com/v1/userinfo")

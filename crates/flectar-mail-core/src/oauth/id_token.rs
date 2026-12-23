@@ -498,18 +498,16 @@ fn cache_ttl(headers: &reqwest::header::HeaderMap) -> Duration {
         .min(MAX_KEY_TTL)
 }
 
-/// The identity providers' published keys are the same for everyone, so they
-/// come through the app's proxy.
+/// Fetches the identity providers' published keys.
 fn oidc_http_client() -> Result<reqwest::Client> {
-    static HTTP: crate::net::proxy::SharedClient =
-        crate::net::proxy::SharedClient::new(|builder| {
-            builder
-                .connect_timeout(Duration::from_secs(10))
-                .timeout(Duration::from_secs(30))
-                .redirect(reqwest::redirect::Policy::none())
-                .user_agent(concat!("Flectar-Mail/", env!("CARGO_PKG_VERSION")))
-        });
-    HTTP.get(crate::net::proxy::Owner::App).map_err(|error| {
+    static HTTP: crate::net::http::SharedClient = crate::net::http::SharedClient::new(|builder| {
+        builder
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(concat!("Flectar-Mail/", env!("CARGO_PKG_VERSION")))
+    });
+    HTTP.get().map_err(|error| {
         CoreError::Network(format!(
             "identity HTTP client configuration failed: {error}"
         ))

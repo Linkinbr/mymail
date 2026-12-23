@@ -16,7 +16,6 @@ use crate::db::repo::caldav::ConnectionConfig;
 use crate::error::{CoreError, Result};
 use crate::events::{CoreEvent, EventBus};
 use crate::models::{CalendarConnectionKind, Provider, now_ms};
-use crate::net::proxy::Owner;
 use crate::oauth::tokens::TokenProvider;
 
 use super::http::{DavAuth, HttpTransport};
@@ -349,11 +348,7 @@ async fn sign_in(
         CalendarConnectionKind::Google => {
             let token = tokens.access_token(cfg.account_id, Provider::Gmail).await?;
             Ok(Session::Dav {
-                transport: HttpTransport::new(
-                    Owner::Account(cfg.account_id),
-                    DavAuth::Bearer(token.clone()),
-                    &cfg.base_url,
-                )?,
+                transport: HttpTransport::new(DavAuth::Bearer(token.clone()), &cfg.base_url)?,
                 google_token: Some(token),
             })
         }
@@ -361,7 +356,6 @@ async fn sign_in(
             let password = connection_password(db, credentials.clone(), cfg).await?;
             Ok(Session::Dav {
                 transport: HttpTransport::new(
-                    Owner::Account(cfg.account_id),
                     DavAuth::Basic(cfg.username.clone(), password),
                     &cfg.base_url,
                 )?,
@@ -817,7 +811,6 @@ impl Cycle<'_> {
                             .and_then(|raw| crate::calendar::occurrence_start(raw, original))
                             .unwrap_or(original);
                         crate::graph::occurrence_id(
-                            Owner::Account(self.account_id),
                             token,
                             meeting,
                             original,
@@ -834,7 +827,6 @@ impl Cycle<'_> {
                     None => meeting.to_owned(),
                 };
                 crate::graph::answer_event(
-                    Owner::Account(self.account_id),
                     token,
                     &meeting,
                     &answer.partstat,
@@ -849,16 +841,13 @@ impl Cycle<'_> {
             } => {
                 let calendar_id = super::google_calendar_id(&calendar.url)
                     .ok_or_else(|| CoreError::Other("not a Google calendar".into()))?;
-                let owner = Owner::Account(self.account_id);
-                let copy =
-                    crate::googlecal::find_meeting(owner, token, &calendar_id, &row.ical_uid)
-                        .await?
-                        .ok_or_else(|| {
-                            CoreError::CalDav("Google Calendar doesn't have this meeting".into())
-                        })?;
+                let copy = crate::googlecal::find_meeting(token, &calendar_id, &row.ical_uid)
+                    .await?
+                    .ok_or_else(|| {
+                        CoreError::CalDav("Google Calendar doesn't have this meeting".into())
+                    })?;
                 let copy = match answer.occurrence {
                     Some(original) => crate::googlecal::find_occurrence(
-                        owner,
                         token,
                         &calendar_id,
                         &copy,
@@ -872,7 +861,6 @@ impl Cycle<'_> {
                     None => copy,
                 };
                 crate::googlecal::answer_meeting(
-                    owner,
                     token,
                     &calendar_id,
                     &copy,
@@ -947,13 +935,11 @@ impl Cycle<'_> {
             // choice waits for it (see `Outcome::Waiting`).
             return Err(CoreError::Offline);
         };
-        let owner = Owner::Account(self.account_id);
         match session {
             Session::Graph { token } => {
                 // A series' reminder is its master's.
                 let target = series.as_deref().unwrap_or(href);
-                crate::graph::set_event_reminder(owner, token, target, minutes.first().copied())
-                    .await?;
+                crate::graph::set_event_reminder(token, target, minutes.first().copied()).await?;
             }
             Session::Dav {
                 transport,
@@ -961,14 +947,12 @@ impl Cycle<'_> {
             } => {
                 let calendar_id = super::google_calendar_id(&calendar.url)
                     .ok_or_else(|| CoreError::Other("not a Google calendar".into()))?;
-                let copy =
-                    crate::googlecal::find_meeting(owner, token, &calendar_id, &row.ical_uid)
-                        .await?
-                        .ok_or_else(|| {
-                            CoreError::CalDav("Google Calendar doesn't have this event".into())
-                        })?;
-                crate::googlecal::set_reminders(owner, token, &calendar_id, &copy, &minutes)
-                    .await?;
+                let copy = crate::googlecal::find_meeting(token, &calendar_id, &row.ical_uid)
+                    .await?
+                    .ok_or_else(|| {
+                        CoreError::CalDav("Google Calendar doesn't have this event".into())
+                    })?;
+                crate::googlecal::set_reminders(token, &calendar_id, &copy, &minutes).await?;
                 super::push::reread_copy(self.db, transport, &row, &calendar).await?;
             }
             Session::Dav {
@@ -1031,16 +1015,8 @@ impl Cycle<'_> {
         };
         let transport = match session {
             Session::Graph { token } => {
-                crate::graphcal::tell_reminder(
-                    self.db,
-                    token,
-                    self.account_id,
-                    &row,
-                    &calendar,
-                    &queued,
-                    owned,
-                )
-                .await?;
+                crate::graphcal::tell_reminder(self.db, token, &row, &calendar, &queued, owned)
+                    .await?;
                 return Ok(false);
             }
             Session::Dav {
@@ -1177,9 +1153,7 @@ impl Cycle<'_> {
                 let mut refreshed = false;
                 let mut list_changed = false;
                 if let Some(token) = google_token.as_deref().filter(|_| refresh_list) {
-                    let listed =
-                        crate::googlecal::list_calendars(Owner::Account(self.account_id), token)
-                            .await?;
+                    let listed = crate::googlecal::list_calendars(token).await?;
                     // An empty answer is never a reason to forget every
                     // calendar.
                     if !listed.is_empty() {

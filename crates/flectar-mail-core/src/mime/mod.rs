@@ -405,7 +405,7 @@ pub fn part_is_inline(disposition: Option<&str>, has_content_id: bool) -> bool {
 }
 
 /// Whether a part counts as a file where no body is drawn: for the
-/// paperclip, the chips, the Files library and agents. That is every part
+/// paperclip, the chips and agents. That is every part
 /// but an inline image with a Content-ID, which an HTML body shows through a
 /// `cid:` link (RFC 2392) and mail apps leave out of their lists. The reader,
 /// which draws the body, knows which parts it shows

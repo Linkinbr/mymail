@@ -14,7 +14,6 @@ use crate::models::{
     AddExchangeOAuthArgs, AuthKind, ConnectionSecurity, MailConnectionSettings, MailProtocol,
     Provider,
 };
-use crate::net::proxy::Owner;
 use crate::oauth::redirect::{LoopbackRedirectBroker, OAuthRedirectBroker};
 use std::sync::{Arc, Mutex};
 
@@ -39,7 +38,6 @@ fn endpoint(server: &FakeExchange) -> Endpoint {
     Endpoint {
         url: server.url(),
         trusted_certificate_pem: CERT.into(),
-        owner: Owner::App,
     }
 }
 
@@ -140,7 +138,7 @@ async fn the_sign_in_page_is_the_one_the_server_names() {
     )
     .await;
     let client = Client::with_tokens(&endpoint(&server), Handed::new(&[])).unwrap();
-    let issuer = find_issuer(&client, Owner::App).await.unwrap();
+    let issuer = find_issuer(&client).await.unwrap();
     assert_eq!(issuer.authorization_endpoint.as_str(), adfs.authorize_url());
     assert_eq!(
         issuer.token_endpoint.as_str(),
@@ -156,7 +154,7 @@ async fn the_sign_in_page_is_the_one_the_server_names() {
     // A server that offers no OAuth sign-in says so.
     let password_only = FakeExchange::start(Setup::ntlm()).await;
     let client = Client::with_tokens(&endpoint(&password_only), Handed::new(&[])).unwrap();
-    let error = find_issuer(&client, Owner::App).await.unwrap_err();
+    let error = find_issuer(&client).await.unwrap_err();
     assert!(
         error.to_string().contains("organization's sign-in page"),
         "{error}"
@@ -172,7 +170,7 @@ async fn the_sign_in_page_is_the_one_the_server_names() {
     })
     .await;
     let client = Client::with_tokens(&endpoint(&elsewhere), Handed::new(&[])).unwrap();
-    let error = find_issuer(&client, Owner::App).await.unwrap_err();
+    let error = find_issuer(&client).await.unwrap_err();
     assert!(error.to_string().contains("login.windows.net"), "{error}");
 }
 

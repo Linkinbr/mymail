@@ -30,8 +30,8 @@ i-slint-core = { path = "crates/i-slint-core" }
 # variable fonts without an italic face, such as the bundled Google Sans Flex,
 # stay upright; see patches/fontique/README.md.
 fontique = { path = "crates/fontique" }
-# jmap-client makes its own HTTP clients, which can't take the app's proxy and
-# TLS settings; see patches/jmap-client/README.md.
+# jmap-client makes its own HTTP clients, which can't take the app's TLS
+# settings and direct connections; see patches/jmap-client/README.md.
 jmap-client = { path = "crates/jmap-client" }
 # html5ever's table of named character references costs 230 KiB of private
 # memory at every start; see patches/web_atoms/README.md.
@@ -144,6 +144,9 @@ slint = { version = "1.19.1", default-features = false, features = [
     "unstable-fontique-012",
     "compat-1-2",
 ] }
+# Tells when the system's text size changes (src/text_size.rs). It must stay
+# on the version `slint` uses.
+i-slint-core = { version = "=1.19.1", default-features = false }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "io-util", "fs", "process"] }
 tracing.workspace = true
 unicode-properties = { version = "0.1", default-features = false, features = ["emoji"] }
@@ -154,7 +157,6 @@ webbrowser = "1.2"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
-    "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Security_Cryptography",
@@ -217,9 +219,8 @@ libc = "0.2"
 ashpd = { version = "0.11", default-features = false, features = ["async-std"] }
 # The Flatpak serves `org.freedesktop.Application` for notification clicks
 # with zbus's interface macro, which looks the crate up by name. The same
-# version and backend as ashpd's. The blocking API asks the portal for the
-# system's proxy from code that can't await (src/platform/system_proxy).
-zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# version and backend as ashpd's.
+zbus = { version = "5", default-features = false, features = ["async-io"] }
 landlock = "0.4.7"
 seccompiler = "0.5"
 slint = { version = "1.19.1", default-features = false, features = ["backend-winit", "unstable-winit-030"] }

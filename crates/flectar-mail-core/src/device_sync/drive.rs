@@ -3,7 +3,6 @@
 //! in the Drive.
 
 use crate::error::{CoreError, Result};
-use crate::net::proxy::Owner;
 use serde_json::{Value, json};
 use std::time::Duration;
 use url::Url;
@@ -53,9 +52,7 @@ fn unreachable() -> CoreError {
 impl Folder {
     pub fn new(api: &str) -> Result<Self> {
         Ok(Self {
-            // Through the app's proxy setting, like the app's other
-            // connections.
-            http: crate::net::proxy::http_builder(Owner::App)
+            http: crate::net::tls::client_builder()
                 .connect_timeout(Duration::from_secs(15))
                 .timeout(REQUEST_TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())

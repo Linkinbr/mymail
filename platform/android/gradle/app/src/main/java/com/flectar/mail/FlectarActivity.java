@@ -232,7 +232,7 @@ public final class FlectarActivity extends NativeActivity {
     }
 
     private static final int FILE_DOCUMENT_REQUEST = 0xF11E;
-    // One document is copied for the Files pane, whose transfers stop here.
+    // A single document, such as a contact file, stops here.
     // Several are bounded by the free space alone, which a copy never takes
     // below the reserve.
     private static final long SINGLE_DOCUMENT_LIMIT = 512L * 1024 * 1024;

@@ -4,8 +4,8 @@
 mod address;
 mod connect;
 pub(crate) mod dns;
+pub mod http;
 pub mod metered;
-pub mod proxy;
 pub mod retry_after;
 pub mod timeouts;
 pub mod tls;

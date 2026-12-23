@@ -3,7 +3,6 @@
 pub use crate::caldav::DavAuth;
 use crate::error::{CoreError, Result};
 use crate::http_body;
-use crate::net::proxy::Owner;
 
 const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
 const MAX_URL_BYTES: usize = 16 * 1024;
@@ -69,13 +68,12 @@ pub struct HttpTransport {
 }
 
 impl HttpTransport {
-    /// Requests go through the proxy of `owner`, and `auth` only ever goes to
-    /// the origin of `base_url`.
-    pub fn new(owner: Owner, auth: DavAuth, base_url: &str) -> Result<Self> {
+    /// `auth` only ever goes to the origin of `base_url`.
+    pub fn new(auth: DavAuth, base_url: &str) -> Result<Self> {
         let base = validated_url(base_url)?;
         let origin = base.origin();
         let redirect_origin = origin.clone();
-        let client = crate::net::proxy::http_builder(owner)
+        let client = crate::net::tls::client_builder()
             .user_agent("flectar-mail-carddav/0.1")
             .timeout(std::time::Duration::from_secs(45))
             .redirect(reqwest::redirect::Policy::custom(move |attempt| {

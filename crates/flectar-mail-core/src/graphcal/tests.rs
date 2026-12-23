@@ -137,14 +137,9 @@ async fn graph_series_keeps_default_reminder_and_patches_only_the_edited_categor
         Response::json(json!({"id":"created-master"})),
     ])
     .await;
-    push_row(
-        &core.calendar_db,
-        Owner::Account(1),
-        &mock.token,
-        &pushes[0],
-    )
-    .await
-    .unwrap();
+    push_row(&core.calendar_db, &mock.token, &pushes[0])
+        .await
+        .unwrap();
     assert_eq!(
         core.event_reminder_choice(master, None)
             .await
@@ -204,9 +199,7 @@ async fn push(db: &Db, token: &str) {
         .await
         .unwrap();
     assert_eq!(pushes.len(), 1);
-    push_row(db, Owner::Account(1), token, &pushes[0])
-        .await
-        .unwrap();
+    push_row(db, token, &pushes[0]).await.unwrap();
 }
 
 #[tokio::test]
@@ -1035,14 +1028,9 @@ async fn precreate_series_move_keeps_relocated_editor_patch_after_failed_master_
         .await
         .unwrap();
     assert_eq!(pushes.len(), 1);
-    let error = push_row(
-        &core.calendar_db,
-        Owner::Account(1),
-        &mock.token,
-        &pushes[0],
-    )
-    .await
-    .unwrap_err();
+    let error = push_row(&core.calendar_db, &mock.token, &pushes[0])
+        .await
+        .unwrap_err();
     assert!(matches!(error, CoreError::Network(_)));
     assert!(error.to_string().contains("500"));
     let pending_id = pending.id;

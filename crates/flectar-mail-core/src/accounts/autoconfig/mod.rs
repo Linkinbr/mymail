@@ -30,7 +30,6 @@ use futures::{StreamExt, stream::FuturesUnordered};
 
 use crate::models::{ConnectionSecurity, MailProtocol};
 use crate::net::dns;
-use crate::net::proxy::{self, Owner, Route};
 
 /// Thunderbird's public provider database, as Thunderbird for Android, KMail
 /// and Evolution query it.
@@ -222,18 +221,6 @@ pub(crate) fn mail_host_domains(host: &str) -> Option<(String, String)> {
     Some((full, base))
 }
 
-/// Whether the domain's mail server may be asked of the device's DNS. A
-/// proxy can't answer MX questions, so with one in the way the lookup would
-/// reveal the domain outside it, and the step is skipped.
-fn dns_allowed(domain: &str) -> bool {
-    let direct_mail = proxy::mail_routes(Owner::App, "imaps", domain, 993)
-        .iter()
-        .all(|route| matches!(route, Route::Direct));
-    let direct_web = url::Url::parse(&format!("https://autoconfig.{domain}/"))
-        .is_ok_and(|url| proxy::http_proxy(Owner::App, &url).is_none());
-    direct_mail && direct_web
-}
-
 /// Fetches one configuration file, or `None` when there isn't one there.
 pub(crate) type Fetch<'a> = Box<
     dyn Fn(Lookup) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> + Send + Sync + 'a,
@@ -251,15 +238,8 @@ pub async fn discover(address: &str) -> Option<Discovery> {
         let client = client.clone();
         Box::pin(async move { fetch_file(&client, &lookup).await })
     });
-    let mail_host: MailHostOf<'_> = Box::new(|domain| {
-        Box::pin(async move {
-            if dns_allowed(&domain) {
-                dns::mail_host(&domain).await
-            } else {
-                None
-            }
-        })
-    });
+    let mail_host: MailHostOf<'_> =
+        Box::new(|domain| Box::pin(async move { dns::mail_host(&domain).await }));
     discover_with(address, &fetch, &mail_host).await
 }
 
@@ -341,7 +321,7 @@ pub(crate) fn split_address(address: &str) -> Option<(String, String)> {
 }
 
 fn client() -> reqwest::Result<reqwest::Client> {
-    proxy::http_builder(Owner::App)
+    crate::net::tls::client_builder()
         // A lookup that starts on HTTPS never follows a redirect to plain
         // HTTP, so its file stays trusted. One that starts on HTTP is
         // untrusted wherever it ends.

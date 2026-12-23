@@ -9,7 +9,7 @@ typedef void (*FlectarDocumentsCallback)(long long, const char *const *, const c
 // while a coordinated background import is still running.
 static NSMutableDictionary<NSNumber *, id> *requests;
 
-// One document is copied for the Files pane, whose transfers stop here.
+// A single document, such as a contact file, stops here.
 // Several are bounded by the free space alone, which a copy never takes
 // below the reserve.
 static const unsigned long long singleDocumentLimit = 512ULL * 1024 * 1024;

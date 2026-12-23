@@ -87,8 +87,8 @@ impl StoreDamageNotice {
 }
 
 /// What the launch failure screen says of a launch the damaged mail
-/// database stopped. A launch goes on without the calendar and the files
-/// database (#948), and the dialog tells of those.
+/// database stopped. A launch goes on without the calendar database (#948),
+/// and the dialog tells of that one.
 pub(crate) fn launch_message() -> UiMessage {
     UiMessage::plain(
         "The mail database on this device is damaged. Mail on your mail servers is not affected. Copy the diagnostics for support.",

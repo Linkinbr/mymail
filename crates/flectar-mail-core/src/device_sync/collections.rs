@@ -239,9 +239,9 @@ const PER_DEVICE_ACCOUNT_SETTINGS: &[&str] = &[
     "push",
 ];
 
-/// Connection settings each device keeps to itself, the proxy and how long
-/// to wait for the servers (#252), which go with the device's network.
-const PER_DEVICE_CONNECTION_SETTINGS: &[&str] = &["proxy", "serverTimeoutSecs"];
+/// The connection setting each device keeps to itself: how long to wait for
+/// the servers (#252), which goes with the device's network.
+const PER_DEVICE_CONNECTION_SETTINGS: &[&str] = &["serverTimeoutSecs"];
 
 /// The account's synced settings: all but the ones each device keeps to
 /// itself. Every field is there, null when empty.
@@ -1174,7 +1174,6 @@ fn merged_account_settings(current: &AccountSettings, synced: &AccountSettings) 
         push: current.push,
         ..synced.clone()
     };
-    merged.connection.proxy = current.connection.proxy.clone();
     merged.connection.server_timeout_secs = current.connection.server_timeout_secs;
     merged
 }
@@ -2229,15 +2228,13 @@ mod tests {
     }
 
     #[test]
-    fn checking_and_proxy_settings_stay_on_their_device() {
+    fn checking_and_timeout_settings_stay_on_their_device() {
         use crate::models::CheckInterval;
-        use crate::net::proxy::AccountProxy;
         let conn = testutil::conn();
         let id = account(&conn, "me@example.com", &"b".repeat(32));
         let mut config = repo::accounts::get_config(&conn, id).unwrap().unwrap();
         config.settings.check_interval = CheckInterval::Minutes(30);
         config.settings.push = false;
-        config.settings.connection.proxy = AccountProxy::Direct;
         config.settings.connection.server_timeout_secs = Some(120);
         config.settings.download = crate::models::DownloadPolicy::Everything;
         config.settings.unsynced_folders.insert("Archive".into());
@@ -2246,10 +2243,6 @@ mod tests {
         assert!(body["settings"].get("download").is_none(), "{body}");
         assert!(body["settings"].get("unsyncedFolders").is_none(), "{body}");
         assert!(body["settings"].get("push").is_none(), "{body}");
-        assert!(
-            body["settings"]["connection"].get("proxy").is_none(),
-            "{body}"
-        );
         assert!(
             body["settings"]["connection"]
                 .get("serverTimeoutSecs")
@@ -2261,7 +2254,6 @@ mod tests {
         let mut synced = config.settings.clone();
         synced.check_interval = CheckInterval::App;
         synced.push = true;
-        synced.connection.proxy = AccountProxy::App;
         synced.connection.server_timeout_secs = None;
         synced.download = crate::models::DownloadPolicy::Headers;
         synced.unsynced_folders.clear();
@@ -2270,7 +2262,6 @@ mod tests {
         assert_eq!(merged.unsynced_folders, config.settings.unsynced_folders);
         assert_eq!(merged.check_interval, CheckInterval::Minutes(30));
         assert!(!merged.push);
-        assert_eq!(merged.connection.proxy, AccountProxy::Direct);
         assert_eq!(merged.connection.server_timeout_secs, Some(120));
     }
 

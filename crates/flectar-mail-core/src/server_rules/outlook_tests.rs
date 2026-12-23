@@ -358,7 +358,7 @@ async fn try_put_to(
     let rules = core.db.read(|conn| resolve(conn, 1)).await.unwrap();
     let graph = mirror
         .allowed
-        .then(|| Graph::new(Owner::App, &format!("{origin}/v1.0"), "token".into()).unwrap());
+        .then(|| Graph::new(&format!("{origin}/v1.0"), "token".into()).unwrap());
     super::mirror(&core.sync_ctx(), 1, &rules, graph, &mirror, go).await
 }
 

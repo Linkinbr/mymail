@@ -11,7 +11,6 @@ use flectar_mail_core::accounts::{backup as account_backup, mailbox_key};
 use flectar_mail_core::models::{
     MailExport, PortableAccountConfig, Settings, normalized_workspace_list_pane_width,
 };
-use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 const MAX_ACCOUNT_BACKUP_BYTES: u64 = 1024 * 1024;

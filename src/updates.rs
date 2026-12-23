@@ -369,7 +369,7 @@ pub(crate) struct Release {
 /// Ask GitHub for the newest release after `current` on its channel.
 pub(crate) async fn newest_release(current: &Version) -> Result<Option<Release>, String> {
     let client =
-        flectar_mail_core::net::proxy::http_builder(flectar_mail_core::net::proxy::Owner::App)
+        flectar_mail_core::net::tls::client_builder()
             // GitHub wants every request to name its client. Nothing else about the
             // app, the device or its user goes with it.
             .user_agent("Flectar Mail update check")

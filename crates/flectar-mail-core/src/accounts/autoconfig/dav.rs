@@ -10,7 +10,6 @@ use std::{future::Future, pin::Pin, time::Duration};
 
 use super::{Discovery, Source, split_address};
 use crate::net::dns;
-use crate::net::proxy::{self, Owner};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 /// As many redirects as the DAV connections themselves follow.
@@ -96,9 +95,6 @@ pub async fn discover_dav(address: &str, service: DavService) -> Option<DavDisco
         service: Box::new(|name| {
             Box::pin(async move {
                 let (label, domain) = split_service_name(&name)?;
-                if !super::dns_allowed(domain) {
-                    return None;
-                }
                 dns::service(label, domain).await
             })
         }),
@@ -205,7 +201,7 @@ fn registrable(host: &str) -> String {
 }
 
 fn probe_client() -> reqwest::Result<reqwest::Client> {
-    proxy::http_builder(Owner::App)
+    crate::net::tls::client_builder()
         // Each redirect is checked and followed below.
         .redirect(reqwest::redirect::Policy::none())
         .user_agent(concat!("Flectar-Mail/", env!("CARGO_PKG_VERSION")))

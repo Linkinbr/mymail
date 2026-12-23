@@ -26,7 +26,7 @@ use super::{Client, Credentials, Endpoint, auth, lock};
 use crate::accounts::autoconfig::split_address;
 use crate::error::{CoreError, Result};
 use crate::net::dns;
-use crate::net::proxy::{self, Owner, Route};
+use crate::net::http::USER_AGENT;
 use futures::future::BoxFuture;
 use hyper::StatusCode;
 use hyper::body::Bytes;
@@ -365,15 +365,6 @@ fn site_of_domain(domain: &str) -> String {
     psl::domain_str(domain).unwrap_or(domain).to_owned()
 }
 
-/// Whether `domain`'s SRV record may be asked of the device's DNS. A proxy
-/// can't answer it, so with one in the way the question would reveal the
-/// domain outside it, and it's skipped, as account setup's other DNS
-/// lookups are.
-fn dns_allowed(domain: &str) -> bool {
-    Url::parse(&format!("https://autodiscover.{domain}/"))
-        .is_ok_and(|url| matches!(proxy::http_route(Owner::App, &url), Some(Route::Direct)))
-}
-
 /// The servers on the wire.
 struct Wire<'a> {
     credentials: &'a Credentials,
@@ -387,9 +378,9 @@ struct Wire<'a> {
 
 impl<'a> Wire<'a> {
     fn new(credentials: &'a Credentials, trusted_certificate_pem: &'a str) -> Result<Self> {
-        let http = proxy::http_builder(Owner::App)
+        let http = crate::net::tls::client_builder()
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(proxy::USER_AGENT)
+            .user_agent(USER_AGENT)
             .build()
             .map_err(|error| CoreError::Network(error.to_string()))?;
         Ok(Self {
@@ -410,7 +401,6 @@ impl<'a> Wire<'a> {
         let endpoint = Endpoint {
             url: url.to_string(),
             trusted_certificate_pem: self.trusted_certificate_pem.to_owned(),
-            owner: Owner::App,
         };
         Client::autodiscover(&endpoint, self.credentials.clone())
     }
@@ -456,9 +446,6 @@ impl Transport for Wire<'_> {
     }
 
     async fn srv_host(&self, domain: &str) -> Option<String> {
-        if !dns_allowed(domain) {
-            return None;
-        }
         // Microsoft: only records of an SSL endpoint, which the EWS
         // Managed API takes to be port 443.
         let service = dns::service_on_port("_autodiscover._tcp", domain, 443).await?;

@@ -429,26 +429,14 @@ async fn a_pop3_account_downloads_files_and_sends_mail_on_this_device() {
     let sent = std::fs::read_to_string(second_export.join("Sent.mbox")).unwrap();
     assert!(sent.contains("Subject: From a POP3 account\n"), "{sent}");
 
-    // An edit keeps the account's own proxy and server timeout, which
-    // Settings sets apart from the account's form, and checks the servers
-    // through that proxy.
-    core.set_account_network(
-        account.id,
-        flectar_mail_core::net::proxy::AccountProxy::Direct,
-        flectar_mail_core::ProxyPassword::Keep,
-    )
-    .await
-    .unwrap();
+    // An edit keeps the account's server timeout, which Settings sets apart
+    // from the account's form.
     core.set_account_server_timeout(account.id, 120)
         .await
         .unwrap();
     core.add_account_password(pop3_args(pop3_port, smtp_port))
         .await
         .unwrap();
-    assert_eq!(
-        core.account_network(account.id).await.unwrap().proxy,
-        flectar_mail_core::net::proxy::AccountProxy::Direct
-    );
     let config = core
         .list_account_configs()
         .await

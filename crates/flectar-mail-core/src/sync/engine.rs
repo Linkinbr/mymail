@@ -2083,8 +2083,7 @@ async fn sign_in(ctx: &SyncCtx, config: &AccountConfig) -> Result<Session> {
     let creds = imap_credentials(ctx, config).await?;
     let used_token = creds.access_token().map(str::to_owned);
     crate::events::sync_diagnostic("imap_connect", Some(config.id), "connecting");
-    match imap::connect_as(
-        config.proxy_owner(),
+    match imap::connect_with_settings(
         &config.incoming_host,
         config.incoming_port,
         creds,
@@ -2109,8 +2108,7 @@ async fn sign_in(ctx: &SyncCtx, config: &AccountConfig) -> Result<Session> {
                 invalidate_rejected(ctx, config, used_token).await?;
             }
             let creds = imap_credentials(ctx, config).await?;
-            match imap::connect_as(
-                config.proxy_owner(),
+            match imap::connect_with_settings(
                 &config.incoming_host,
                 config.incoming_port,
                 creds,

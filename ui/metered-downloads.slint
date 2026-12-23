@@ -1,0 +1,72 @@
+import { VerticalBox } from "std-widgets.slint";
+import { SettingsSwitchRow } from "components/settings-components.slint";
+import { TypeScale } from "typography.slint";
+import { LayoutMetrics } from "design-system.slint";
+
+// What a metered connection holds back (#253, src/metered_downloads.rs).
+export global MeteredDownloads {
+    // On a metered connection, accounts check for mail but download
+    // messages only when they're opened. Each device keeps its own.
+    in-out property <bool> pause;
+    // This device's system tells whether a connection is metered.
+    in property <bool> known;
+    // This device is on a metered connection now, as its system tells.
+    in property <bool> metered;
+
+    // The card shows: its choice comes up to date.
+    callback refresh();
+    callback save-pause(bool);
+}
+
+// Settings → Storage: whether downloads wait on a metered connection.
+export component MeteredDownloadsCard inherits Rectangle {
+    in property <bool> compact: false;
+    in property <color> surface;
+    in property <color> border-subtle;
+    in property <color> heading;
+    in property <color> body-text;
+    in property <color> faint-text;
+
+    // The card is made each time its page shows.
+    init => {
+        MeteredDownloads.refresh();
+    }
+
+    height: max(80px, box.preferred-height);
+    vertical-stretch: 0;
+    background: root.surface;
+    border-radius: LayoutMetrics.corner-radius;
+    border-width: 1px;
+    border-color: root.border-subtle;
+    box := VerticalBox {
+        padding-top: 15px;
+        padding-right: 20px;
+        padding-bottom: 15px;
+        padding-left: 20px;
+        spacing: 8px;
+
+        Text { text: @tr("Metered connections"); color: root.heading; font-size: TypeScale.subtitle; font-weight: 700; wrap: word-wrap; }
+        SettingsSwitchRow {
+            compact: root.compact;
+            compact-description-height: 51px;
+            title: @tr("Pause downloads");
+            description: @tr("On a metered connection, such as mobile data or a hotspot, accounts still check for new mail, and messages and attachments download when you open them.");
+            checked <=> MeteredDownloads.pause;
+            title-color: root.body-text;
+            description-color: root.faint-text;
+            toggled(checked) => { MeteredDownloads.save-pause(checked); }
+        }
+        // Under the row's own texts.
+        if MeteredDownloads.metered : HorizontalLayout {
+            padding-left: 16px;
+            Text {
+                text: MeteredDownloads.pause
+                    ? @tr("This connection is metered, so downloads wait.")
+                    : @tr("This connection is metered.");
+                color: root.faint-text;
+                font-size: TypeScale.caption;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

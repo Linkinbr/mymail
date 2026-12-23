@@ -4,7 +4,7 @@
 
 use crate::browser::ExternalUrlOpener;
 use crate::mail::CoreMailSource;
-use crate::ui_message::{AppWindowMessages, UiMessage, translated};
+use crate::ui_message::{AppWindowMessages, UiMessage};
 use crate::{AppWindow, InboxState, LinkServiceRow, LinkServices};
 use flectar_mail_core::links::LinkService;
 use flectar_mail_core::models::{Account, Provider};

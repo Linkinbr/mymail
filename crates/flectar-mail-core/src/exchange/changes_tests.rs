@@ -6,7 +6,6 @@ use super::*;
 use crate::exchange::test_mailbox::{Item as Mail, Mailbox, NOTIFY_READ, ROOT, ago};
 use crate::exchange::test_server::{CERT, FakeExchange, Setup};
 use crate::exchange::{Credentials, Endpoint};
-use crate::net::proxy::Owner;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 async fn start(mailbox: &Mailbox) -> (FakeExchange, Client) {
@@ -19,7 +18,6 @@ async fn start(mailbox: &Mailbox) -> (FakeExchange, Client) {
         &Endpoint {
             url: server.url(),
             trusted_certificate_pem: CERT.into(),
-            owner: Owner::App,
         },
         Credentials {
             user: "EXAMPLE\\ana".into(),

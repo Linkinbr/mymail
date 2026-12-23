@@ -10,7 +10,6 @@ use crate::{
     error::{CoreError, Result},
     events::EventBus,
     models::{CardDavKind, Provider},
-    net::proxy::Owner,
     oauth::tokens::TokenProvider,
 };
 use tokio::sync::{mpsc, watch};
@@ -117,7 +116,6 @@ async fn sign_in(
     credentials: CredentialStoreHandle,
     tokens: &TokenProvider,
 ) -> Result<Box<dyn Transport>> {
-    let owner = Owner::Account(config.account_id);
     let auth = match config.kind {
         CardDavKind::Generic => DavAuth::Basic(
             config.username.clone(),
@@ -131,9 +129,9 @@ async fn sign_in(
     };
     // Google's refusals read the same whichever way the connection signs in.
     Ok(if super::google::is_google(&config.base_url) {
-        Box::new(super::google::transport(owner, auth, &config.base_url)?)
+        Box::new(super::google::transport(auth, &config.base_url)?)
     } else {
-        Box::new(HttpTransport::new(owner, auth, &config.base_url)?)
+        Box::new(HttpTransport::new(auth, &config.base_url)?)
     })
 }
 

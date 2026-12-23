@@ -316,10 +316,6 @@ pub struct MailConnectionSettings {
     /// validity checks still apply. Contains public certificates, never keys.
     #[serde(default)]
     pub trusted_certificate_pem: String,
-    /// The proxy the account's connections go through: the app's, none, or
-    /// its own (#250).
-    #[serde(default)]
-    pub proxy: crate::net::proxy::AccountProxy,
     /// How the incoming server is signed in to (#252).
     #[serde(default)]
     pub incoming_login: LoginMethod,
@@ -348,7 +344,6 @@ impl MailConnectionSettings {
             incoming_security,
             smtp_security,
             trusted_certificate_pem: String::new(),
-            proxy: crate::net::proxy::AccountProxy::App,
             incoming_login: LoginMethod::Automatic,
             smtp_login: LoginMethod::Automatic,
             smtp_username: None,
@@ -1279,16 +1274,6 @@ impl AccountConfig {
             MailProtocol::Local => false,
         }
     }
-
-    /// Whose proxy settings the account's connections follow: its own once
-    /// it's saved, the app's while it's being set up.
-    pub fn proxy_owner(&self) -> crate::net::proxy::Owner {
-        if self.id > 0 {
-            crate::net::proxy::Owner::Account(self.id)
-        } else {
-            crate::net::proxy::Owner::App
-        }
-    }
 }
 
 /// Portable account connection metadata used by backup/restore. Credentials,
@@ -1332,13 +1317,7 @@ impl From<&AccountConfig> for PortableAccountConfig {
             incoming_port: config.incoming_port,
             smtp_host: config.smtp_host.clone(),
             smtp_port: config.smtp_port,
-            settings: {
-                let mut settings = config.settings.clone();
-                // A proxy belongs to the network a device is on, so an
-                // account moving to another device leaves its own behind.
-                settings.connection.proxy = crate::net::proxy::AccountProxy::App;
-                settings
-            },
+            settings: config.settings.clone(),
         }
     }
 }
@@ -4052,9 +4031,6 @@ pub struct Settings {
     /// Translating messages (#240). Off until the user picks a service.
     #[serde(default)]
     pub translation: TranslationSettings,
-    /// The proxy the app's connections go through (#250).
-    #[serde(default)]
-    pub proxy: crate::net::proxy::ProxySettings,
 }
 
 /// How messages are translated (#240). The services' keys are in the
@@ -4343,7 +4319,6 @@ impl Default for Settings {
             saved_searches: Vec::new(),
             agent_access: AgentAccess::default(),
             translation: TranslationSettings::default(),
-            proxy: crate::net::proxy::ProxySettings::default(),
         }
     }
 }

@@ -44,7 +44,6 @@ pub mod migration;
 pub mod mime;
 pub mod models;
 pub mod net;
-mod network;
 pub mod new_file;
 pub mod oauth;
 pub mod pop3;
@@ -360,7 +359,6 @@ pub use crate::event_reminders::{
     EventReminder, MAX_DEFAULT_REMINDERS, ReminderAhead, ReminderChoice, ReminderOutcome,
     ShownReminder,
 };
-pub use crate::network::{AccountNetwork, NetworkCheck, NetworkSettings, ProxyPassword};
 
 /// Read the presentation state needed to lay out the first application frame.
 ///
@@ -522,8 +520,7 @@ pub(crate) fn validate_portable_account(config: &PortableAccountConfig) -> Resul
 /// The account a backup entry adds. A backup is only a file anyone can
 /// make, so it doesn't choose where a Google or Microsoft sign-in goes: such
 /// an account gets its provider's servers, the only ones the app sets up for
-/// it, and no certificate from the file. Nor does any account take a proxy
-/// from it, as exports leave an account's own behind.
+/// it, and no certificate from the file.
 fn restored_account(mut config: PortableAccountConfig) -> PortableAccountConfig {
     let servers = match config.provider {
         Provider::Gmail => Some(&accounts::providers::GMAIL),
@@ -541,7 +538,6 @@ fn restored_account(mut config: PortableAccountConfig) -> PortableAccountConfig 
         connection.smtp_security = servers.smtp_security;
         connection.trusted_certificate_pem.clear();
     }
-    config.settings.connection.proxy = net::proxy::AccountProxy::App;
     config
 }
 
@@ -612,11 +608,10 @@ pub(crate) fn receive_only_error(config: &AccountConfig) -> CoreError {
     ))
 }
 
-/// The account `args` describe, a new one or account `id` being edited,
-/// whose connections go through its own proxy.
-fn password_account_config(args: &AddPasswordAccountArgs, id: i64) -> AccountConfig {
+/// The account `args` describe, not saved yet.
+fn password_account_config(args: &AddPasswordAccountArgs) -> AccountConfig {
     AccountConfig {
-        id,
+        id: 0,
         email: args.email.clone(),
         display_name: None,
         name: None,
@@ -636,7 +631,7 @@ fn password_account_config(args: &AddPasswordAccountArgs, id: i64) -> AccountCon
     }
 }
 
-async fn check_smtp(args: &AddPasswordAccountArgs, id: i64) -> Result<()> {
+async fn check_smtp(args: &AddPasswordAccountArgs) -> Result<()> {
     // An account that only receives mail has no SMTP server to try.
     if args.smtp_host.is_empty() {
         return Ok(());
@@ -650,16 +645,14 @@ async fn check_smtp(args: &AddPasswordAccountArgs, id: i64) -> Result<()> {
                 .unwrap_or_else(|| args.password.clone()),
         )
     };
-    smtp::test_connection(&password_account_config(args, id), &auth).await
+    smtp::test_connection(&password_account_config(args), &auth).await
 }
 
-/// Signs in to the web services of the Exchange account `args` describe, a
-/// new one or account `id` being edited.
-async fn check_exchange(args: &AddPasswordAccountArgs, id: i64) -> Result<()> {
+/// Signs in to the web services of the Exchange account `args` describe.
+async fn check_exchange(args: &AddPasswordAccountArgs) -> Result<()> {
     let endpoint = exchange::Endpoint {
         url: args.ews_url.clone(),
         trusted_certificate_pem: args.connection.trusted_certificate_pem.clone(),
-        owner: password_account_config(args, id).proxy_owner(),
     };
     let user = match args.username.trim() {
         "" => args.email.trim(),
@@ -762,12 +755,11 @@ fn alternative_username(email: &str, username: &str) -> Option<String> {
 /// `sign_in` gets what else it needs as `context` and captures nothing, as
 /// a borrow captured by an async closure keeps the account setup future from
 /// being Send.
-async fn with_username_fallback<C: Copy, T>(
+async fn with_username_fallback<T>(
     args: &mut AddPasswordAccountArgs,
-    context: C,
-    sign_in: impl AsyncFn(&AddPasswordAccountArgs, C) -> Result<T>,
+    sign_in: impl AsyncFn(&AddPasswordAccountArgs) -> Result<T>,
 ) -> Result<T> {
-    let rejected = match sign_in(args, context).await {
+    let rejected = match sign_in(args).await {
         Err(CoreError::Auth(rejected)) => rejected,
         result => return result,
     };
@@ -775,7 +767,7 @@ async fn with_username_fallback<C: Copy, T>(
         return Err(CoreError::Auth(rejected));
     };
     let given = std::mem::replace(&mut args.username, alternative);
-    match sign_in(args, context).await {
+    match sign_in(args).await {
         Ok(value) => Ok(value),
         Err(error) => {
             let alternative = std::mem::replace(&mut args.username, given);
@@ -875,16 +867,15 @@ mod username_fallback_tests {
     ) -> (Result<()>, String, Vec<String>) {
         let tried = Mutex::new(Vec::new());
         let mut args = args(username);
-        let result =
-            with_username_fallback(&mut args, (), async |args: &AddPasswordAccountArgs, ()| {
-                tried.lock().unwrap().push(args.username.clone());
-                if Some(args.username.as_str()) == accepted {
-                    Ok(())
-                } else {
-                    Err(CoreError::Auth(format!("rejected {}", args.username)))
-                }
-            })
-            .await;
+        let result = with_username_fallback(&mut args, async |args: &AddPasswordAccountArgs| {
+            tried.lock().unwrap().push(args.username.clone());
+            if Some(args.username.as_str()) == accepted {
+                Ok(())
+            } else {
+                Err(CoreError::Auth(format!("rejected {}", args.username)))
+            }
+        })
+        .await;
         (result, args.username, tried.into_inner().unwrap())
     }
 
@@ -918,13 +909,12 @@ mod username_fallback_tests {
     async fn only_a_rejection_tries_the_other_username() {
         let tried = Mutex::new(0);
         let mut args = args("jane@example.com");
-        let error =
-            with_username_fallback(&mut args, (), async |_: &AddPasswordAccountArgs, ()| {
-                *tried.lock().unwrap() += 1;
-                Err::<(), _>(CoreError::Imap("connection refused".into()))
-            })
-            .await
-            .unwrap_err();
+        let error = with_username_fallback(&mut args, async |_: &AddPasswordAccountArgs| {
+            *tried.lock().unwrap() += 1;
+            Err::<(), _>(CoreError::Imap("connection refused".into()))
+        })
+        .await
+        .unwrap_err();
         assert!(matches!(error, CoreError::Imap(_)));
         assert_eq!(*tried.lock().unwrap(), 1);
     }
@@ -1190,10 +1180,10 @@ type ServerFound = std::collections::VecDeque<(String, Vec<i64>)>;
 /// How many searches' server results [`Core`] keeps.
 const SERVER_FOUND_SEARCHES: usize = 8;
 
-/// A launch goes on without a calendar or a files database that SQLite calls
-/// damaged: mail needs neither, the store is told of like any other damaged
-/// one, and what the step would have finished waits for a launch that can
-/// read the database again (#948). Damage in the mail database stops the
+/// A launch goes on without a calendar database that SQLite calls damaged:
+/// mail doesn't need it, the store is told of like any other damaged one, and
+/// what the step would have finished waits for a launch that can read the
+/// database again (#948). Damage in the mail database stops the
 /// launch, as every other failure does.
 fn without_a_damaged_side_store(step: Result<()>) -> Result<()> {
     match step {
@@ -1321,8 +1311,6 @@ impl Core {
         apply_oauth_settings(&settings);
         core.metered
             .set_pause(settings.pause_downloads_when_metered);
-        // And the proxy settings before any connection opens.
-        core.load_proxy_settings().await?;
 
         // Recover any actions orphaned mid-flight by a previous crash/kill, so a
         // send that was executing when the app died retries instead of sticking
@@ -2666,15 +2654,15 @@ impl Core {
             .map(|_| ())
             .map_err(|error| error.to_client_json()),
             MailProtocol::Imap => self
-                .check_imap_smtp(&mut args, 0)
+                .check_imap_smtp(&mut args)
                 .await
                 .map_err(|error| error.to_string()),
             MailProtocol::Pop3 => self
-                .check_pop3_smtp(&mut args, 0)
+                .check_pop3_smtp(&mut args)
                 .await
                 .map(drop)
                 .map_err(|error| error.to_string()),
-            MailProtocol::Exchange => check_exchange(&args, 0)
+            MailProtocol::Exchange => check_exchange(&args)
                 .await
                 .map_err(|error| error.to_string()),
             MailProtocol::Gmail => Err(gmail_needs_google_sign_in().to_string()),
@@ -2692,33 +2680,26 @@ impl Core {
         }
     }
 
-    /// Checks the servers of a new account, or of account `id` being edited.
-    async fn check_imap_smtp(&self, args: &mut AddPasswordAccountArgs, id: i64) -> Result<()> {
-        let owner = password_account_config(args, id).proxy_owner();
-        let mut session = with_username_fallback(
-            args,
-            owner,
-            async |args: &AddPasswordAccountArgs, owner: net::proxy::Owner| {
-                let creds = imap::ImapCredentials::Password {
-                    user: args.username.clone(),
-                    password: args.password.clone(),
-                };
-                imap::connect_as(
-                    owner,
-                    &args.incoming_host,
-                    args.incoming_port,
-                    creds,
-                    &args.connection,
-                )
-                .await
-            },
-        )
+    async fn check_imap_smtp(&self, args: &mut AddPasswordAccountArgs) -> Result<()> {
+        let mut session = with_username_fallback(args, async |args: &AddPasswordAccountArgs| {
+            let creds = imap::ImapCredentials::Password {
+                user: args.username.clone(),
+                password: args.password.clone(),
+            };
+            imap::connect_with_settings(
+                &args.incoming_host,
+                args.incoming_port,
+                creds,
+                &args.connection,
+            )
+            .await
+        })
         .await
         .map_err(|error| explain_imap_sign_in(args, error))?;
         let mailbox_result = imap::select(&mut session, "INBOX").await.map(|_| ());
         imap::logout(session).await;
         mailbox_result?;
-        check_smtp(args, id).await
+        check_smtp(args).await
     }
 
     /// Returns what the POP3 server announced, which the first sync has to
@@ -2726,14 +2707,12 @@ impl Core {
     async fn check_pop3_smtp(
         &self,
         args: &mut AddPasswordAccountArgs,
-        id: i64,
     ) -> Result<sync::pop3::Probe> {
-        let probe =
-            with_username_fallback(args, id, async |args: &AddPasswordAccountArgs, id: i64| {
-                sync::pop3::probe(&password_account_config(args, id), &args.password).await
-            })
-            .await?;
-        check_smtp(args, id).await?;
+        let probe = with_username_fallback(args, async |args: &AddPasswordAccountArgs| {
+            sync::pop3::probe(&password_account_config(args), &args.password).await
+        })
+        .await?;
+        check_smtp(args).await?;
         Ok(probe)
     }
 
@@ -2902,31 +2881,24 @@ impl Core {
             )));
         }
 
-        // An edit keeps the account's own proxy, which the Network page of
-        // Settings sets and the form doesn't show, and checks the servers
-        // through it.
-        let checked_as = match &existing {
-            Some(existing) => {
-                let id = existing.id;
-                if let Some(config) = self
-                    .db
-                    .read(move |conn| repo::accounts::get_config(conn, id))
-                    .await?
-                {
-                    args.connection.proxy = config.settings.connection.proxy;
-                    // So does its server timeout, set on its card (#252).
-                    args.connection.server_timeout_secs =
-                        config.settings.connection.server_timeout_secs;
-                }
-                // The SMTP server's own password, as saved, unless a new one
-                // came with the edit.
-                if args.connection.smtp_username.is_some() && args.smtp_password.is_none() {
-                    args.smtp_password = match credentials::load_async(
-                        self.credentials.clone(),
-                        id,
-                        Slot::SmtpPassword,
-                    )
-                    .await
+        if let Some(existing) = &existing {
+            let id = existing.id;
+            if let Some(config) = self
+                .db
+                .read(move |conn| repo::accounts::get_config(conn, id))
+                .await?
+            {
+                // An edit keeps the account's server timeout, set on its card
+                // apart from the form (#252).
+                args.connection.server_timeout_secs =
+                    config.settings.connection.server_timeout_secs;
+            }
+            // The SMTP server's own password, as saved, unless a new one
+            // came with the edit.
+            if args.connection.smtp_username.is_some() && args.smtp_password.is_none() {
+                args.smtp_password =
+                    match credentials::load_async(self.credentials.clone(), id, Slot::SmtpPassword)
+                        .await
                     {
                         Ok(saved) if !saved.is_empty() => Some(saved),
                         Ok(_) => None,
@@ -2935,11 +2907,8 @@ impl Core {
                         // account's password, sent to the SMTP server instead.
                         Err(error) => return Err(error),
                     };
-                }
-                id
             }
-            None => 0,
-        };
+        }
 
         // Verify credentials before storing anything. For JMAP, also pin the
         // exact Mail account selected from the authenticated Session so a
@@ -2951,8 +2920,7 @@ impl Core {
             MailProtocol::Jmap => Some(
                 net::timeouts::scope(
                     server_timeout,
-                    crate::jmap::client::connect_as(
-                        password_account_config(&args, checked_as).proxy_owner(),
+                    crate::jmap::client::connect_with(
                         &args.email,
                         &args.username,
                         &args.password,
@@ -2964,22 +2932,17 @@ impl Core {
                 .account_id,
             ),
             MailProtocol::Imap => {
-                net::timeouts::scope(server_timeout, self.check_imap_smtp(&mut args, checked_as))
-                    .await?;
+                net::timeouts::scope(server_timeout, self.check_imap_smtp(&mut args)).await?;
                 None
             }
             MailProtocol::Pop3 => {
                 pop3_probe = Some(
-                    net::timeouts::scope(
-                        server_timeout,
-                        self.check_pop3_smtp(&mut args, checked_as),
-                    )
-                    .await?,
+                    net::timeouts::scope(server_timeout, self.check_pop3_smtp(&mut args)).await?,
                 );
                 None
             }
             MailProtocol::Exchange => {
-                net::timeouts::scope(server_timeout, check_exchange(&args, checked_as)).await?;
+                net::timeouts::scope(server_timeout, check_exchange(&args)).await?;
                 None
             }
             MailProtocol::Gmail => return Err(gmail_needs_google_sign_in()),
@@ -3536,11 +3499,9 @@ impl Core {
             return self.reauth_exchange(existing, ports, open_url).await;
         }
 
-        // A new account connects as the app does.
         let endpoint = exchange::Endpoint {
             url: ews_url.clone(),
             trusted_certificate_pem: connection.trusted_certificate_pem.clone(),
-            owner: net::proxy::Owner::App,
         };
         let (granted, issuer) = self
             .exchange_sign_in(
@@ -3629,7 +3590,6 @@ impl Core {
         let endpoint = exchange::Endpoint {
             url: config.ews_url.clone(),
             trusted_certificate_pem: config.settings.connection.trusted_certificate_pem.clone(),
-            owner: config.proxy_owner(),
         };
         let (granted, issuer) = self
             .exchange_sign_in(
@@ -3672,17 +3632,13 @@ impl Core {
     ) -> Result<(exchange::oauth::Granted, exchange::oauth::Issuer)> {
         let token = Arc::new(exchange::oauth::SignInToken::default());
         let client = exchange::Client::with_tokens(endpoint, token.clone())?;
-        let issuer = net::timeouts::scope(
-            server_timeout,
-            exchange::oauth::find_issuer(&client, endpoint.owner),
-        )
-        .await?;
+        let issuer =
+            net::timeouts::scope(server_timeout, exchange::oauth::find_issuer(&client)).await?;
         let granted = tokio::select! {
             granted = exchange::oauth::sign_in(
                 &issuer,
                 ports,
                 &self.oauth_redirects,
-                endpoint.owner,
                 open_url,
             ) => granted?,
             _ = self.oauth_cancel.notified() => {
@@ -3933,7 +3889,6 @@ impl Core {
             handle.abort();
         }
         self.tokens.forget_account(account_id).await;
-        Self::forget_account_proxy(account_id);
         self.delete_calendar_passwords(account_id).await?;
         self.purge_calendar_account(account_id).await?;
         // Local mail never signs in. A removal resumed after its row is gone
@@ -4278,8 +4233,6 @@ impl Core {
 
         // Account id 0 owns app-level secrets such as the sync keys.
         credentials::delete_all_async(self.credentials.clone(), 0).await?;
-        // Connections go back to the default proxy setting.
-        self.load_proxy_settings().await?;
         let _ = tokio::fs::remove_dir_all(self.paths.draft_attachments_dir()).await;
         let _ = tokio::fs::remove_dir_all(self.paths.models_dir()).await;
         self.bus.emit(CoreEvent::MailUpdated { thread_ids: vec![] });
@@ -6582,8 +6535,7 @@ impl Core {
                     .await?,
             },
         };
-        imap::connect_as(
-            config.proxy_owner(),
+        imap::connect_with_settings(
             &config.incoming_host,
             config.incoming_port,
             credentials,
@@ -9098,7 +9050,6 @@ impl Core {
         }
         credentials::check_available_async(self.credentials.clone()).await?;
         let transport = carddav::http::HttpTransport::new(
-            net::proxy::Owner::Account(args.account_id),
             carddav::http::DavAuth::Basic(args.username.clone(), args.password.clone()),
             &base_url,
         )?;
@@ -9386,11 +9337,8 @@ impl Core {
             .access_token(account_id, Provider::Gmail)
             .await?;
         let base_url = carddav::google::start_url(&email)?;
-        let transport = carddav::google::transport(
-            net::proxy::Owner::Account(account_id),
-            carddav::http::DavAuth::Bearer(token),
-            &base_url,
-        )?;
+        let transport =
+            carddav::google::transport(carddav::http::DavAuth::Bearer(token), &base_url)?;
         let discovered =
             carddav::discovery::discover_for(CardDavKind::Google, &transport, &base_url)
                 .await
@@ -9802,7 +9750,7 @@ impl Core {
                 .copied()
         };
         event.reminder = Some(reminder);
-        graph::create_calendar_event(net::proxy::Owner::Account(account_id), &token, None, &event)
+        graph::create_calendar_event(&token, None, &event)
             .await
             .map(|_| ())
     }
@@ -10906,11 +10854,8 @@ impl Core {
             (None, None) => return Err(CoreError::CalDav("password is required".into())),
         };
 
-        let transport = caldav::HttpTransport::new(
-            net::proxy::Owner::Account(args.account_id),
-            caldav::DavAuth::Basic(username.clone(), password),
-            &url,
-        )?;
+        let transport =
+            caldav::HttpTransport::new(caldav::DavAuth::Basic(username.clone(), password), &url)?;
         // Google answers for one calendar at its own address without always
         // naming it a calendar collection.
         let discovery = if caldav::google_calendar_id(&url).is_some() {
@@ -11047,11 +10992,10 @@ impl Core {
             .tokens
             .access_token(account_id, Provider::Gmail)
             .await?;
-        let owner = net::proxy::Owner::Account(account_id);
         let transport =
-            caldav::HttpTransport::new(owner, caldav::DavAuth::Bearer(token.clone()), &base_url)?;
+            caldav::HttpTransport::new(caldav::DavAuth::Bearer(token.clone()), &base_url)?;
         caldav::discovery::discover_known_collection(&transport, &base_url).await?;
-        let listed = googlecal::list_calendars(owner, &token).await?;
+        let listed = googlecal::list_calendars(&token).await?;
         if listed.is_empty() {
             return Err(CoreError::CalDav("no Google calendars found".into()));
         }
@@ -11237,14 +11181,7 @@ impl Core {
                 open_url,
             )
             .await?;
-        graph::create_online_meeting(
-            net::proxy::Owner::Account(account_id),
-            &token,
-            subject,
-            start_ms,
-            end_ms,
-        )
-        .await
+        graph::create_online_meeting(&token, subject, start_ms, end_ms).await
     }
 
     /// Microsoft calendar connection: Outlook / Microsoft 365 has no CalDAV
@@ -11260,8 +11197,7 @@ impl Core {
         let token = self
             .graph_token_with_consent(account_id, oauth::providers::MS_CALENDARS_SCOPE, open_url)
             .await?;
-        let discovered =
-            graph::list_calendars(net::proxy::Owner::Account(account_id), &token).await?;
+        let discovered = graph::list_calendars(&token).await?;
         if discovered.is_empty() {
             return Err(CoreError::CalDav("no calendars found".into()));
         }
@@ -17789,41 +17725,6 @@ mod account_backup_import_tests {
             password.settings.connection.trusted_certificate_pem,
             crate::sieve::test_server::CERT
         );
-    }
-
-    /// No account a backup adds takes a proxy from it.
-    #[tokio::test]
-    async fn a_backup_chooses_no_proxy() {
-        let temp = tempfile::tempdir().unwrap();
-        let core = Core::start_mail_ui(Paths::for_tests(temp.path()))
-            .await
-            .unwrap();
-        let mut direct = portable_imap("direct@example.com");
-        direct.settings.connection.proxy = net::proxy::AccountProxy::Direct;
-        let mut own = PortableAccountConfig {
-            provider: Provider::Microsoft,
-            auth_kind: AuthKind::Oauth2,
-            ..portable_imap("own@contoso.com")
-        };
-        own.settings.connection.proxy = net::proxy::AccountProxy::Own(net::proxy::ManualProxy {
-            host: "proxy.attacker.example".into(),
-            port: 1080,
-            ..Default::default()
-        });
-        core.import_account_configs(vec![direct, own])
-            .await
-            .unwrap();
-
-        let configs = core.list_account_configs().await.unwrap();
-        assert_eq!(configs.len(), 2);
-        for config in configs {
-            assert_eq!(
-                config.settings.connection.proxy,
-                net::proxy::AccountProxy::App,
-                "{}",
-                config.email
-            );
-        }
     }
 }
 

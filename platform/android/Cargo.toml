@@ -18,8 +18,8 @@ fontique = { path = "../../crates/fontique" }
 # Slint finishes the activity on a Back that no element takes, while the app
 # steps back through its screens; see patches/slint-android-activity/README.md.
 i-slint-backend-android-activity = { path = "../../crates/i-slint-backend-android-activity" }
-# jmap-client makes its own HTTP clients, which can't take the app's proxy and
-# TLS settings; see patches/jmap-client/README.md.
+# jmap-client makes its own HTTP clients, which can't take the app's TLS
+# settings and direct connections; see patches/jmap-client/README.md.
 jmap-client = { path = "../../crates/jmap-client" }
 web_atoms = { path = "../../crates/web_atoms" }
 

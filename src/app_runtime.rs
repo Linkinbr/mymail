@@ -54,11 +54,10 @@ fn builder() -> tokio::runtime::Builder {
     //
     // The threads for blocking work keep Tokio's own limit. They start when
     // work needs one and end after ten idle seconds, so an idle app has none.
-    // Every account that starts reads its password, asks for the system's
-    // proxy and resolves its server on them, files are read on them, and a
-    // worker that blocks in place hands its tasks to one. With only a few,
-    // one slow answer, as when Windows takes seconds to look for a proxy,
-    // held up every task, the ones the window waits for included.
+    // Every account that starts reads its password and resolves its server on
+    // them, files are read on them, and a worker that blocks in place hands
+    // its tasks to one. With only a few, one slow answer, as from a name
+    // server, holds up every task, the ones the window waits for included.
     builder.worker_threads(2).enable_all();
     builder
 }
@@ -103,7 +102,7 @@ mod tests {
         use std::sync::{Condvar, Mutex};
 
         // More accounts than the runtime has workers, all waiting at once
-        // on a slow answer, such as the system's proxy.
+        // on a slow answer, such as a name server's.
         const ACCOUNTS: usize = 8;
         let owner = AppRuntime::start().unwrap();
         let answered = Arc::new((Mutex::new(false), Condvar::new()));

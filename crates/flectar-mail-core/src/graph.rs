@@ -8,7 +8,7 @@
 
 use crate::error::{CoreError, Result};
 use crate::http_body;
-use crate::net::proxy::{Owner, SharedClient};
+use crate::net::http::SharedClient;
 
 pub const GRAPH_BASE: &str = "https://graph.microsoft.com/v1.0";
 const MAX_GRAPH_RESPONSE_BODY_BYTES: usize = 16 * 1024 * 1024;
@@ -16,7 +16,7 @@ const MAX_GRAPH_PAGINATION_URL_BYTES: usize = 16 * 1024;
 const MAX_GRAPH_CALENDAR_PAGES: usize = 100;
 const MAX_GRAPH_CALENDARS: usize = 10_000;
 
-fn graph_http_client(owner: Owner) -> Result<reqwest::Client> {
+fn graph_http_client() -> Result<reqwest::Client> {
     static HTTP: SharedClient = SharedClient::new(|builder| {
         builder
             .user_agent("flectar-mail-graph/0.1")
@@ -24,7 +24,7 @@ fn graph_http_client(owner: Owner) -> Result<reqwest::Client> {
             .timeout(std::time::Duration::from_secs(30))
             .redirect(reqwest::redirect::Policy::none())
     });
-    HTTP.get(owner)
+    HTTP.get()
         .map_err(|error| CoreError::Network(format!("graph HTTP client: {error}")))
 }
 
@@ -77,7 +77,6 @@ pub struct GraphTimes {
 /// to `NeedsReauth` so callers can trigger consent. Returns the HTTP status
 /// and raw body so callers can react to e.g. `410 Gone`.
 async fn request_raw(
-    owner: Owner,
     method: reqwest::Method,
     access_token: &str,
     path_or_url: &str,
@@ -99,10 +98,10 @@ async fn request_raw(
                     .unwrap(),
             )
         }
-        None => (url, graph_http_client(owner)?),
+        None => (url, graph_http_client()?),
     };
     #[cfg(not(test))]
-    let client = graph_http_client(owner)?;
+    let client = graph_http_client()?;
     // reqwest is built without the `json` feature here, so set the body/headers
     // by hand rather than `.json()`.
     let mut req = client.request(method, url).bearer_auth(access_token);
@@ -158,14 +157,13 @@ fn throttled(
 
 /// Like `request_raw`, but any non-2xx is an error and the body is parsed.
 async fn request_json(
-    owner: Owner,
     method: reqwest::Method,
     access_token: &str,
     path_or_url: &str,
     body: Option<&serde_json::Value>,
 ) -> Result<serde_json::Value> {
     let m = method.clone();
-    let (status, text) = request_raw(owner, method, access_token, path_or_url, body, None).await?;
+    let (status, text) = request_raw(method, access_token, path_or_url, body, None).await?;
     if !(200..300).contains(&status) {
         return Err(CoreError::Network(format!(
             "graph {m} request failed ({status}): {}",
@@ -235,12 +233,11 @@ fn response_excerpt(body: &str) -> String {
 }
 
 async fn post(
-    owner: Owner,
     access_token: &str,
     path: &str,
     body: &serde_json::Value,
 ) -> Result<serde_json::Value> {
-    request_json(owner, reqwest::Method::POST, access_token, path, Some(body)).await
+    request_json(reqwest::Method::POST, access_token, path, Some(body)).await
 }
 
 /// Create an ad-hoc Teams meeting via `POST /me/onlineMeetings`.
@@ -249,7 +246,6 @@ async fn post(
 /// is advisory for an online meeting (the join URL stays valid regardless), but
 /// a sensible start/end keeps it tidy in the organizer's Teams calendar.
 pub async fn create_online_meeting(
-    owner: Owner,
     access_token: &str,
     subject: &str,
     start_ms: i64,
@@ -260,7 +256,7 @@ pub async fn create_online_meeting(
         "startDateTime": rfc3339(start_ms)?,
         "endDateTime": rfc3339(end_ms)?,
     });
-    let parsed = post(owner, access_token, "/me/onlineMeetings", &payload).await?;
+    let parsed = post(access_token, "/me/onlineMeetings", &payload).await?;
     // v1.0 returns `joinWebUrl`; older payloads used `joinUrl`. Accept either.
     let join_url = parsed
         .get("joinWebUrl")
@@ -363,14 +359,12 @@ fn reminder_payload(minutes: Option<i64>) -> serde_json::Value {
 /// was invited to has its own reminder in their calendar, and changing it
 /// tells nobody.
 pub async fn set_event_reminder(
-    owner: Owner,
     access_token: &str,
     event_id: &str,
     minutes: Option<i64>,
 ) -> Result<()> {
     let url = graph_resource_url(&["me", "events", event_id])?;
     request_json(
-        owner,
         reqwest::Method::PATCH,
         access_token,
         url.as_str(),
@@ -403,11 +397,7 @@ const REMINDER_SIGNAL_TIME: &str = "SystemTime {00062008-0000-0000-C000-00000000
 /// Read what Outlook keeps of the reminder of event `event_id`: `GET
 /// /me/events/{id}` with the signal time as an extended property, the only
 /// way Graph gives it.
-pub async fn reminder_signal(
-    owner: Owner,
-    access_token: &str,
-    event_id: &str,
-) -> Result<ReminderSignal> {
+pub async fn reminder_signal(access_token: &str, event_id: &str) -> Result<ReminderSignal> {
     let mut url = graph_resource_url(&["me", "events", event_id])?;
     url.query_pairs_mut()
         .append_pair("$select", "id,isReminderOn")
@@ -415,14 +405,7 @@ pub async fn reminder_signal(
             "$expand",
             &format!("singleValueExtendedProperties($filter=id eq '{REMINDER_SIGNAL_TIME}')"),
         );
-    let event = request_json(
-        owner,
-        reqwest::Method::GET,
-        access_token,
-        url.as_str(),
-        None,
-    )
-    .await?;
+    let event = request_json(reqwest::Method::GET, access_token, url.as_str(), None).await?;
     Ok(reminder_signal_of(&event))
 }
 
@@ -470,8 +453,8 @@ fn signal_time(value: &str) -> Option<i64> {
 /// on to the next occurrence (MS-OXORMDR 3.1.4.6.2). Exchange keeps it in
 /// the user's own copy and tells no one else. False when Outlook doesn't
 /// have the event any more, or turns it down.
-pub async fn dismiss_reminder(owner: Owner, access_token: &str, event_id: &str) -> Result<bool> {
-    reminder_action(owner, access_token, event_id, "dismissReminder", None).await
+pub async fn dismiss_reminder(access_token: &str, event_id: &str) -> Result<bool> {
+    reminder_action(access_token, event_id, "dismissReminder", None).await
 }
 
 /// Snooze the reminder Outlook shows for an event until `until`, on every
@@ -479,20 +462,14 @@ pub async fn dismiss_reminder(owner: Owner, access_token: &str, event_id: &str) 
 /// snooze is to go no later than its next occurrence's reminder
 /// (MS-OXORMDR 3.1.4.7.2), which the caller sees to. False as for
 /// [`dismiss_reminder`].
-pub async fn snooze_reminder(
-    owner: Owner,
-    access_token: &str,
-    event_id: &str,
-    until: i64,
-) -> Result<bool> {
+pub async fn snooze_reminder(access_token: &str, event_id: &str, until: i64) -> Result<bool> {
     let body = serde_json::json!({
         "newReminderTime": { "dateTime": graph_datetime(until, false)?, "timeZone": "UTC" },
     });
-    reminder_action(owner, access_token, event_id, "snoozeReminder", Some(&body)).await
+    reminder_action(access_token, event_id, "snoozeReminder", Some(&body)).await
 }
 
 async fn reminder_action(
-    owner: Owner,
     access_token: &str,
     event_id: &str,
     action: &str,
@@ -500,7 +477,6 @@ async fn reminder_action(
 ) -> Result<bool> {
     let url = graph_resource_url(&["me", "events", event_id, action])?;
     let (status, text) = request_raw(
-        owner,
         reqwest::Method::POST,
         access_token,
         url.as_str(),
@@ -529,18 +505,11 @@ async fn reminder_action(
 /// whose owner is the default calendar's. A calendar someone shares with
 /// the user names that person as its owner, the user can't share it on,
 /// and its reminders are that person's.
-pub async fn owns_calendar(owner: Owner, access_token: &str, calendar_id: &str) -> Result<bool> {
+pub async fn owns_calendar(access_token: &str, calendar_id: &str) -> Result<bool> {
     let mut url = graph_resource_url(&["me", "calendars", calendar_id])?;
     url.query_pairs_mut()
         .append_pair("$select", "id,isDefaultCalendar,canShare,owner");
-    let calendar = request_json(
-        owner,
-        reqwest::Method::GET,
-        access_token,
-        url.as_str(),
-        None,
-    )
-    .await?;
+    let calendar = request_json(reqwest::Method::GET, access_token, url.as_str(), None).await?;
     if owned_calendar(&calendar, None) {
         return Ok(true);
     }
@@ -552,7 +521,6 @@ pub async fn owns_calendar(owner: Owner, access_token: &str, calendar_id: &str) 
         return Ok(false);
     }
     let default = request_json(
-        owner,
         reqwest::Method::GET,
         access_token,
         "/me/calendar?$select=id,owner",
@@ -593,7 +561,6 @@ fn owned_calendar(calendar: &serde_json::Value, default: Option<&serde_json::Val
 /// Outlook/Teams render them in the viewer's own timezone. Returns the Graph
 /// event id so sync can track the resource.
 pub async fn create_calendar_event(
-    owner: Owner,
     access_token: &str,
     calendar_id: Option<&str>,
     ev: &GraphEvent<'_>,
@@ -602,7 +569,7 @@ pub async fn create_calendar_event(
         Some(id) => graph_resource_url(&["me", "calendars", id, "events"])?.to_string(),
         None => "/me/events".to_string(),
     };
-    let created = post(owner, access_token, &path, &event_payload(ev)?).await?;
+    let created = post(access_token, &path, &event_payload(ev)?).await?;
     Ok(created
         .get("id")
         .and_then(|v| v.as_str())
@@ -613,14 +580,12 @@ pub async fn create_calendar_event(
 /// Change the fields `ev` has of an existing event (`PATCH
 /// /me/events/{id}`). Outlook keeps the others as they are.
 pub async fn update_calendar_event(
-    owner: Owner,
     access_token: &str,
     event_id: &str,
     ev: &GraphEvent<'_>,
 ) -> Result<()> {
     let url = graph_resource_url(&["me", "events", event_id])?;
     request_json(
-        owner,
         reqwest::Method::PATCH,
         access_token,
         url.as_str(),
@@ -632,10 +597,9 @@ pub async fn update_calendar_event(
 
 /// Delete an event via `DELETE /me/events/{id}`. A 404 counts as success
 /// (already gone remotely).
-pub async fn delete_calendar_event(owner: Owner, access_token: &str, event_id: &str) -> Result<()> {
+pub async fn delete_calendar_event(access_token: &str, event_id: &str) -> Result<()> {
     let url = graph_resource_url(&["me", "events", event_id])?;
     let (status, text) = request_raw(
-        owner,
         reqwest::Method::DELETE,
         access_token,
         url.as_str(),
@@ -678,7 +642,6 @@ fn answer_body(comment: Option<&str>, send_response: bool) -> serde_json::Value 
 /// `tentativelyAccept` or `decline`. With `send_response` Exchange sends the
 /// organizer the answer and its comment.
 pub async fn answer_event(
-    owner: Owner,
     access_token: &str,
     event_id: &str,
     partstat: &str,
@@ -689,7 +652,6 @@ pub async fn answer_event(
     let url = graph_resource_url(&["me", "events", event_id, action])?;
     let body = answer_body(comment, send_response);
     let (status, text) = request_raw(
-        owner,
         reqwest::Method::POST,
         access_token,
         url.as_str(),
@@ -713,7 +675,6 @@ pub async fn answer_event(
 /// for covers both the original start and `moved_to`, where an occurrence
 /// changed on its own takes place now.
 pub async fn occurrence_id(
-    owner: Owner,
     access_token: &str,
     series_id: &str,
     original: i64,
@@ -736,7 +697,7 @@ pub async fn occurrence_id(
             ));
         }
         let (status, text) =
-            request_raw(owner, reqwest::Method::GET, access_token, &next, None, None).await?;
+            request_raw(reqwest::Method::GET, access_token, &next, None, None).await?;
         // A newly created series may not have materialized instances yet.
         // Leave the occurrence action waiting instead of spending its retries.
         if status == 404 {
@@ -812,13 +773,13 @@ pub struct GraphCalendar {
 }
 
 /// List the account's calendars.
-pub async fn list_calendars(owner: Owner, access_token: &str) -> Result<Vec<GraphCalendar>> {
+pub async fn list_calendars(access_token: &str) -> Result<Vec<GraphCalendar>> {
     let mut out = Vec::new();
     let mut url =
         "/me/calendars?$select=id,name,hexColor,isDefaultCalendar,canEdit&$top=100".to_string();
     let mut seen_links = std::collections::HashSet::new();
     for _ in 0..MAX_GRAPH_CALENDAR_PAGES {
-        let page = request_json(owner, reqwest::Method::GET, access_token, &url, None).await?;
+        let page = request_json(reqwest::Method::GET, access_token, &url, None).await?;
         for c in page
             .get("value")
             .and_then(|v| v.as_array())
@@ -938,9 +899,8 @@ pub fn delta_url(calendar_id: &str, start_ms: i64, end_ms: i64) -> Result<String
 /// Fetch one delta page (initial URL, nextLink or deltaLink). `Ok(None)`
 /// means the delta token expired (`410 Gone`): the caller restarts from a
 /// fresh `delta_url`.
-pub async fn delta_page(owner: Owner, access_token: &str, url: &str) -> Result<Option<DeltaPage>> {
+pub async fn delta_page(access_token: &str, url: &str) -> Result<Option<DeltaPage>> {
     let (status, text) = request_raw(
-        owner,
         reqwest::Method::GET,
         access_token,
         url,

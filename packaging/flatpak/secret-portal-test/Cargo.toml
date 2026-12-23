@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 flectar-mail-core = { path = "../../../crates/flectar-mail-core" }
 ashpd = { version = "0.11", default-features = false, features = ["async-std"] }
-zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+zbus = { version = "5", default-features = false, features = ["async-io"] }
 tokio = { version = "1", features = ["rt", "time"] }
 tracing = "0.1"
 
@@ -35,7 +35,7 @@ i-slint-renderer-software = { path = "../../../crates/i-slint-renderer-software"
 # variable fonts without an italic face, such as the bundled Google Sans Flex,
 # stay upright; see patches/fontique/README.md.
 fontique = { path = "../../../crates/fontique" }
-# jmap-client makes its own HTTP clients, which can't take the app's proxy; see
+# jmap-client makes its own HTTP clients, which can't take the app's settings; see
 # patches/jmap-client/README.md.
 jmap-client = { path = "../../../crates/jmap-client" }
 # html5ever's table of named character references costs 230 KiB of private

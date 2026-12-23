@@ -201,7 +201,7 @@ struct HistoryPage {
 
 impl GmailApi {
     fn new(ctx: SyncCtx, account: AccountConfig) -> Result<Self> {
-        let http = crate::net::proxy::http_builder(account.proxy_owner())
+        let http = crate::net::tls::client_builder()
             .connect_timeout(std::time::Duration::from_secs(10))
             .timeout(HTTP_TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
@@ -4208,12 +4208,7 @@ async fn prepare_draft(ctx: &SyncCtx, api: &GmailApi, draft_id: i64) -> Result<P
     })
 }
 
-async fn save_remote_draft(
-    ctx: &SyncCtx,
-    config: &AccountConfig,
-    api: &GmailApi,
-    draft_id: i64,
-) -> Result<()> {
+async fn save_remote_draft(ctx: &SyncCtx, api: &GmailApi, draft_id: i64) -> Result<()> {
     if agent_draft_replaced(ctx, api, GMAIL_API, draft_id).await? {
         // Sync gets the version of the user.
         drop_agent_save(ctx, draft_id).await?;
@@ -4709,7 +4704,7 @@ async fn apply_action(
                 .as_i64()
                 .or(action.message_id)
                 .ok_or_else(|| CoreError::Other("draft save omitted draftId".into()))?;
-            return save_remote_draft(ctx, config, api, draft_id).await;
+            return save_remote_draft(ctx, api, draft_id).await;
         }
         "delete_draft" => {
             if let Some(draft_id) = action.payload["gmailDraftId"].as_str() {

@@ -463,16 +463,6 @@ pub(crate) fn launch_activation_token() -> Option<String> {
     None
 }
 
-/// The launch token as the environment variable it arrived in, so a process
-/// that replaces this one can still use it.
-#[cfg(desktop)]
-pub(crate) fn launch_activation_variable() -> Option<(&'static str, String)> {
-    #[cfg(linux_desktop)]
-    return activation::launch_token_variable();
-    #[cfg(not(linux_desktop))]
-    None
-}
-
 /// Ask the platform to focus the main window, using a launcher's activation
 /// token where the desktop requires one. A window shown from the tray is
 /// created again first, so this waits for the native window.

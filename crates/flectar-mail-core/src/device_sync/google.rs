@@ -5,7 +5,6 @@
 use super::drive;
 use crate::error::{CoreError, Result};
 use crate::models::{Provider, now_ms};
-use crate::net::proxy::Owner;
 use crate::oauth::flow::OAuthOutcome;
 use crate::oauth::providers::GOOGLE;
 use crate::oauth::redirect::OAuthRedirectBrokerHandle;
@@ -126,7 +125,6 @@ impl Google {
             RefreshedToken::new(given.access_token, given.expires_in)
         } else {
             refresh_google(
-                Owner::App,
                 &self.token_url,
                 &self.sign_in.refresh_token,
                 &self.sign_in.client_id,

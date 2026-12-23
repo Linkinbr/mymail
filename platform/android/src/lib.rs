@@ -116,11 +116,6 @@ fn android_main(app: slint::android::AndroidApp) {
         tracing::warn!(%error, "could not tell which key signed the app");
     }
     trust::install_for_window(&app).expect("failed to set up Android's certificate checks");
-    // SAFETY: AndroidApp owns the live process VM.
-    match unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) } {
-        Ok(vm) => proxy::install(vm),
-        Err(error) => tracing::warn!(%error, "the system's proxy settings are unavailable"),
-    }
     let internal = app
         .internal_data_path()
         .expect("Android did not provide an app-private data directory");
@@ -203,7 +198,6 @@ mod motion;
 #[cfg(target_os = "android")]
 mod pdf;
 #[cfg(target_os = "android")]
-mod proxy;
 mod signing;
 #[cfg(target_os = "android")]
 mod spelling;

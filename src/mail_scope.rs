@@ -171,27 +171,6 @@ impl Scope {
         }
     }
 
-    /// The same place across every shown account: an account's standard
-    /// mailbox becomes the unified one, and its folders and labels the
-    /// unified inbox.
-    #[must_use]
-    pub(crate) const fn unified(self) -> Self {
-        match self {
-            Self::Account { mailbox, .. } => Self::Unified(mailbox),
-            Self::Folder(_)
-            | Self::Label {
-                kind: LabelKind::Account,
-                ..
-            } => Self::UNIFIED_INBOX,
-            Self::Unified(_)
-            | Self::Important
-            | Self::Other
-            | Self::Snoozed
-            | Self::Scheduled
-            | Self::Label { .. } => self,
-        }
-    }
-
     /// Whether the mail this list shows is in `target` already: the list's
     /// own mailbox, or the one a unified list or an inbox half shows it from.
     /// Folders are told apart by scope, since several can have one name.
@@ -552,22 +531,6 @@ mod tests {
             assert!(key.parse::<Scope>().is_err(), "{key:?}");
         }
         assert!(serde_json::from_str::<Scope>("\"Person / Inbox\"").is_err());
-    }
-
-    #[test]
-    fn an_accounts_places_unify_to_the_same_mailbox_or_the_inbox() {
-        for scope in every_scope() {
-            let expected = match scope {
-                Scope::Account { mailbox, .. } => Scope::Unified(mailbox),
-                Scope::Folder(_)
-                | Scope::Label {
-                    kind: LabelKind::Account,
-                    ..
-                } => Scope::UNIFIED_INBOX,
-                other => other,
-            };
-            assert_eq!(scope.unified(), expected, "{scope}");
-        }
     }
 
     #[test]

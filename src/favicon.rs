@@ -1,4 +1,4 @@
-use flectar_mail_core::net::proxy::{Owner, SharedClient};
+use flectar_mail_core::net::http::SharedClient;
 use image::{DynamicImage, ImageReader, Limits, Rgba, RgbaImage, imageops::FilterType};
 use reqwest::{StatusCode, Url, header::CONTENT_TYPE};
 use sha2::{Digest, Sha256};
@@ -75,8 +75,6 @@ pub struct FaviconLoader {
     cache_dir: PathBuf,
 }
 
-/// Icons come through the app's proxy, on clients built again when the proxy
-/// settings change.
 static FAVICON_HTTP: SharedClient = SharedClient::new(|builder| {
     builder
         .user_agent("Flectar Mail native sender icon/0.1")
@@ -164,7 +162,7 @@ impl FaviconLoader {
     async fn fetch_icon_bytes(&self, domain: &str) -> Result<Option<Vec<u8>>, String> {
         let url = format!("https://twenty-icons.com/{domain}/{SERVICE_ICON_SIZE}");
         let client = FAVICON_HTTP
-            .get(Owner::App)
+            .get()
             .map_err(|error| format!("could not create favicon client: {error}"))?;
         let response = client
             .get(url)
@@ -249,7 +247,7 @@ impl ProfileAvatarLoader {
         }
 
         let response = AVATAR_HTTP
-            .get(Owner::App)
+            .get()
             .ok()?
             .get(source_url)
             .send()

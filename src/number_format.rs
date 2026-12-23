@@ -1,6 +1,5 @@
 //! Numbers written the way the UI language writes them, as CLDR has it:
-//! "4,812" in English, "4.812" in German, "4 812" in Russian, and sizes such
-//! as "2.4 GB" in English and "2,4 GB" in Spanish.
+//! "4,812" in English, "4.812" in German, "4 812" in Russian.
 
 use std::cell::Cell;
 
@@ -43,14 +42,6 @@ fn grouping(language: &str) -> Grouping {
     }
 }
 
-/// What `language` puts before a number's decimals, as CLDR has it.
-fn decimal_mark(language: &str) -> char {
-    match language {
-        "cs" | "da" | "de" | "es" | "fr" | "it" | "nl" | "pt_BR" | "ru" | "tr" => ',',
-        _ => '.',
-    }
-}
-
 /// Write numbers the way `language`, a bundled translation's code, does.
 pub(crate) fn set_language(language: &str) {
     GROUPING.with(|current| current.set(grouping(language)));
@@ -85,38 +76,6 @@ pub(crate) fn count(value: u64) -> String {
     text
 }
 
-/// A size in bytes the way the UI language writes it: "2.4 GB" in English,
-/// "2,4 GB" in German, "2,4 Go" in French. Units step by 1024, and a size
-/// keeps one decimal below 100 of its unit unless it's whole.
-pub(crate) fn bytes(value: u64) -> String {
-    let language = LANGUAGE.with(Cell::get);
-    // CLDR's short digital units, and the space before them.
-    let (units, space): ([&str; 5], &str) = match language {
-        "fr" => (["o", "ko", "Mo", "Go", "To"], "\u{a0}"),
-        "ru" => (["Б", "кБ", "МБ", "ГБ", "ТБ"], "\u{a0}"),
-        "ko" => (["byte", "kB", "MB", "GB", "TB"], ""),
-        _ => (["B", "kB", "MB", "GB", "TB"], "\u{a0}"),
-    };
-    let mut amount = value as f64;
-    let mut unit = 0;
-    while amount >= 1024.0 && unit < units.len() - 1 {
-        amount /= 1024.0;
-        unit += 1;
-    }
-    let tenths = (amount * 10.0).round() as u64;
-    let number = if unit == 0 || amount >= 100.0 || tenths.is_multiple_of(10) {
-        count(amount.round() as u64)
-    } else {
-        format!(
-            "{}{}{}",
-            count(tenths / 10),
-            decimal_mark(language),
-            tenths % 10
-        )
-    };
-    format!("{number}{space}{}", units[unit])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,26 +102,5 @@ mod tests {
         assert_eq!(count(4812), "4\u{a0}812");
         set_language("ko");
         assert_eq!(count(4812), "4,812");
-    }
-
-    #[test]
-    fn sizes_are_written_the_way_the_language_writes_them() {
-        set_language("en");
-        assert_eq!(bytes(512), "512\u{a0}B");
-        assert_eq!(bytes(2_576_980_378), "2.4\u{a0}GB");
-        assert_eq!(bytes(10 * 1024 * 1024 * 1024), "10\u{a0}GB");
-        assert_eq!(bytes(150 * 1024 * 1024), "150\u{a0}MB");
-        set_language("de");
-        assert_eq!(bytes(2_576_980_378), "2,4\u{a0}GB");
-        set_language("fr");
-        assert_eq!(bytes(2_576_980_378), "2,4\u{a0}Go");
-        set_language("ru");
-        assert_eq!(bytes(1536), "1,5\u{a0}кБ");
-        set_language("cs");
-        assert_eq!(bytes(2_576_980_378), "2,4\u{a0}GB");
-        set_language("ko");
-        assert_eq!(bytes(512), "512byte");
-        assert_eq!(bytes(2_576_980_378), "2.4GB");
-        set_language("en");
     }
 }

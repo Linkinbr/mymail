@@ -456,8 +456,6 @@ fn background_services(env: &mut JNIEnv, context: &JObject) -> Result<EngineServ
     crate::observability::install();
     crate::trust::install(env, context)
         .map_err(|error| format!("Android certificate checks: {error}"))?;
-    let vm = env.get_java_vm().map_err(|error| error.to_string())?;
-    crate::proxy::install(vm);
     let directory = |env: &mut JNIEnv, method: &str| -> Result<PathBuf, String> {
         let file = env
             .call_method(context, method, "()Ljava/io/File;", &[])

@@ -335,7 +335,6 @@ async fn fixture(behavior: Behavior) -> (Fixture, Option<Session>) {
         incoming_security: ConnectionSecurity::Tls,
         smtp_security: ConnectionSecurity::Tls,
         trusted_certificate_pem: CERT.into(),
-        proxy: Default::default(),
         incoming_login: Default::default(),
         smtp_login: Default::default(),
         smtp_username: None,

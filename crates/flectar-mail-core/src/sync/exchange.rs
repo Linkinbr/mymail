@@ -100,7 +100,6 @@ pub(crate) async fn connect(ctx: &SyncCtx, config: &AccountConfig) -> Result<Cli
     let endpoint = Endpoint {
         url: config.ews_url.clone(),
         trusted_certificate_pem: config.settings.connection.trusted_certificate_pem.clone(),
-        owner: config.proxy_owner(),
     };
     if config.auth_kind == AuthKind::Oauth2 {
         let tokens = AccountTokens {

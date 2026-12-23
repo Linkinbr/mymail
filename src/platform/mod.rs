@@ -49,11 +49,8 @@ pub(crate) mod windows_install;
 #[cfg(target_os = "windows")]
 pub(crate) mod windows_security;
 
-/// The operating system's proxy settings.
-mod system_proxy;
 // Whether the connection is metered (#253).
 pub(crate) mod metered;
-pub(crate) use system_proxy::install as install_system_proxy;
 
 /// The certificate that signed an Android copy of the app. Google picks the
 /// Cloud project for a sign-in from it rather than from a client ID, and only

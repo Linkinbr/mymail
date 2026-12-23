@@ -37,7 +37,6 @@ pub(crate) use soap::Problem;
 
 use crate::error::{CoreError, LimitKind, Result};
 use crate::net;
-use crate::net::proxy::Owner;
 use auth::Scheme;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -84,8 +83,6 @@ pub struct Endpoint {
     pub url: String,
     /// Certificates the user imported for this account, as PEM.
     pub trusted_certificate_pem: String,
-    /// Whose proxy settings the connections follow.
-    pub owner: Owner,
 }
 
 /// The address of Exchange Web Services as the user typed it, completed: a
@@ -119,7 +116,6 @@ impl Endpoint {
         Server::new(&Endpoint {
             url: url.to_owned(),
             trusted_certificate_pem: String::new(),
-            owner: Owner::App,
         })
         .map(drop)
     }
@@ -162,8 +158,9 @@ enum SignIn {
 /// Where requests go, from an endpoint.
 struct Server {
     url: url::Url,
-    /// The server's name or address, for TLS and the proxy.
+    /// The server's name or address, to connect to and for TLS.
     host: String,
+    port: u16,
     /// The host with the port unless it's 443, for the Host header and
     /// messages.
     authority: String,
@@ -172,7 +169,6 @@ struct Server {
     /// The service principal name NTLM sign-ins name: `HTTP/` and the host
     /// name, without the port, the form IIS checks with Extended Protection.
     spn: String,
-    owner: Owner,
 }
 
 impl Server {
@@ -208,11 +204,11 @@ impl Server {
             .map_err(|_| invalid())?;
         Ok(Self {
             spn: format!("HTTP/{host}"),
+            port: url.port_or_known_default().unwrap_or(443),
             url,
             host,
             authority,
             target,
-            owner: endpoint.owner,
         })
     }
 }
@@ -797,7 +793,7 @@ impl Client {
         );
         headers.insert(
             header::USER_AGENT,
-            HeaderValue::from_static(net::proxy::USER_AGENT),
+            HeaderValue::from_static(net::http::USER_AGENT),
         );
         headers.insert(
             header::CONTENT_TYPE,
