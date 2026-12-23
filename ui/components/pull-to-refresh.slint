@@ -2,11 +2,11 @@ import { ActivitySpinner } from "activity-spinner.slint";
 import { AppTheme, MotionSettings } from "../design-system.slint";
 import { AppIcon } from "../app-icon.slint";
 
-// Phones on Android, iOS and HarmonyOS refresh lists by pulling them down,
+// Phones on Android and iOS refresh lists by pulling them down,
 // so their toolbars need no refresh button. It gives way to an item at the
 // end of the toolbar's menu there.
 export global PullRefresh {
-    out property <bool> native: AppIcon.platform == "android" || AppIcon.platform == "ios" || AppIcon.platform == "ohos";
+    out property <bool> native: AppIcon.platform == "android" || AppIcon.platform == "ios";
 }
 
 // Pull to refresh for a touch list, as on Android and iOS. Dragging down from

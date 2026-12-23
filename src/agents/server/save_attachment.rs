@@ -336,11 +336,6 @@ fn program_folders(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
         folders.extend(std::env::split_paths(&config_dirs).map(|folder| folder.join("autostart")));
         folders.push("/etc/xdg/autostart".into());
     }
-    #[cfg(target_os = "macos")]
-    {
-        folders.extend(var("HOME").map(|home| PathBuf::from(home).join("Library/LaunchAgents")));
-        folders.push("/Library/LaunchAgents".into());
-    }
     #[cfg(windows)]
     {
         const STARTUP: &str = r"Microsoft\Windows\Start Menu\Programs\Startup";
@@ -367,7 +362,7 @@ fn runs_programs(programs: &[PathBuf], typed: &Path, opened: &Path) -> bool {
         .any(|key| key == typed || key == opened)
 }
 
-/// A form of `folder` to compare. The folders of Windows and macOS do not
+/// A form of `folder` to compare. The folders of Windows do not
 /// tell capitals from small letters.
 fn folder_key(folder: &Path) -> String {
     let folder = folder.components().collect::<PathBuf>();
@@ -380,8 +375,6 @@ fn folder_key(folder: &Path) -> String {
             (None, None) => key,
         };
         key.trim_end_matches('\\').to_lowercase()
-    } else if cfg!(target_os = "macos") {
-        key.to_lowercase()
     } else {
         key.into_owned()
     }
@@ -526,17 +519,7 @@ pub(super) fn has_settings_name(path: &Path) -> bool {
         {
             return true;
         }
-        // The folders of OneDrive, iCloud Drive and other file services are
-        // in Library too.
-        if cfg!(target_os = "macos")
-            && name.eq_ignore_ascii_case("Library")
-            && !names.peek().is_some_and(|next| {
-                next.eq_ignore_ascii_case("CloudStorage")
-                    || next.eq_ignore_ascii_case("Mobile Documents")
-            })
-        {
-            return true;
-        }
+    }
     }
     false
 }
@@ -670,22 +653,6 @@ mod tests {
             for folder in &closed {
                 assert!(runs_programs(&programs, folder, folder), "{folder:?}");
             }
-        }
-        #[cfg(target_os = "macos")]
-        {
-            let programs = program_folders(environment(&[("HOME", &root)]));
-            closed = vec![
-                root.join("Library/LaunchAgents"),
-                "/Library/LaunchAgents".into(),
-            ];
-            for folder in &closed {
-                assert!(runs_programs(&programs, folder, folder), "{folder:?}");
-            }
-            assert!(runs_programs(
-                &programs,
-                &root.join("library/launchagents"),
-                &root.join("library/launchagents")
-            ));
         }
         #[cfg(windows)]
         {

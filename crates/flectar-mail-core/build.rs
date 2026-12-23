@@ -10,8 +10,7 @@ const DESKTOP_OAUTH_ENV: [&str; 3] = [
 
 /// Mobile OAuth registrations are client types of one platform, so each
 /// platform bundles its own: the name the core reads, and the build
-/// variable that supplies it on Android (also used by OpenHarmony) and on
-/// iOS.
+/// variable that supplies it on Android and on iOS.
 const MOBILE_OAUTH_ENV: [(&str, &str, &str); 2] = [
     (
         "FLECTAR_MOBILE_GOOGLE_CLIENT_ID",
@@ -26,13 +25,11 @@ const MOBILE_OAUTH_ENV: [(&str, &str, &str); 2] = [
 ];
 
 /// Which builds can take each other's OAuth sign-ins: those that sign in
-/// with the same kind of registration. OpenHarmony borrows Android's
-/// registrations, but its sign-ins stay among OpenHarmony devices.
-fn sign_in_family(target_os: &str, target_env: &str) -> &'static str {
-    match (target_os, target_env) {
-        (_, "ohos") => "ohos",
-        ("android", _) => "android",
-        ("ios", _) => "ios",
+/// with the same kind of registration.
+fn sign_in_family(target_os: &str) -> &'static str {
+    match target_os {
+        "android" => "android",
+        "ios" => "ios",
         _ => "desktop",
     }
 }
@@ -47,13 +44,12 @@ fn main() {
     // Keep `mobile` identical to the application's build.rs; see
     // platform/README.md.
     cfg_aliases! {
-        mobile: { any(target_os = "android", target_os = "ios", target_env = "ohos") },
+        mobile: { any(target_os = "android", target_os = "ios") },
         desktop: { not(mobile) },
         // rustix exposes renameat2/renameatx_np with RENAME_NOREPLACE here.
-        rename_noreplace: { any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "ios") },
+        rename_noreplace: { any(target_os = "linux", target_os = "android", target_os = "ios") },
         // keyring stores secrets through the freedesktop Secret Service.
-        // OpenHarmony reports target_os = "linux" but has no Secret Service.
-        secret_service: { all(desktop, any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"), not(target_env = "ohos")) },
+        secret_service: { any(target_os = "linux", target_os = "freebsd", target_os = "openbsd") },
         // The platform layer checks server certificates with the system
         // (net::tls::use_platform_trust). On Android, rustls-platform-verifier
         // asks for an online revocation check that refuses certificates
@@ -94,10 +90,9 @@ fn main() {
     }
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
     println!(
         "cargo:rustc-env=FLECTAR_SIGN_IN_FAMILY={}",
-        sign_in_family(&target_os, &target_env)
+        sign_in_family(&target_os)
     );
     for (name, ..) in MOBILE_OAUTH_ENV {
         let Some(source) = mobile_oauth_source(&target_os, name) else {
@@ -177,12 +172,6 @@ mod tests {
             ),
             (
                 "android",
-                "FLECTAR_GOOGLE_ANDROID_CLIENT_ID",
-                "FLECTAR_MICROSOFT_ANDROID_CLIENT_ID",
-            ),
-            // OpenHarmony reports target_os = "linux".
-            (
-                "linux",
                 "FLECTAR_GOOGLE_ANDROID_CLIENT_ID",
                 "FLECTAR_MICROSOFT_ANDROID_CLIENT_ID",
             ),

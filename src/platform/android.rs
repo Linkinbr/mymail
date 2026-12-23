@@ -121,22 +121,6 @@ pub(crate) fn show_app_icon(icon: AppIcon) {
     }
 }
 
-/// Android and iOS reach system fonts through the fontique system backend.
-pub(crate) fn email_fonts() -> Option<&'static super::EmailFonts> {
-    None
-}
-
-/// The host does not read the clipboard's HTML yet, so pastes are plain text.
-pub(crate) fn clipboard_html() -> Option<String> {
-    None
-}
-
-/// The host does not read a picture from the clipboard; pictures paste as
-/// files picked through the document picker.
-pub(crate) fn clipboard_image_png() -> Option<Vec<u8>> {
-    None
-}
-
 static APP_SIGNING: OnceLock<super::AppSigning> = OnceLock::new();
 
 /// Say which certificate signed this copy, by the SHA-1 and SHA-256 digests

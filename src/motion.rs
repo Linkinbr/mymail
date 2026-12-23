@@ -1,8 +1,8 @@
 //! The operating system's request to reduce motion (#231). While the Reduce
 //! motion setting is System, `MotionSettings.system-reduced` follows Windows'
-//! animation effects, macOS' Reduce motion, the desktop portal's reduced
-//! motion or GNOME's animations switch on Linux, Android's Remove animations,
-//! iOS' Reduce Motion, and HarmonyOS' animation reduction.
+//! animation effects, the desktop portal's reduced motion or GNOME's
+//! animations switch on Linux, Android's Remove animations, and iOS' Reduce
+//! Motion.
 
 use crate::{AppWindow, MotionSettings};
 use slint::ComponentHandle;
@@ -24,11 +24,6 @@ pub(crate) fn watch(app: &AppWindow, runtime: &tokio::runtime::Handle) {
     }
     #[cfg(mobile)]
     crate::platform::watch_reduce_motion();
-    #[cfg(target_os = "macos")]
-    {
-        publish(app, macos::reduced());
-        macos::observe(app.as_weak());
-    }
     #[cfg(linux_desktop)]
     linux::watch(app.as_weak(), runtime);
     let _ = (app, runtime);
@@ -95,43 +90,6 @@ mod windows {
             )
         };
         read != 0 && animations == 0
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod macos {
-    use crate::AppWindow;
-    use block2::RcBlock;
-    use objc2_app_kit::{NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification};
-    use objc2_foundation::NSNotification;
-    use std::ptr::NonNull;
-
-    /// System Settings > Accessibility > Display > Reduce motion.
-    pub(super) fn reduced() -> bool {
-        NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
-    }
-
-    /// AppKit posts the change on the workspace's own notification center.
-    pub(super) fn observe(weak: slint::Weak<AppWindow>) {
-        let block = RcBlock::new(move |_: NonNull<NSNotification>| {
-            let reduced = reduced();
-            let _ = weak.upgrade_in_event_loop(move |app| super::publish(&app, reduced));
-        });
-        let workspace = NSWorkspace::sharedWorkspace();
-        // SAFETY: the name is AppKit's own constant and the block runs on
-        // whichever thread posts, which only hands the value to the event loop.
-        let observer = unsafe {
-            workspace
-                .notificationCenter()
-                .addObserverForName_object_queue_usingBlock(
-                    Some(NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification),
-                    None,
-                    None,
-                    &block,
-                )
-        };
-        // The observer lasts as long as the app.
-        std::mem::forget(observer);
     }
 }
 

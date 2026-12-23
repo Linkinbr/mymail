@@ -2,8 +2,8 @@
 //!
 //! Each platform checks with what it has. On Linux that is the Hunspell dictionaries the
 //! system has installed, which `flectar_spell` reads without keeping any of them in the app's
-//! memory between checks. Windows, macOS and iOS have spell checkers of their own: Windows and
-//! macOS check in a system process, iOS in the app. On Android the host brings the spell
+//! memory between checks. Windows and iOS have spell checkers of their own: Windows checks in a
+//! system process, iOS in the app. On Android the host brings the spell
 //! checker the user chose in the system's settings, usually the keyboard's, which checks in
 //! its own process.
 //!
@@ -12,8 +12,6 @@
 
 #[cfg(linux_desktop)]
 mod hunspell;
-#[cfg(target_os = "macos")]
-mod macos;
 pub(crate) mod names;
 #[cfg(target_os = "windows")]
 mod windows;
@@ -30,11 +28,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// Whether the app has a checker of its own for this platform. A host may bring one too.
 #[cfg(desktop)]
-const CHECKS_SPELLING: bool = cfg!(any(
-    linux_desktop,
-    target_os = "windows",
-    target_os = "macos"
-));
+const CHECKS_SPELLING: bool = cfg!(any(linux_desktop, target_os = "windows"));
 #[cfg(mobile)]
 const CHECKS_SPELLING: bool = crate::platform::CHECKS_SPELLING;
 
@@ -44,8 +38,6 @@ const SPELLING_SYSTEM: &str = if cfg!(linux_desktop) {
     "hunspell"
 } else if cfg!(target_os = "windows") {
     "windows"
-} else if cfg!(target_os = "macos") {
-    "macos"
 } else {
     ""
 };
@@ -207,20 +199,12 @@ fn platform_checker(_cache_dir: &Path) -> Option<Arc<dyn Checker>> {
     windows::WindowsSpelling::start().map(|checker| Arc::new(checker) as Arc<dyn Checker>)
 }
 
-#[cfg(target_os = "macos")]
-fn platform_checker(_cache_dir: &Path) -> Option<Arc<dyn Checker>> {
-    Some(Arc::new(macos::MacSpelling))
-}
-
 #[cfg(mobile)]
 fn platform_checker(_cache_dir: &Path) -> Option<Arc<dyn Checker>> {
     crate::platform::spell_checker()
 }
 
-#[cfg(all(
-    desktop,
-    not(any(linux_desktop, target_os = "windows", target_os = "macos"))
-))]
+#[cfg(all(desktop, not(any(linux_desktop, target_os = "windows"))))]
 fn platform_checker(_cache_dir: &Path) -> Option<Arc<dyn Checker>> {
     None
 }
@@ -236,16 +220,7 @@ fn has_dictionaries() -> bool {
     windows::has_languages()
 }
 
-/// Every Mac checks spelling, and asking would start the app's spell checker for good.
-#[cfg(target_os = "macos")]
-fn has_dictionaries() -> bool {
-    true
-}
-
-#[cfg(all(
-    desktop,
-    not(any(linux_desktop, target_os = "windows", target_os = "macos"))
-))]
+#[cfg(all(desktop, not(any(linux_desktop, target_os = "windows"))))]
 fn has_dictionaries() -> bool {
     false
 }
@@ -748,7 +723,7 @@ mod tests {
         assert!(spelling.checker.borrow().is_none());
         assert!(spelling.installed.borrow().is_empty());
 
-        assert_eq!(spelling.picks_languages(), cfg!(target_os = "macos"));
+        assert!(!spelling.picks_languages());
         assert_eq!(spelling.checker.borrow().is_some(), CHECKS_SPELLING);
         spelling.release();
         assert!(spelling.checker.borrow().is_none());

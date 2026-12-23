@@ -1,4 +1,4 @@
-//! Linux, BSD and OpenHarmony: the C library's `res_query`, which follows
+//! Linux and BSD: the C library's `res_query`, which follows
 //! the system's resolver settings. It is looked up when first needed, as
 //! Thunderbird does, because glibc before 2.34 keeps it in libresolv rather
 //! than in the C library itself.

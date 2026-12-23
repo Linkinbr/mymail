@@ -161,8 +161,8 @@ component LabelColorSwatch inherits Rectangle {
 // that switching messages never flashes an empty white panel.
 //
 // Fading a group of items draws them through an offscreen layer as large as
-// the group, and the GPU can't make one taller than its largest texture. So
-// the cover, which is as tall as the message, fades on its own and needs no
+// the group, and on iOS the GPU can't make one taller than its largest
+// texture. So the cover, which is as tall as the message, fades on its own and needs no
 // layer, and only the placeholders at its top fade as a group.
 component MessageLoadingSkeleton inherits Rectangle {
     in property <bool> active: false;
@@ -2013,7 +2013,7 @@ export component MailReadingPane inherits FocusScope {
                                                 // A plain rectangle the size of the body clips it,
                                                 // since a rounded clip is drawn through an offscreen
                                                 // layer as tall as the card, which a long message
-                                                // makes taller than the GPU's largest texture. The
+                                                // makes taller than iOS's largest texture. The
                                                 // padding under the body keeps it inside the
                                                 // rounded corners.
                                                 Rectangle {

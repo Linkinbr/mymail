@@ -3,8 +3,7 @@
 //! by searching their names, as the sender picker finds an address, and opens on the font in
 //! use.
 //!
-//! Desktops list them. Phones don't: Android's and iOS's fonts aren't files the composer
-//! reads, and HarmonyOS's are the system's own.
+//! Desktops list them. Phones don't: their fonts aren't files the composer reads.
 //!
 //! Listing them reads every font file's names, so it happens once. A compose editor loads the
 //! system's fonts anyway, and lists them from its own database when it's made. Without one,
@@ -19,8 +18,8 @@ use std::sync::{Arc, OnceLock};
 static FAMILIES: OnceLock<Arc<[SharedString]>> = OnceLock::new();
 
 /// The families of the fonts `db` loaded from files, each once, in alphabetical order. Fonts
-/// built into the app aren't installed, and families named with a leading dot or at sign are
-/// ones menus hide: macOS's interface fonts and Windows' vertical ones. So are names the
+/// built into the app aren't installed, and families named with a leading at sign are
+/// Windows' vertical ones, which menus hide. So are names the
 /// composer can't write into a message.
 pub(crate) fn families_in(db: &Database) -> Vec<SharedString> {
     let mut families = db

@@ -57,7 +57,6 @@ def main():
     for manifest, prefix in [
         ("Cargo.toml", ""),
         ("platform/android/Cargo.toml", "../../"),
-        ("platform/ohos/Cargo.toml", "../../"),
     ]:
         patches = tomllib.loads((ROOT / manifest).read_text())["patch"]["crates-io"]
         if patches.get(CRATE) != {"path": f"{prefix}crates/{CRATE}"}:

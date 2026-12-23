@@ -2143,14 +2143,6 @@ msgid "Software email render failed: {}"
 msgstr ""
 
 #: ui/app.slint
-msgid "Rendered with software fallback after GPU error: {}"
-msgstr ""
-
-#: ui/app.slint
-msgid "Blitz render failed (GPU: {}; software: {})"
-msgstr ""
-
-#: ui/app.slint
 msgid "Enter a name, email address, or phone number, then save."
 msgstr ""
 
@@ -4747,10 +4739,6 @@ msgstr ""
 #: ui/components/app-icon-picker.slint
 #: ui/dialogs/settings-dialog.slint
 msgid "App icon"
-msgstr ""
-
-#: ui/components/app-icon-picker.slint
-msgid "Used for the Dock and the menu bar while Flectar Mail is running."
 msgstr ""
 
 #: ui/components/app-icon-picker.slint
@@ -9728,12 +9716,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"macOS doesn't allow notifications from Flectar Mail where it is now. Move it "
-"to the Applications folder, then open it again."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
 "This system has no notification service running, so notifications can't be "
 "shown."
 msgstr ""
@@ -10034,10 +10016,6 @@ msgid "Sync and notifications"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
-msgid "Renderer"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
 msgid "Download location"
 msgstr ""
 
@@ -10045,10 +10023,9 @@ msgstr ""
 msgid ""
 "general theme appearance palette app icon dock taskbar launcher language "
 "time clock 12-hour 24-hour workspace layout window frameless title bar "
-"renderer privacy remote images sync group messages date inbox tray "
-"background startup sign in login download location folder attachments save "
-"tabs conversations threads reduce motion animation accessibility text size "
-"font"
+"privacy remote images sync group messages date inbox tray background startup "
+"sign in login download location folder attachments save tabs conversations "
+"threads reduce motion animation accessibility text size font"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
@@ -10400,12 +10377,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid ""
-"Underline misspelled words in messages you write, in the languages set in "
-"System Settings. Right-click a word for corrections."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
 "Underline misspelled words in messages you write, in the language set for "
 "Android's spell checker. Tap a word for corrections."
 msgstr ""
@@ -10504,10 +10475,6 @@ msgid "Opens Default apps in Windows Settings, where you choose Flectar Mail."
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
-msgid "macOS asks you to confirm the change."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
 msgid "Run the AppImage with --integrate, or add it with your AppImage manager."
 msgstr ""
 
@@ -10535,38 +10502,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Provider synchronization is ready."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "GPU mode is unavailable in this build."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "CPU — Low Memory"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "GPU — WGPU"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "GPU — WGPU could not start, so CPU — Low Memory is active."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Restart required. Your current renderer is still active."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Active: GPU — WGPU"
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Active: CPU — Low Memory"
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint

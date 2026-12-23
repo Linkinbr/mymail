@@ -138,7 +138,7 @@ fn dark_css_is_honored_and_original_colors_restore_exact_pixels() {
     </style><body style="margin:0"><p>Sender's native dark design</p><p><a href="https://example.com">A link</a></p></body>"#;
     let mut baseline = prepared(html, EmailAppearance::default());
     let original_pixels = pixels(&mut baseline);
-    let mut renderer = GpuEmailRenderer::default();
+    let mut renderer = EmailRenderer::default();
     renderer.set_email(prepared(html, EmailAppearance::default()));
     let document_id = renderer.email.as_ref().unwrap().document.id();
     renderer.select_all();
@@ -194,7 +194,7 @@ fn image_pixels_and_text_over_background_images_keep_authored_colors() {
         .enable_all()
         .build()
         .unwrap();
-    let mut renderer = GpuEmailRenderer::default();
+    let mut renderer = EmailRenderer::default();
     renderer
         .configure_resources(runtime.handle().clone(), false)
         .unwrap();
@@ -278,7 +278,7 @@ fn explicit_light_and_custom_palette_use_the_selected_surface() {
 
 #[test]
 fn appearance_changes_invalidate_tiles_once_and_keep_document_selection_and_links() {
-    let mut renderer = GpuEmailRenderer::default();
+    let mut renderer = EmailRenderer::default();
     renderer.set_email(prepared(
         "<body><p>Hello <a href='https://example.com'>there</a></p></body>",
         EmailAppearance::default(),
@@ -313,7 +313,7 @@ fn native_color_scheme_changes_refresh_reader_text_and_link_metadata() {
         .dark { display:none; } .light { display:block; }
         @media (prefers-color-scheme:dark) { .light { display:none; } .dark { display:block; } }
     </style><body><p class='light'>Light version</p><p class='dark'><a href='https://example.com/dark'>Dark version</a></p></body>"#;
-    let mut renderer = GpuEmailRenderer::default();
+    let mut renderer = EmailRenderer::default();
     renderer.set_email(prepared(html, EmailAppearance::default()));
     renderer.render_cpu_if_needed(520, 900, 1.0).unwrap();
     assert_eq!(renderer.plain_text(), "Light version");

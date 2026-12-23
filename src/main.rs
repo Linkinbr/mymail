@@ -130,12 +130,9 @@ mod screenshot_email;
 mod screenshot_frameless;
 #[cfg(test)]
 mod screenshot_fixture;
-#[cfg(test)]
-mod screenshot_traffic_lights;
 mod remote;
 mod renderer;
 mod renderer_input_controller;
-mod renderer_preferences;
 mod rendering_report;
 mod retained_model;
 mod rich_compose;
@@ -227,7 +224,7 @@ use mail_render_projection::*;
 use mail_scope::{Scope, StandardMailbox, accounts_to_check, spans_accounts};
 use mail_view_model::*;
 use reader_host::{PerReader, ReaderHost, ReaderKey, ReaderRef};
-use renderer::{GpuEmailRenderer, RenderedEmail};
+use renderer::{EmailRenderer, RenderedEmail};
 use renderer_input_controller::register_renderer_input_callbacks;
 use rich_compose::{ComposeSelection, RichComposeDocument};
 use settings_controller::register_settings_preference_callbacks;
@@ -748,8 +745,7 @@ fn fallback_account_color(account_id: i64) -> slint::Color {
 
 struct InboxState {
     core: Option<CoreMailSource>,
-    email_renderer: Rc<RefCell<GpuEmailRenderer>>,
-    use_wgpu: bool,
+    email_renderer: Rc<RefCell<EmailRenderer>>,
     using_core: bool,
     messages: Vec<MailMessage>,
     conversation_owner_id: Option<i32>,
@@ -1418,14 +1414,12 @@ impl InboxState {
         favicon_tx: UiSender<FaviconUpdate>,
         profile_avatar_loader: Option<ProfileAvatarLoader>,
         profile_avatar_tx: UiSender<ProfileAvatarUpdate>,
-        use_wgpu: bool,
         remote_images_enabled: bool,
         warm_start_cache: WarmStartCacheWriter,
     ) -> Self {
         Self {
             core: None,
-            email_renderer: Rc::new(RefCell::new(GpuEmailRenderer::default())),
-            use_wgpu,
+            email_renderer: Rc::new(RefCell::new(EmailRenderer::default())),
             using_core: false,
             mailboxes: Vec::new(),
             unified_mailboxes: Vec::new(),
@@ -2007,18 +2001,22 @@ pub unsafe fn take_launch_activation_token() {
     unsafe { window_chrome::take_launch_activation_token() };
 }
 
-/// Slint installs one backend per process. Retry failed GPU startup in a fresh
-/// CPU process, releasing the failed device and keeping the saved choice intact.
-pub fn run_desktop(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> {
-    let result = run(platform);
-    #[cfg(desktop)]
-    if let Err(error) = &result
-        && error.is::<renderer_preferences::GpuStartupError>()
-        && !renderer_preferences::gpu_startup_failed()
-    {
-        return renderer_preferences::restart_cpu(error.as_ref());
-    }
-    result
+/// Install winit with Slint's software renderer, and name that renderer for
+/// the startup log. `SLINT_BACKEND` doesn't change it.
+#[cfg(desktop)]
+fn select_backend(
+    window_frame: window_chrome::WindowFrame,
+) -> Result<&'static str, slint::PlatformError> {
+    let selector = slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name("software".into());
+    #[cfg(target_os = "windows")]
+    let selector =
+        selector.with_winit_window_attributes_hook(window_chrome::window_attributes(window_frame));
+    #[cfg(not(target_os = "windows"))]
+    let _ = window_frame;
+    selector.select()?;
+    Ok("software")
 }
 
 pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> {
@@ -2071,27 +2069,14 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         }
     };
     // Set up by the process that owns the profile, before any window: Windows
-    // takes the app's identity before the first one, and macOS needs the
-    // notification delegate before the application finishes launching, so a
-    // click that launched it reaches the app.
+    // takes the app's identity before the first one.
     #[cfg(desktop)]
     let platform = PlatformContext {
         notifications: platform.notifications.clone().or_else(notifications::host),
         ..platform
     };
 
-    let renderer_preference_path = platform.paths.data_dir.join("renderer.json");
     let tabs_path = platform.paths.data_dir.join("tabs.json");
-    let preferred_renderer = renderer_preferences::load(&renderer_preference_path);
-    let requested_renderer = renderer_preferences::requested(preferred_renderer);
-    eprintln!(
-        "FLECTAR_RENDERER {}",
-        serde_json::json!({
-            "event": "requested", "pid": std::process::id(),
-            "preferred": preferred_renderer.key(), "requested": requested_renderer.key(),
-            "gpu_supported": renderer_preferences::GPU_SUPPORTED,
-        })
-    );
     // Read before the backend is selected: native frame attributes are fixed
     // when the window is created. This is the same zero-wait lookup used for
     // the rest of the first frame's presentation state.
@@ -2101,33 +2086,22 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         window_chrome::WindowFrame::parse,
     );
     #[cfg(desktop)]
-    let (use_wgpu, cpu_renderer) = (
-        renderer_preferences::select_backend(requested_renderer, window_frame)?,
-        "software",
-    );
+    let slint_renderer = select_backend(window_frame)?;
     // The platform layer installs the mobile backend and names its renderer.
     #[cfg(mobile)]
-    let (use_wgpu, cpu_renderer) = (false, platform::select_renderer()?);
+    let slint_renderer = platform::select_renderer()?;
 
     eprintln!(
         "FLECTAR_RENDERER {}",
         serde_json::json!({
             "event": "selected", "pid": std::process::id(),
-            "preferred": preferred_renderer.key(), "requested": requested_renderer.key(),
-            "active": if use_wgpu { "gpu" } else { "cpu" },
-            "slint": if use_wgpu { "femtovg-wgpu" } else { cpu_renderer },
-            "blitz": if use_wgpu { "vello-gpu" } else { "vello-cpu" },
-            "wgpu_initialized": if use_wgpu { serde_json::Value::Null } else { serde_json::json!(false) },
-            "shared_device": if use_wgpu { serde_json::Value::Null } else { serde_json::json!(false) },
+            "slint": slint_renderer, "blitz": "vello-cpu",
         })
     );
 
     // Match resources/com.flectar.mail.desktop so Wayland compositors and XDG
     // window managers can associate the native window with the installed icon.
-    #[cfg(all(
-        unix,
-        not(any(mobile, target_os = "macos"))
-    ))]
+    #[cfg(all(unix, not(mobile)))]
     slint::set_xdg_app_id("com.flectar.mail")?;
 
     // Register the deterministic emoji face and the Han fallback before any
@@ -2141,7 +2115,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     // saved list width and window frame. Full settings validation still
     // happens during normal background startup.
     window_chrome::prepare(window_frame);
-    let app = renderer_preferences::initialize_step(use_wgpu, AppWindow::new)?;
+    let app = AppWindow::new()?;
     app.global::<MailListNavigation>()
         .on_target(mail_navigation::target);
     app.global::<KeyboardKeys>().on_chord(keyboard_keys::chord);
@@ -2172,7 +2146,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     app.set_privacy_consent_withdrawable(privacy_consent.is_supported());
     app.on_withdraw_privacy_consent(move || {
         // Withdrawal only fails when the host never wired its hook. Hosts log
-        // `tracing` where stderr is not visible, such as OpenHarmony's hilog.
+        // `tracing` where stderr is not visible.
         if let Err(error) = privacy_consent.withdraw() {
             tracing::warn!(%error, "withdrawing privacy consent failed");
         }
@@ -2181,14 +2155,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         let query = query.to_string().trim().to_lowercase();
         query.is_empty() || haystack.to_string().to_lowercase().contains(&query)
     });
-    renderer_preferences::register(
-        &app,
-        renderer_preference_path,
-        preferred_renderer,
-        use_wgpu,
-        renderer_preferences::GPU_SUPPORTED,
-        renderer_preferences::gpu_startup_failed(),
-    );
     app.global::<ZoomApi>()
         .on_resolve(|action, current, minimum, maximum| {
             crate::preview_controls::zoom(&action, current, minimum, maximum)
@@ -2213,13 +2179,13 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     if start_hidden {
         startup_metrics.emit("started_in_tray", serde_json::Value::Null);
     } else {
-        renderer_preferences::initialize_step(use_wgpu, || app.show())?;
+        app.show()?;
         #[cfg(desktop)]
         window_places::shown(window_places::Kind::Main, &app);
         startup_metrics.emit(
             "window_shown",
             serde_json::json!({
-                "renderer": if use_wgpu { "wgpu" } else { "software" },
+                "renderer": slint_renderer,
                 "slint_backend": std::env::var("SLINT_BACKEND").ok(),
                 "display": std::env::var("DISPLAY").ok(),
                 "wayland_display": std::env::var("WAYLAND_DISPLAY").ok(),
@@ -2259,7 +2225,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         favicon_tx,
         profile_avatar_loader,
         profile_avatar_tx,
-        use_wgpu,
         false,
         warm_start_cache,
     );
@@ -2332,192 +2297,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         });
     }
     let email_renderer = Rc::clone(&initial_state.email_renderer);
-
-    let gpu_startup_error = Rc::new(RefCell::new(None::<String>));
-    let gpu_startup_completed = Rc::new(Cell::new(false));
-    #[cfg(feature = "gpu-renderer")]
-    if use_wgpu {
-        let email_renderer_for_notifier = Rc::clone(&email_renderer);
-        let app_weak_for_notifier = app.as_weak();
-        let startup_completed = gpu_startup_completed.clone();
-        let mut reported_device = false;
-        let mut email_gpu_unavailable = None::<String>;
-        app.window()
-            .set_rendering_notifier(move |state, graphics_api| {
-                if matches!(&state, slint::RenderingState::RenderingTeardown) {
-                    email_renderer_for_notifier.borrow_mut().teardown_gpu();
-                    reported_device = false;
-                    email_gpu_unavailable = None;
-                    return;
-                }
-
-                let slint::RenderingState::BeforeRendering = &state else {
-                    return;
-                };
-                let slint::GraphicsAPI::WGPU30 { device, queue, .. } = graphics_api else {
-                    return;
-                };
-                if !reported_device {
-                    // A layer (a rounded clip, for example) must not ask the
-                    // GPU for a texture larger than the device supports.
-                    i_slint_core::item_rendering::set_max_layer_dimension(
-                        device.limits().max_texture_dimension_2d,
-                    );
-                    let initialized = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        email_renderer_for_notifier.borrow_mut().initialize_gpu(device, queue)
-                    })).unwrap_or_else(|_| Err("GPU initialization panicked".into()));
-                    let info = device.adapter_info();
-                    if let Err(error) = initialized {
-                        email_renderer_for_notifier.borrow_mut().teardown_gpu();
-                        eprintln!("FLECTAR_RENDERER {}", serde_json::json!({
-                            "event": "email_gpu_init_fallback", "slint": "femtovg-wgpu",
-                            "blitz": "vello-cpu", "error": error.clone(),
-                        }));
-                        email_gpu_unavailable = Some(error);
-                    }
-                    eprintln!("FLECTAR_RENDERER {}", serde_json::json!({
-                        "event": "gpu_ready", "wgpu_version": 30,
-                        "backend": format!("{:?}", info.backend), "adapter": info.name,
-                        "device_type": format!("{:?}", info.device_type),
-                        "wgpu_initialized": true, "instance_owner": "slint",
-                        "shared_device": email_renderer_for_notifier.borrow().shares_gpu(device, queue),
-                        "slint": "femtovg-wgpu",
-                        "blitz": if email_gpu_unavailable.is_some() { "vello-cpu" } else { "vello-gpu" },
-                    }));
-                    reported_device = true;
-                    startup_completed.set(true);
-                }
-                // A Vello pipeline failure must degrade only the email body,
-                // never terminate the application event loop. Keep Slint's
-                // working WGPU shell and render mail tiles in software.
-                if email_gpu_unavailable.is_none()
-                    && email_renderer_for_notifier.borrow().has_document()
-                    && !email_renderer_for_notifier
-                        .borrow()
-                        .prefers_software_rendering()
-                {
-                    let initialized = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        email_renderer_for_notifier.borrow_mut().initialize_gpu(device, queue)
-                    })).unwrap_or_else(|_| Err("GPU initialization panicked".into()));
-                    if let Err(error) = initialized {
-                        email_renderer_for_notifier.borrow_mut().teardown_gpu();
-                        email_gpu_unavailable = Some(error);
-                    }
-                }
-                let Some(app) = app_weak_for_notifier.upgrade() else {
-                    return;
-                };
-
-                let logical_width = app.global::<ReaderUi>().get_email_viewport_width();
-                let logical_height = app.global::<ReaderUi>().get_email_viewport_height();
-                let scale_factor = app.window().scale_factor();
-                let complex_message = email_renderer_for_notifier
-                    .borrow()
-                    .prefers_software_rendering();
-                if complex_message || email_gpu_unavailable.is_some() {
-                    let fallback = email_renderer_for_notifier
-                        .borrow_mut()
-                        .render_cpu_if_needed(
-                            logical_width.max(1.0).ceil() as u32,
-                            logical_height.max(1.0).ceil() as u32,
-                            scale_factor,
-                        );
-                    match fallback {
-                        Ok(Some(frame)) => {
-                            apply_cpu_frame(&ReaderRef::main(&app), frame);
-                            sync_reader_metadata(
-                                &ReaderRef::main(&app),
-                                &email_renderer_for_notifier,
-                            );
-                            if complex_message {
-                                app.set_render_status(UiMessage::plain(
-                                    "Large message rendered in compatibility mode.",
-                                ));
-                            } else if let Some(error) = email_gpu_unavailable.as_ref() {
-                                app.set_render_status(UiMessage::detail(
-                                    "Rendered with software fallback after GPU error: {}",
-                                    error,
-                                ));
-                            }
-                        }
-                        Ok(None) => {
-                            sync_reader_metadata(
-                                &ReaderRef::main(&app),
-                                &email_renderer_for_notifier,
-                            );
-                        }
-                        Err(cpu_error) => {
-                            app.global::<EmailReader>()
-                                .set_notice(cpu_error.clone().into());
-                            clear_reader_projection(&ReaderRef::main(&app));
-                            app.global::<ReaderUi>().set_text_mode(true);
-                            app.set_render_status(UiMessage::detail(
-                                "Software email render failed: {}",
-                                cpu_error,
-                            ));
-                        }
-                    }
-                    return;
-                }
-                let result = email_renderer_for_notifier.borrow_mut().render_if_needed(
-                    device,
-                    queue,
-                    logical_width,
-                    logical_height,
-                    scale_factor,
-                );
-                match result {
-                    Ok(Some(frame)) => {
-                        apply_gpu_frame(&ReaderRef::main(&app), frame);
-                        sync_reader_metadata(&ReaderRef::main(&app), &email_renderer_for_notifier);
-                    }
-                    Ok(None) => {}
-                    Err(gpu_error) => {
-                        eprintln!("FLECTAR_RENDERER {}", serde_json::json!({
-                            "event": "email_render_fallback", "slint": "femtovg-wgpu",
-                            "blitz": "vello-cpu", "error": gpu_error,
-                        }));
-                        let fallback = email_renderer_for_notifier
-                            .borrow_mut()
-                            .render_cpu_if_needed(
-                                logical_width.max(1.0).ceil() as u32,
-                                logical_height.max(1.0).ceil() as u32,
-                                scale_factor,
-                            );
-                        match fallback {
-                            Ok(Some(frame)) => {
-                                apply_cpu_frame(&ReaderRef::main(&app), frame);
-                                sync_reader_metadata(
-                                    &ReaderRef::main(&app),
-                                    &email_renderer_for_notifier,
-                                );
-                                app.set_render_status(UiMessage::detail(
-                                    "Rendered with software fallback after GPU error: {}",
-                                    gpu_error,
-                                ));
-                            }
-                            Ok(None) => {
-                                sync_reader_metadata(
-                                    &ReaderRef::main(&app),
-                                    &email_renderer_for_notifier,
-                                );
-                            }
-                            Err(cpu_error) => {
-                                app.global::<EmailReader>()
-                                    .set_notice(cpu_error.clone().into());
-                                clear_reader_projection(&ReaderRef::main(&app));
-                                app.global::<ReaderUi>().set_text_mode(true);
-                                app.set_render_status(UiMessage::arguments(
-                                    "Blitz render failed (GPU: {}; software: {})",
-                                    gpu_error,
-                                    cpu_error,
-                                ));
-                            }
-                        }
-                    }
-                }
-            }).map_err(|error| renderer_preferences::startup_error(error, true))?;
-    }
 
     app.set_emails(Rc::clone(&initial_state.email_rows).into());
     app.set_mail_list_entries(Rc::clone(&initial_state.mail_list_entries).into());
@@ -4247,23 +4026,21 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
             let Some(app) = app.upgrade() else {
                 return;
             };
-            if !use_wgpu {
-                let (width, height) = email_viewport_size(&ReaderRef::main(&app));
-                match renderer.borrow_mut().render_cpu_if_needed(
-                    width,
-                    height,
-                    app.window().scale_factor(),
-                ) {
-                    Ok(Some(frame)) => apply_cpu_frame(&ReaderRef::main(&app), frame),
-                    Ok(None) => {}
-                    Err(error) => {
-                        app.global::<EmailReader>().set_notice(error.clone().into());
-                        app.global::<ReaderUi>().set_text_mode(true);
-                        app.set_render_status(UiMessage::detail(
-                            "Email resource render failed: {}",
-                            error,
-                        ));
-                    }
+            let (width, height) = email_viewport_size(&ReaderRef::main(&app));
+            match renderer.borrow_mut().render_cpu_if_needed(
+                width,
+                height,
+                app.window().scale_factor(),
+            ) {
+                Ok(Some(frame)) => apply_cpu_frame(&ReaderRef::main(&app), frame),
+                Ok(None) => {}
+                Err(error) => {
+                    app.global::<EmailReader>().set_notice(error.clone().into());
+                    app.global::<ReaderUi>().set_text_mode(true);
+                    app.set_render_status(UiMessage::detail(
+                        "Email resource render failed: {}",
+                        error,
+                    ));
                 }
             }
             sync_reader_metadata(&ReaderRef::main(&app), &renderer);
@@ -7513,8 +7290,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     event_from_message::install(&app, &state, &calendar_state, &runtime);
     event_reminder_choice::install(&app, &state, &runtime);
     exchange_setup::install(&app);
-    #[cfg(target_os = "macos")]
-    mailto_links::receive_from_macos(&app);
     notifications::ui::attach(
         &app,
         &state,
@@ -8446,7 +8221,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     register_renderer_input_callbacks(
         &ReaderRef::main(&app),
         &email_renderer,
-        use_wgpu,
         platform.external_urls.clone(),
     );
     let state_for_report = Rc::clone(&state);
@@ -8975,25 +8749,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
             }
         });
 
-    if use_wgpu {
-        // Slint can retain a deferred window-surface error without
-        // immediately exiting its event loop. Bound that otherwise blank-window
-        // startup; normal GPU rendering marks completion in the notifier above.
-        // A start in the tray creates the surface when the window first opens.
-        let completed = gpu_startup_completed.clone();
-        let error = gpu_startup_error.clone();
-        window_controller::when_first_shown(&app, move || {
-            Timer::single_shot(Duration::from_secs(15), move || {
-                if !completed.get() {
-                    error.borrow_mut().get_or_insert_with(|| {
-                        "GPU did not produce its first frame within 15 seconds".into()
-                    });
-                    let _ = slint::quit_event_loop();
-                }
-            });
-        });
-    }
-
     // A mailbox left open overnight must promote its date sections and row
     // timestamps without waiting for a network sync or a folder change.
     let date_refresh_state = Rc::clone(&state);
@@ -9059,20 +8814,18 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         if suspended {
             app.global::<ReaderUi>().set_email_tiles(ModelRc::default());
         } else {
-            if !use_wgpu {
-                let (width, height) = email_viewport_size(&ReaderRef::main(&app));
-                match visibility_renderer.borrow_mut().render_cpu_if_needed(
-                    width,
-                    height,
-                    app.window().scale_factor(),
-                ) {
-                    Ok(Some(frame)) => apply_cpu_frame(&ReaderRef::main(&app), frame),
-                    Ok(None) => {}
-                    Err(error) => app.set_render_status(UiMessage::detail(
-                        "Email resource render failed: {}",
-                        error,
-                    )),
-                }
+            let (width, height) = email_viewport_size(&ReaderRef::main(&app));
+            match visibility_renderer.borrow_mut().render_cpu_if_needed(
+                width,
+                height,
+                app.window().scale_factor(),
+            ) {
+                Ok(Some(frame)) => apply_cpu_frame(&ReaderRef::main(&app), frame),
+                Ok(None) => {}
+                Err(error) => app.set_render_status(UiMessage::detail(
+                    "Email resource render failed: {}",
+                    error,
+                )),
             }
         }
     });
@@ -9153,12 +8906,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     notifications::withdraw_before_exit(&runtime, core, platform.notifications.clone());
     // The runtime ends with this function.
     notifications::core_closed();
-    event_loop_result.map_err(|error| {
-        renderer_preferences::startup_error(error, use_wgpu && !gpu_startup_completed.get())
-    })?;
-    if let Some(error) = gpu_startup_error.borrow_mut().take() {
-        return Err(Box::new(renderer_preferences::GpuStartupError(error)));
-    }
+    event_loop_result?;
     Ok(())
 }
 

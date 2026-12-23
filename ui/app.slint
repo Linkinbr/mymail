@@ -22,7 +22,6 @@ export { AddressBooksUi, AddressBookRow } from "address-books.slint";
 export { Translation, TranslationLanguage } from "translation.slint";
 export { Network, AccountProxyRow } from "network.slint";
 export { LinkServices, LinkServiceRow } from "link-services.slint";
-export { RendererSettings } from "renderer-settings.slint";
 export { WindowChrome } from "window-chrome.slint";
 export { AppIcon, AppIconVariant } from "app-icon.slint";
 export { AndroidSigning } from "android-signing.slint";
@@ -728,8 +727,6 @@ export global I18n {
         if (key == "Mail core is ready for account synchronization and message actions.") { return @tr("Mail core is ready for account synchronization and message actions."); }
         if (key == "Large message rendered in compatibility mode.") { return @tr("Large message rendered in compatibility mode."); }
         if (key == "Software email render failed: {}") { return @tr("Software email render failed: {}", argument); }
-        if (key == "Rendered with software fallback after GPU error: {}") { return @tr("Rendered with software fallback after GPU error: {}", argument); }
-        if (key == "Blitz render failed (GPU: {}; software: {})") { return @tr("Blitz render failed (GPU: {}; software: {})", argument, second-argument); }
         return "";
     }
 
@@ -1202,7 +1199,7 @@ export component ComposerWindow inherits Window {
 export component AppWindow inherits Window {
     title: @tr("Flectar Mail");
     icon: AppIcon.logo(AppIcon.variant);
-    // Windows keeps its native frame and macOS its traffic lights in the
+    // Windows keeps its native frame in the
     // integrated frame; only Linux removes the window manager's decorations.
     no-frame: WindowChrome.integrated && WindowChrome.platform == "linux";
     resize-border-width: root.client-frame ? 6px : 0px;
@@ -1597,8 +1594,6 @@ export component AppWindow inherits Window {
     in property <bool> has_selected: true;
     in property <int> previous_email_id: -1;
     in property <int> next_email_id: -1;
-    // The Rust renderer reads these bindings during Slint's WGPU rendering
-    // callback and reflows Blitz at the current logical viewport size.
     private property <bool> settings-open: root.active_view == "settings";
     // Mail opens on the rows kept from the last run. The other screens load
     // from the store as they appear and an empty one says nothing is in it,
@@ -1722,7 +1717,7 @@ export component AppWindow inherits Window {
     in property <bool> spelling_available: false;
     in-out property <bool> spelling_enabled: true;
     in property <bool> spelling_installed: true;
-    // Whose spell checker this platform uses: "hunspell", "windows" or "macos".
+    // Whose spell checker this platform uses: "hunspell", "windows", "android" or "ios".
     in property <string> spelling_system: "";
     in-out property <bool> group_mail_by_date: true;
     // Group replies into conversations; off lists each message on its own.

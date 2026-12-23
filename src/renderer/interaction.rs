@@ -7,7 +7,7 @@ use unicode_segmentation::UnicodeSegmentation;
 /// selection extension begins (matches Android's 8dp touch slop).
 const LONG_PRESS_TOUCH_SLOP: f32 = 8.0;
 
-impl GpuEmailRenderer {
+impl EmailRenderer {
     pub(super) fn pointer_input(
         &mut self,
         x: f32,
@@ -514,7 +514,7 @@ impl GpuEmailRenderer {
     }
 }
 
-impl GpuEmailRenderer {
+impl EmailRenderer {
     fn caret_at(&self, pos: Option<(NodeId, usize)>) -> crate::ReaderCaret {
         let Some((id, offset)) = pos else {
             return Default::default();

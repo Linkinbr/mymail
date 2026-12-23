@@ -4,14 +4,14 @@
 use super::*;
 
 /// The reader showing `html` as it comes from the core's sanitizer.
-fn renderer(html: &str) -> GpuEmailRenderer {
+fn renderer(html: &str) -> EmailRenderer {
     let html = flectar_mail_core::mime::sanitize_html(html);
-    let mut renderer = GpuEmailRenderer::default();
+    let mut renderer = EmailRenderer::default();
     renderer.set_email(prepare_email_html(&html).expect("email should parse"));
     renderer
 }
 
-fn node(renderer: &GpuEmailRenderer, id: &str) -> NodeId {
+fn node(renderer: &EmailRenderer, id: &str) -> NodeId {
     renderer
         .email
         .as_ref()
@@ -22,7 +22,7 @@ fn node(renderer: &GpuEmailRenderer, id: &str) -> NodeId {
         .unwrap_or_else(|| panic!("no #{id}"))
 }
 
-fn open(renderer: &GpuEmailRenderer, id: &str) -> bool {
+fn open(renderer: &EmailRenderer, id: &str) -> bool {
     let email = renderer.email.as_ref().unwrap();
     email
         .document
@@ -33,7 +33,7 @@ fn open(renderer: &GpuEmailRenderer, id: &str) -> bool {
 }
 
 /// A point on the first line of the element's box.
-fn first_line(renderer: &GpuEmailRenderer, id: &str) -> (f32, f32) {
+fn first_line(renderer: &EmailRenderer, id: &str) -> (f32, f32) {
     let email = renderer.email.as_ref().unwrap();
     let origin = email
         .document
@@ -44,7 +44,7 @@ fn first_line(renderer: &GpuEmailRenderer, id: &str) -> (f32, f32) {
 }
 
 /// The text of the reader view's rows, which shows what the reader shows.
-fn shown(renderer: &GpuEmailRenderer) -> String {
+fn shown(renderer: &EmailRenderer) -> String {
     renderer
         .reader_items()
         .iter()
@@ -53,7 +53,7 @@ fn shown(renderer: &GpuEmailRenderer) -> String {
         .join("\n")
 }
 
-fn click(renderer: &mut GpuEmailRenderer, (x, y): (f32, f32)) -> bool {
+fn click(renderer: &mut EmailRenderer, (x, y): (f32, f32)) -> bool {
     renderer.handle_pointer_event(x, y, "down", InputModifiers::default());
     renderer.handle_pointer_event(x, y, "up", InputModifiers::default())
 }

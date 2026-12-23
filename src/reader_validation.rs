@@ -722,64 +722,13 @@ fn automatic_selection_hydrates_and_reader_controls_are_responsive_and_keyboard_
     assert_eq!(app.global::<EmailReader>().get_message_id(), -1);
     assert!(app.global::<EmailReader>().get_notice().is_empty());
     assert!(!app.global::<EmailReader>().get_available());
-    // Renderer preferences persist independently of database startup and take
-    // effect only after restart. This test never initializes a GPU.
-    let preferences = tempfile::tempdir().unwrap();
-    let preference_path = preferences.path().join("renderer.json");
-    crate::renderer_preferences::register(
-        &app,
-        preference_path.clone(),
-        crate::renderer_preferences::RendererMode::Cpu,
-        false,
-        true,
-        false,
-    );
-    let renderer_settings = app.global::<RendererSettings>();
-    renderer_settings.invoke_choose("gpu".into());
-    assert_eq!(
-        crate::renderer_preferences::load(&preference_path),
-        crate::renderer_preferences::RendererMode::Gpu
-    );
-    assert_eq!(renderer_settings.get_active(), "cpu");
-    assert!(renderer_settings.get_restart_required());
     app.set_theme_mode("light".into());
     let view_before_settings = app.get_active_view();
     app.set_settings_tab("General".into());
-    // The renderer is on the System tab.
     app.set_settings_general_tab(3);
     app.invoke_open_settings();
-    draw("renderer-settings-desktop", 1280, 900);
-    draw("renderer-settings-phone", 390, 844);
-    renderer_settings.invoke_choose("cpu".into());
-    assert!(!renderer_settings.get_restart_required());
-    assert_eq!(
-        crate::renderer_preferences::load(&preference_path),
-        crate::renderer_preferences::RendererMode::Cpu
-    );
-    // A failed atomic write must retain the actual saved choice.
-    crate::renderer_preferences::register(
-        &app,
-        preferences.path().to_owned(),
-        crate::renderer_preferences::RendererMode::Cpu,
-        false,
-        true,
-        false,
-    );
-    renderer_settings.invoke_choose("gpu".into());
-    assert_eq!(renderer_settings.get_preferred(), "cpu");
-    assert!(!renderer_settings.get_error().is_empty());
-    // After a failed GPU startup the app restarts in CPU mode and says so.
-    crate::renderer_preferences::register(
-        &app,
-        preference_path.clone(),
-        crate::renderer_preferences::RendererMode::Gpu,
-        false,
-        true,
-        true,
-    );
-    assert!(renderer_settings.get_gpu_failed());
-    assert_eq!(renderer_settings.get_preferred(), "gpu");
-    assert_eq!(renderer_settings.get_active(), "cpu");
+    draw("general-settings-desktop", 1280, 900);
+    draw("general-settings-phone", 390, 844);
     // Escape leaves Settings for the screen it was opened from.
     key(slint::platform::Key::Escape.into(), true);
     key(slint::platform::Key::Escape.into(), false);
@@ -961,7 +910,7 @@ struct SoftwareReader {
     app: AppWindow,
     runtime: tokio::runtime::Runtime,
     state: Rc<RefCell<InboxState>>,
-    renderer: Rc<RefCell<GpuEmailRenderer>>,
+    renderer: Rc<RefCell<EmailRenderer>>,
     pixels: RefCell<Vec<Rgb8Pixel>>,
     /// The window's size in physical pixels.
     size: (u32, u32),

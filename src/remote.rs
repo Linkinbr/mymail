@@ -35,8 +35,7 @@ const MAX_IMAGE_PIXELS: u64 = 8 * 1024 * 1024;
 const MAX_JPEG_SOURCE_DIMENSION: u32 = 16_384;
 const MAX_JPEG_SOURCE_PIXELS: u64 = 64 * 1024 * 1024;
 // Decoded images keep at most this many pixels, the memory of a 2048 x 2048
-// image, so tall and wide images keep their detail. Their longer side stays
-// within the GPU renderer's image atlas.
+// image, so tall and wide images keep their detail.
 const MAX_DECODED_DIMENSION: u32 = 4096;
 const MAX_DECODED_PIXELS: u64 = 2048 * 2048;
 const MAX_DOCUMENT_BYTES: u64 = 20 * 1024 * 1024;

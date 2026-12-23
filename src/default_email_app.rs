@@ -9,7 +9,6 @@
 //!   portable copy registers itself for the current user when asked, under
 //!   names of its own, and can remove that again. Choosing it opens Flectar
 //!   Mail's page of Default apps (Windows 11) or Default apps (Windows 10).
-//! - macOS asks the user to confirm the change.
 //! - Linux desktops keep the choice in the user's `mimeapps.list`, which this
 //!   writes as GNOME Settings and KDE System Settings do. A Flatpak cannot
 //!   change it, as no portal offers that, so the row points to the system
@@ -29,9 +28,6 @@ use std::{
     },
 };
 
-#[cfg(target_os = "macos")]
-#[path = "default_email_app/macos.rs"]
-mod platform;
 #[cfg(target_os = "windows")]
 #[path = "default_email_app/windows.rs"]
 mod platform;
@@ -105,8 +101,7 @@ struct State {
 #[derive(Debug, PartialEq, Eq)]
 enum Applied {
     /// It is the default now.
-    #[cfg_attr(
-        not(any(target_os = "macos", all(linux_desktop, not(feature = "flatpak")))),
+    #[cfg_attr(not(all(linux_desktop, not(feature = "flatpak"))),
         allow(dead_code)
     )]
     Done,
@@ -114,8 +109,7 @@ enum Applied {
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Settings,
     /// Nothing changed: the user kept the current app.
-    #[cfg_attr(
-        not(any(target_os = "macos", all(linux_desktop, feature = "flatpak"))),
+    #[cfg_attr(not(all(linux_desktop, feature = "flatpak")),
         allow(dead_code)
     )]
     Unchanged,

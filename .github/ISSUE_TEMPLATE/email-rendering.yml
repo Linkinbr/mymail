@@ -37,6 +37,6 @@ body:
       placeholder: |
         Flectar Mail 0.1.0-alpha.7 (AppImage)
         Linux x86_64 (Arch Linux)
-        GPU renderer, 100% zoom, light message colors
+        100% zoom, light message colors
     validations:
       required: true

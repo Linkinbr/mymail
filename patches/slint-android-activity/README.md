@@ -33,7 +33,7 @@ Back comes once, as a key, on every version, and the keyboard takes it first
 while it's up.
 
 `0002-read-only-text-menu.patch` handles the updates that the core's
-`0006-read-only-selection-updates.patch` sends for read-only text. It gives
+`0004-read-only-selection-updates.patch` sends for read-only text. It gives
 them the input type `TYPE_NULL`, so the menu offers Copy and Select all but no
 Cut or Paste. It shows handles only for a selection and takes their color from
 the focused text. While nothing is selected it passes on only the first update,
@@ -62,7 +62,7 @@ checks the Android manifest patch and that the Android lockfile resolves the
 local crate for Slint 1.19.1.
 
 Drop `0002-read-only-text-menu.patch` together with the core's
-`0006-read-only-selection-updates.patch` when a Slint release places the text
+`0004-read-only-selection-updates.patch` when a Slint release places the text
 menu of read-only text. When no patch is left, because Flectar Mail also takes
 Back as a key itself, remove the vendored crate, this directory, the manifest
 patch, the root workspace exclusion, the `.gitignore` and `.gitattributes`

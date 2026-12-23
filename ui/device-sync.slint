@@ -86,10 +86,8 @@ component DeviceRow inherits Rectangle {
     function platform-name(platform: string) -> string {
         return platform == "linux" ? "Linux"
             : platform == "windows" ? "Windows"
-            : platform == "macos" ? "macOS"
             : platform == "android" ? "Android"
             : platform == "ios" ? "iOS"
-            : platform == "harmonyos" ? "HarmonyOS"
             : platform;
     }
 

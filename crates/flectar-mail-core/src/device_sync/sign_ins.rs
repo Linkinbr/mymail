@@ -622,10 +622,7 @@ mod tests {
 
     #[test]
     fn this_build_names_a_known_kind_of_device() {
-        assert!(matches!(
-            this_family(),
-            "desktop" | "android" | "ios" | "ohos"
-        ));
+        assert!(matches!(this_family(), "desktop" | "android" | "ios"));
         #[cfg(desktop)]
         assert_eq!(this_family(), "desktop");
     }

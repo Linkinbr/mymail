@@ -15,37 +15,34 @@ fn banner_height(host: &ReaderRef) -> f32 {
     }
 }
 
-fn repaint_reader(host: &ReaderRef, renderer: &Rc<RefCell<GpuEmailRenderer>>, gpu: bool) {
-    repaint_reader_inner(host, renderer, gpu, false);
+fn repaint_reader(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) {
+    repaint_reader_inner(host, renderer, false);
 }
 
 fn repaint_reader_inner(
     host: &ReaderRef,
-    renderer: &Rc<RefCell<GpuEmailRenderer>>,
-    gpu: bool,
+    renderer: &Rc<RefCell<EmailRenderer>>,
     incremental: bool,
 ) {
-    if !gpu {
-        let (width, height) = email_viewport_size(host);
-        let result = if incremental {
-            renderer.borrow_mut().render_cpu_scroll_step(
-                width,
-                height,
-                host.window().scale_factor(),
-            )
-        } else {
-            renderer
-                .borrow_mut()
-                .render_cpu_if_needed(width, height, host.window().scale_factor())
-        };
-        match result {
-            Ok(Some(frame)) => apply_cpu_frame(host, frame),
-            Ok(None) => {}
-            Err(error) => {
-                host.email().set_notice(error.into());
-                host.email().set_reader_mode(false);
-                host.ui().set_text_mode(true);
-            }
+    let (width, height) = email_viewport_size(host);
+    let result = if incremental {
+        renderer.borrow_mut().render_cpu_scroll_step(
+            width,
+            height,
+            host.window().scale_factor(),
+        )
+    } else {
+        renderer
+            .borrow_mut()
+            .render_cpu_if_needed(width, height, host.window().scale_factor())
+    };
+    match result {
+        Ok(Some(frame)) => apply_cpu_frame(host, frame),
+        Ok(None) => {}
+        Err(error) => {
+            host.email().set_notice(error.into());
+            host.email().set_reader_mode(false);
+            host.ui().set_text_mode(true);
         }
     }
     sync_reader_metadata(host, renderer);
@@ -57,8 +54,7 @@ fn repaint_reader_inner(
 
 fn schedule_scroll_frame(
     host: &ReaderRef,
-    renderer: &Rc<RefCell<GpuEmailRenderer>>,
-    gpu: bool,
+    renderer: &Rc<RefCell<EmailRenderer>>,
     pending: &Rc<Cell<bool>>,
 ) {
     if pending.replace(true) {
@@ -70,9 +66,9 @@ fn schedule_scroll_frame(
     Timer::single_shot(Duration::from_millis(16), move || {
         pending.set(false);
         if let (Some(host), Some(renderer)) = (reader.upgrade(), renderer.upgrade()) {
-            repaint_reader_inner(&host, &renderer, gpu, true);
-            if !gpu && renderer.borrow().needs_repaint() {
-                schedule_scroll_frame(&host, &renderer, gpu, &pending);
+            repaint_reader_inner(&host, &renderer, true);
+            if renderer.borrow().needs_repaint() {
+                schedule_scroll_frame(&host, &renderer, &pending);
             }
         }
     });
@@ -80,11 +76,10 @@ fn schedule_scroll_frame(
 
 pub(super) fn register_renderer_input_callbacks(
     host: &ReaderRef,
-    renderer: &Rc<RefCell<GpuEmailRenderer>>,
-    gpu: bool,
+    renderer: &Rc<RefCell<EmailRenderer>>,
     opener: ExternalUrlOpener,
 ) {
-    renderer.borrow_mut().set_overlay_selection(!gpu);
+    renderer.borrow_mut().set_overlay_selection(true);
     let reader = host.host();
     let appearance_renderer = renderer.clone();
     let appearance_pending = Rc::new(Cell::new(false));
@@ -102,7 +97,7 @@ pub(super) fn register_renderer_input_callbacks(
             };
             let colors = crate::message_appearance::EmailAppearance::of(&host.colors());
             if renderer.borrow_mut().set_appearance(colors) {
-                repaint_reader(&host, &renderer, gpu);
+                repaint_reader(&host, &renderer);
             }
             // Quotes in composers follow the main window's colors.
             if host.key() == ReaderKey::Main {
@@ -220,13 +215,11 @@ pub(super) fn register_renderer_input_callbacks(
                 let reader_ui = host.email();
                 reader_ui.set_selection_start(start);
                 reader_ui.set_selection_end(end);
-                if !gpu {
-                    let rects = r.borrow().selection_rects();
-                    reader_ui.set_selection_rects(ModelRc::new(VecModel::from(rects)));
-                    host.ui().set_has_selection(r.borrow().has_selection());
-                    if !r.borrow().needs_repaint() {
-                        return;
-                    }
+                let rects = r.borrow().selection_rects();
+                reader_ui.set_selection_rects(ModelRc::new(VecModel::from(rects)));
+                host.ui().set_has_selection(r.borrow().has_selection());
+                if !r.borrow().needs_repaint() {
+                    return;
                 }
                 if !pending.replace(true) {
                     let reader = host.host();
@@ -235,7 +228,7 @@ pub(super) fn register_renderer_input_callbacks(
                     Timer::single_shot(Duration::from_millis(16), move || {
                         pending.set(false);
                         if let (Some(host), Some(r)) = (reader.upgrade(), r.upgrade()) {
-                            repaint_reader(&host, &r, gpu);
+                            repaint_reader(&host, &r);
                         }
                     });
                 }
@@ -251,13 +244,13 @@ pub(super) fn register_renderer_input_callbacks(
         let dirty = r
             .borrow_mut()
             .set_visible_region((y - banner_height(&host)).max(0.0), height);
-        if !gpu && r.borrow().has_selection() {
+        if r.borrow().has_selection() {
             let rects = r.borrow().selection_rects();
             host.email()
                 .set_selection_rects(ModelRc::new(VecModel::from(rects)));
         }
         if dirty {
-            schedule_scroll_frame(&host, &r, gpu, &scroll_pending);
+            schedule_scroll_frame(&host, &r, &scroll_pending);
         }
     });
     let reader = host.host();
@@ -289,7 +282,7 @@ pub(super) fn register_renderer_input_callbacks(
                         host.ui().set_email_scroll_y(-y - banner_height(&host));
                         r.borrow_mut().set_visible_region(y, height);
                     }
-                    repaint_reader(&host, &r, gpu);
+                    repaint_reader(&host, &r);
                 }
             }
         });
@@ -298,7 +291,7 @@ pub(super) fn register_renderer_input_callbacks(
     host.ui().on_select_email_text(move || {
         r.borrow_mut().select_all();
         if let Some(host) = reader.upgrade() {
-            repaint_reader(&host, &r, gpu);
+            repaint_reader(&host, &r);
         }
     });
     let reader = host.host();
@@ -336,7 +329,7 @@ pub(super) fn register_renderer_input_callbacks(
                 r.borrow_mut()
                     .set_visible_region(y, host.ui().get_email_viewport_height());
             }
-            repaint_reader(&host, &r, gpu);
+            repaint_reader(&host, &r);
         }
     });
     let reader = host.host();
@@ -344,7 +337,7 @@ pub(super) fn register_renderer_input_callbacks(
     host.email().on_find_closed(move || {
         r.borrow_mut().end_find();
         if let Some(host) = reader.upgrade() {
-            repaint_reader(&host, &r, gpu);
+            repaint_reader(&host, &r);
         }
     });
     let reader = host.host();
@@ -355,7 +348,7 @@ pub(super) fn register_renderer_input_callbacks(
         };
         let toggled = r.borrow_mut().toggle_section(section);
         if toggled {
-            repaint_reader(&host, &r, gpu);
+            repaint_reader(&host, &r);
         }
     });
     let reader = host.host();
@@ -372,7 +365,7 @@ pub(super) fn register_renderer_input_callbacks(
             command.as_str()
         };
         match command {
-            "viewport" => repaint_reader(&host, &r, gpu),
+            "viewport" => repaint_reader(&host, &r),
             "plain-text" => crate::plain_text_view::switch_shown(&host),
             "zoom-set" | "zoom-in" | "zoom-out" | "zoom-reset" | "fit" => {
                 let old = r.borrow().zoom;
@@ -401,11 +394,11 @@ pub(super) fn register_renderer_input_callbacks(
                     (scroll - banner).max(0.0),
                     host.ui().get_email_viewport_height(),
                 );
-                repaint_reader(&host, &r, gpu);
+                repaint_reader(&host, &r);
             }
             "clear-selection" => {
                 r.borrow_mut().clear_selection();
-                repaint_reader(&host, &r, gpu);
+                repaint_reader(&host, &r);
             }
             "copy-rich" => {
                 let renderer = r.borrow();

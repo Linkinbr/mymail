@@ -26,7 +26,7 @@ struct WindowReader {
     /// The conversation's messages, once loaded, and the one shown.
     messages: RefCell<Vec<MailMessage>>,
     selected: Cell<usize>,
-    renderer: Rc<RefCell<GpuEmailRenderer>>,
+    renderer: Rc<RefCell<EmailRenderer>>,
     thread_rows: Rc<VecModel<ThreadMessageRow>>,
     /// What the label picker searches for, which a change of the list leaves
     /// it.
@@ -292,14 +292,14 @@ fn open(row_id: i32) {
     mark_read(&windows, &reader);
 }
 
-/// The reader's own renderer, which paints on the CPU like the composer's
-/// quotes: the window shares no GPU surface with the main window.
+/// The reader's own renderer: the window shares nothing it paints with the
+/// main window.
 fn new_renderer(
     windows: &Windows,
     window: &ReaderWindow,
     id: u64,
-) -> Rc<RefCell<GpuEmailRenderer>> {
-    let mut renderer = GpuEmailRenderer::default();
+) -> Rc<RefCell<EmailRenderer>> {
+    let mut renderer = EmailRenderer::default();
     renderer.set_appearance(crate::message_appearance::EmailAppearance::of(
         &window.global::<MessageColors>(),
     ));

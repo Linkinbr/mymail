@@ -861,8 +861,6 @@ pub fn discover_profiles() -> Vec<DetectedProfile> {
     let mut roots = Vec::new();
     if cfg!(target_os = "windows") {
         roots.extend(dirs::config_dir().map(|dir| dir.join("Thunderbird")));
-    } else if cfg!(target_os = "macos") {
-        roots.extend(dirs::home_dir().map(|home| home.join("Library/Thunderbird")));
     } else if let Some(home) = dirs::home_dir() {
         roots.push(home.join(".thunderbird"));
         // Thunderbird builds on Gecko 147+ use XDG when ~/.thunderbird does

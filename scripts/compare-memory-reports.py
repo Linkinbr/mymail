@@ -63,7 +63,7 @@ def validate(report: dict, label: str) -> dict:
     require([run.get('round') for run in runs] == list(range(1, len(runs) + 1)), f'{label}: rounds must be unique and ordered')
     for run in runs:
         renderer = run.get('renderer_selected', {})
-        require(isinstance(renderer, dict) and renderer.get('active') == 'cpu' and renderer.get('wgpu_initialized') is False, f'{label}: runtime CPU/WGPU gate failed')
+        require(isinstance(renderer, dict) and renderer.get('slint') == 'software', f'{label}: software renderer gate failed')
         samples = run.get('resource_samples')
         require(isinstance(samples, list) and bool(samples), f'{label}: raw procfs samples missing')
         expected_samples = 1 if interval is None else math.ceil(duration / interval)

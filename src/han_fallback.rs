@@ -4,7 +4,7 @@
 //! fonts cover a different set of them: Japanese fonts lack Simplified-only
 //! forms such as 暂 and 务. fontique asks the system for a single family per
 //! script and, for text without a language, the system answers with the font
-//! of its own language. On a Japanese Mac the only Han fallback was Hiragino,
+//! of its own language. On a Japanese iPhone the only Han fallback was Hiragino,
 //! so Simplified Chinese text lost those characters (#304).
 //!
 //! Browsers keep a list of CJK languages and try the font of each in turn:
@@ -160,7 +160,7 @@ impl HanFonts {
         fonts
     }
 
-    /// fontique can't read PingFang's outlines, so on macOS it substitutes
+    /// fontique can't read PingFang's outlines, so on Apple's systems it substitutes
     /// Heiti SC for every Chinese language: it picks the substitute by
     /// script, and the script of Han text is never Traditional. Heiti TC is
     /// installed alongside and draws the Traditional forms.
@@ -203,8 +203,8 @@ impl HanFonts {
         if chain.is_empty() {
             return chain;
         }
-        // Keep families someone else added, such as the platform faces
-        // OpenHarmony hands over, after the chain.
+        // Keep families someone else added, such as the faces the
+        // platform layer hands over, after the chain.
         let default_key = FallbackKey::new(HAN, None);
         let added: Vec<FamilyId> = collection.fallback_families(default_key).collect();
         let default_chain = chain.into_iter().chain(added).fold(Vec::new(), push_new);

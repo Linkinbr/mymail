@@ -196,7 +196,7 @@ verify_manifest_wiring() {
             return 1
         fi
     done
-    for manifest in platform/android/Cargo.toml platform/ohos/Cargo.toml; do
+    for manifest in platform/android/Cargo.toml; do
         for requirement in \
             'blitz-dom = { path = "../../crates/blitz-dom" }' \
             'blitz-paint = { path = "../../crates/blitz-paint" }'; do
@@ -208,7 +208,7 @@ verify_manifest_wiring() {
     done
 
     # The benchmark is part of the renderer's compatibility surface too, and
-    # Android and OpenHarmony resolve separate graphs. Do not let any drift.
+    # Android resolves a separate graph. Do not let any drift.
     python3 - "$REPO_ROOT" "$version" <<'PY'
 from pathlib import Path
 import json
@@ -238,7 +238,7 @@ for manifest in ("Cargo.toml", "crates/renderer-probe/Cargo.toml"):
 if selections[0] != selections[1]:
     raise SystemExit("the probe must build Blitz with the features the app builds it with")
 
-for lockfile in ("Cargo.lock", "platform/android/Cargo.lock", "platform/ohos/Cargo.lock"):
+for lockfile in ("Cargo.lock", "platform/android/Cargo.lock"):
     packages = tomllib.loads((root / lockfile).read_text())["package"]
     for crate in (*crates, "stylo_taffy"):
         matches = [package for package in packages if package["name"] == crate]

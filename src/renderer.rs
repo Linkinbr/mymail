@@ -30,8 +30,6 @@ use keyboard_types::{Key, NamedKey};
 pub(crate) use layout_block::{LayoutPicture, paint_layout_block};
 use parley::layout::PositionedLayoutItem;
 use semantics::*;
-#[cfg(feature = "gpu-renderer")]
-use slint::wgpu_30::wgpu;
 use std::{
     cell::RefCell,
     collections::BTreeMap,
@@ -43,11 +41,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(feature = "gpu-renderer")]
-use anyrender_vello::VelloScenePainter;
 use anyrender_vello_cpu::{ImageCacheConfig, VelloCpuImageRenderer};
-#[cfg(feature = "gpu-renderer")]
-use std::num::NonZeroUsize;
 
 const INITIAL_WIDTH: u32 = 520;
 const INITIAL_HEIGHT: u32 = 900;
@@ -62,13 +56,6 @@ const MAX_EMAIL_SURFACE_HEIGHT: f32 = 100_000.0;
 const LIMITED_SURFACE: &str =
     "Large message surface limited. Reader or plain text view contains the complete text.";
 const MIN_EMAIL_ZOOM: f32 = 0.5;
-// Building a Vello scene for highly fragmented email markup can exhaust or
-// reset some graphics drivers before wgpu can return a recoverable error.
-// The software renderer uses the same bounded tile cache without submitting
-// that scene to the GPU. This is a content-complexity budget, not a sender or
-// template allow/deny list.
-#[cfg(any(feature = "gpu-renderer", test))]
-const MAX_GPU_EMAIL_NODES: usize = 4_096;
 
 // Keep long prose, URLs and code identifiers inside the reading viewport.
 // `break-word` only breaks a word when the actual line needs it; unlike
@@ -143,8 +130,6 @@ pub struct PreparedEmail {
     document: HtmlDocument,
     appearance: AppearanceDocument,
     paint_cache: PaintCache,
-    #[cfg(any(feature = "gpu-renderer", test))]
-    node_count: usize,
     pub links: Vec<EmailLink>,
     pub plain_text: String,
     pub notice: Option<String>,
@@ -175,49 +160,23 @@ pub struct RenderedEmail {
     pub links: Vec<EmailLink>,
 }
 
-/// What every message a window shows can share: Vello's GPU pipeline on
-/// Slint's device, the CPU painter with its prepared glyphs and converted
-/// images, and whether the window is suspended or the system is short of
-/// memory. Each `GpuEmailRenderer` keeps one message, and renderers made with
+/// What every message a window shows can share: the painter with its prepared
+/// glyphs and converted images, and whether the window is suspended or the
+/// system is short of memory. Each `EmailRenderer` keeps one message, and renderers made with
 /// the same backend paint with it in turn. The painter's image cache is keyed
 /// by each image's own blob, so messages never see each other's images.
 #[derive(Default)]
 pub struct PaintBackend {
     suspended: bool,
-    #[cfg(feature = "gpu-renderer")]
-    renderer: Option<vello::Renderer>,
-    #[cfg(feature = "gpu-renderer")]
-    gpu_context: Option<(wgpu::Device, wgpu::Queue)>,
-    #[cfg(feature = "gpu-renderer")]
-    scene: vello::Scene,
-    #[cfg(all(test, feature = "gpu-renderer"))]
-    gpu_teardown_count: usize,
     cpu_painter: Option<VelloCpuImageRenderer>,
     cpu_size: (u32, u32),
     /// No overscan is painted before this, after the system reported memory
     /// pressure.
     low_memory_until: Option<Instant>,
-    /// Counts the times the GPU device was given up. Tiles painted before the
-    /// last time may belong to a device that is gone, whichever renderer gave
-    /// it up.
-    device_generation: u64,
 }
 
-impl PaintBackend {
-    #[cfg(feature = "gpu-renderer")]
-    fn shares_gpu(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
-        self.gpu_context
-            .as_ref()
-            .is_some_and(|(active_device, active_queue)| {
-                active_device == device && active_queue == queue
-            })
-    }
-}
-
-pub struct GpuEmailRenderer {
+pub struct EmailRenderer {
     backend: Rc<RefCell<PaintBackend>>,
-    /// The backend's `device_generation` when `tiles` were painted.
-    tiles_generation: u64,
     email: Option<PreparedEmail>,
     last_size: Option<(u32, u32, u32, u32, u32)>,
     dirty: bool,
@@ -287,19 +246,17 @@ pub struct GpuEmailRenderer {
     resource_notifier: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
-impl Default for GpuEmailRenderer {
+impl Default for EmailRenderer {
     fn default() -> Self {
         Self::with_backend(Rc::default())
     }
 }
 
-impl GpuEmailRenderer {
+impl EmailRenderer {
     /// A renderer that paints with `backend`, which other renderers may share.
     pub fn with_backend(backend: Rc<RefCell<PaintBackend>>) -> Self {
-        let tiles_generation = backend.borrow().device_generation;
         Self {
             backend,
-            tiles_generation,
             email: None,
             last_size: None,
             dirty: false,
@@ -353,40 +310,11 @@ impl GpuEmailRenderer {
         }
     }
 
-    /// Drop tiles that a GPU device given up through another renderer owns.
-    fn catch_up_with_device(&mut self) {
-        let generation = self.backend.borrow().device_generation;
-        if self.tiles_generation != generation {
-            self.tiles_generation = generation;
-            self.forget_device_tiles();
-        }
-    }
-
-    /// The tiles may be textures on a device that is gone, so paint them
-    /// again and lay the message out for whichever device comes next.
-    fn forget_device_tiles(&mut self) {
-        self.last_size = None;
-        self.dirty = self.email.is_some();
-        self.region_dirty = self.email.is_some();
-        self.tiles.clear();
-    }
-
     /// Notify the UI event loop when Blitz has completed a resource request.
     /// This avoids an always-running timer while keeping the DOM on its owning
     /// Slint thread.
     pub fn set_resource_notifier(&mut self, notifier: Arc<dyn Fn() + Send + Sync>) {
         self.resource_notifier = Some(notifier);
-    }
-
-    /// Whether this document should bypass Vello GPU scene submission.
-    ///
-    /// Parsing, layout, links, selection and tiled painting remain unchanged;
-    /// only the final tile backend switches to the bounded software renderer.
-    #[cfg(any(feature = "gpu-renderer", test))]
-    pub fn prefers_software_rendering(&self) -> bool {
-        self.email
-            .as_ref()
-            .is_some_and(|email| email.node_count > MAX_GPU_EMAIL_NODES)
     }
 
     /// Enable Blitz sub-resource loading on the application's existing Tokio
@@ -609,10 +537,6 @@ impl GpuEmailRenderer {
             if let Some(email) = self.email.as_mut() {
                 email.paint_cache.clear();
             }
-            #[cfg(feature = "gpu-renderer")]
-            {
-                backend.scene = vello::Scene::new();
-            }
         }
         drop(backend);
         self.last_size = None;
@@ -620,11 +544,6 @@ impl GpuEmailRenderer {
     }
 
     pub fn clear(&mut self) {
-        // A document replacement is not a graphics-device teardown. Keep the
-        // Vello pipeline and its shared Slint WGPU device alive across message
-        // switches; rebuilding it for every click can fail under transient
-        // driver pressure. RenderingTeardown and an actual device mismatch
-        // still call `teardown_gpu()` explicitly.
         self.active_document.store(usize::MAX, Ordering::Release);
         self.email = None;
         self.resource_priorities
@@ -661,67 +580,6 @@ impl GpuEmailRenderer {
         self.last_pointer_down = None;
     }
 
-    #[cfg(feature = "gpu-renderer")]
-    pub fn shares_gpu(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
-        self.backend.borrow().shares_gpu(device, queue)
-    }
-
-    #[cfg(feature = "gpu-renderer")]
-    pub fn initialize_gpu(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-    ) -> Result<(), String> {
-        let replaced = {
-            let backend = self.backend.borrow();
-            backend.gpu_context.is_some() && !backend.shares_gpu(device, queue)
-        };
-        if replaced {
-            self.teardown_gpu();
-        }
-        let mut backend = self.backend.borrow_mut();
-        if backend.renderer.is_none() {
-            backend.renderer = Some(
-                vello::Renderer::new(
-                    device,
-                    vello::RendererOptions {
-                        use_cpu: false,
-                        // Area AA is the lowest-memory Vello pipeline and is
-                        // sufficient for email text and vector decoration.
-                        antialiasing_support: vello::AaSupport::area_only(),
-                        num_init_threads: NonZeroUsize::new(1),
-                        pipeline_cache: None,
-                    },
-                )
-                .map_err(|error| format!("could not initialize Vello GPU renderer: {error:?}"))?,
-            );
-            backend.gpu_context = Some((device.clone(), queue.clone()));
-        }
-
-        Ok(())
-    }
-
-    /// Drop resources tied to Slint's WGPU device. The next frame will build
-    /// the small Vello pipeline again against the new device after a suspend,
-    /// display change, or Android surface recreation. Renderers that share the
-    /// backend drop their tiles before they paint again.
-    #[cfg(feature = "gpu-renderer")]
-    pub fn teardown_gpu(&mut self) {
-        {
-            let mut backend = self.backend.borrow_mut();
-            #[cfg(test)]
-            {
-                backend.gpu_teardown_count += 1;
-            }
-            backend.renderer = None;
-            backend.gpu_context = None;
-            backend.scene = vello::Scene::new();
-            backend.device_generation += 1;
-            self.tiles_generation = backend.device_generation;
-        }
-        self.forget_device_tiles();
-    }
-
     /// Under memory pressure: keep the document and the tiles on screen, and
     /// drop the overscan tiles, the painter with its image cache, and the paint
     /// cache. Until `until` no overscan is painted, as WebKit keeps its tiles
@@ -733,10 +591,6 @@ impl GpuEmailRenderer {
             let mut backend = self.backend.borrow_mut();
             backend.low_memory_until = Some(until);
             backend.cpu_painter = None;
-            #[cfg(feature = "gpu-renderer")]
-            {
-                backend.scene = vello::Scene::new();
-            }
         }
         let visible = desired_tile_range(
             self.visible_scroll_y,
@@ -1000,13 +854,10 @@ impl GpuEmailRenderer {
     }
 
     pub fn needs_repaint(&self) -> bool {
-        let backend = self.backend.borrow();
-        let device_lost =
-            self.email.is_some() && self.tiles_generation != backend.device_generation;
-        !backend.suspended && (self.dirty || self.paint_dirty || self.region_dirty || device_lost)
+        !self.backend.borrow().suspended && (self.dirty || self.paint_dirty || self.region_dirty)
     }
 
-    /// Configure automatic fitting for either renderer.
+    /// Fit the message to the reader's width, or show it at `zoom`.
     pub fn set_auto_fit(&mut self, enabled: bool) {
         self.auto_fit = enabled;
         self.fit_viewport = None;
@@ -1066,7 +917,6 @@ impl GpuEmailRenderer {
         if self.backend.borrow().suspended {
             return Ok(None);
         }
-        self.catch_up_with_device();
         let start = render_timings_enabled().then(Instant::now);
         let layouts = self.layout_count;
         let tiles = self.tile_count;
@@ -1271,245 +1121,6 @@ impl GpuEmailRenderer {
         }))
     }
 
-    #[cfg(feature = "gpu-renderer")]
-    pub fn render_if_needed(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        width: f32,
-        height: f32,
-        scale: f32,
-    ) -> Result<Option<RenderedEmail>, String> {
-        if self.backend.borrow().suspended || self.email.is_none() {
-            return Ok(None);
-        }
-        self.catch_up_with_device();
-        let start = render_timings_enabled().then(Instant::now);
-        let layouts = self.layout_count;
-        let tiles = self.tile_count;
-        let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            self.initialize_gpu(device, queue)?;
-            self.fit_to_viewport(width.max(1.0) as u32, height.max(1.0) as u32);
-            self.render_gpu_inner(device, queue, width, height, scale)
-        })) {
-            Ok(result) => result,
-            Err(_) => {
-                self.clear();
-                self.notice =
-                    Some("This message could not be rendered. Use the plain text view.".into());
-                Err(self.notice.clone().unwrap())
-            }
-        };
-        if let Some(start) = start
-            && matches!(&result, Ok(Some(_)))
-        {
-            eprintln!(
-                "email gpu frame: cpu_encode_submit={:.2}ms layouts={} new_tiles={}",
-                start.elapsed().as_secs_f64() * 1000.0,
-                self.layout_count - layouts,
-                self.tile_count - tiles
-            );
-            queue.on_submitted_work_done(move || {
-                eprintln!("email gpu queue completion callback: {:.2}ms (includes queue wait and polling)", start.elapsed().as_secs_f64() * 1000.0);
-            });
-        }
-        self.update_image_priorities();
-        if self.tile_count != tiles {
-            crate::memory::release_free_heap_when_idle();
-        }
-        result
-    }
-
-    #[cfg(feature = "gpu-renderer")]
-    fn render_gpu_inner(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        logical_width: f32,
-        logical_height: f32,
-        scale_factor: f32,
-    ) -> Result<Option<RenderedEmail>, String> {
-        let overscan = self.overscan();
-        let Some(email) = self.email.as_mut() else {
-            return Ok(None);
-        };
-
-        let logical_width = (logical_width / self.zoom).max(1.0);
-        let logical_height = (logical_height / self.zoom).max(1.0);
-        let scale_factor = scale_factor.clamp(0.5, 4.0) * self.zoom;
-        set_tile_height(
-            &mut self.tile_height,
-            &mut self.tiles,
-            &mut self.region_dirty,
-            email_tile_height(scale_factor),
-        );
-        let mut physical_width = (logical_width * scale_factor).ceil() as u32;
-        let physical_height = (logical_height * scale_factor).ceil() as u32;
-        let size = (
-            physical_width,
-            physical_height,
-            scale_factor.to_bits(),
-            logical_width.to_bits(),
-            logical_height.to_bits(),
-        );
-
-        drain_email_updates(
-            email,
-            &self.resources,
-            &mut self.dirty,
-            &mut self.region_dirty,
-            &mut self.tiles,
-            &mut self.metadata_revision,
-            self.tile_height,
-        );
-        let needs_layout = self.dirty || self.last_size != Some(size);
-        if !needs_layout && !self.paint_dirty && !self.region_dirty {
-            return Ok(None);
-        }
-        let _runtime = self
-            .resource_runtime
-            .as_ref()
-            .map(tokio::runtime::Handle::enter);
-        if self.paint_dirty {
-            invalidate_selection_tiles(
-                &email.document,
-                &self.painted_marks,
-                &mut self.tiles,
-                self.tile_height,
-            );
-        }
-        if needs_layout {
-            let layout = lay_out_email(email, size, self.zoom);
-            self.unit_order = details::inline_roots(&email.document);
-            self.layout_count += 1;
-            self.metadata_revision += 1;
-            self.content_height = layout.content_height;
-            self.layout_width = layout.width;
-            if layout.limited {
-                self.notice = Some(LIMITED_SURFACE.into());
-            }
-            self.tiles.clear();
-        }
-
-        let logical_width = (self.layout_width / self.zoom).max(logical_width);
-        physical_width = (logical_width * scale_factor).ceil() as u32;
-
-        let wanted = desired_tile_range(
-            self.visible_scroll_y,
-            self.visible_height.min(logical_height),
-            self.content_height,
-            self.tile_height,
-            overscan,
-        );
-        self.tiles
-            .retain(|index, _| wanted.clone().any(|wanted| wanted == *index));
-        let mut backend = self.backend.borrow_mut();
-        let backend = &mut *backend;
-        for index in wanted {
-            if self.tiles.contains_key(&index) {
-                continue;
-            }
-            let logical_y = index as f32 * self.tile_height;
-            let logical_tile_height =
-                (self.content_height - logical_y).clamp(1.0, self.tile_height);
-            let physical_tile_height = (logical_tile_height * scale_factor).ceil() as u32;
-            let limit = device.limits().max_texture_dimension_2d;
-            if physical_width > limit || physical_tile_height > limit {
-                return Err(
-                    "Email surface exceeds GPU limits. Use reader or plain text view.".into(),
-                );
-            }
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("flectar-mail-email-tile"),
-                size: wgpu::Extent3d {
-                    width: physical_width,
-                    height: physical_tile_height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::STORAGE_BINDING
-                    | wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            });
-            let texture_view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-
-            email.document.set_viewport_scroll(DomPoint {
-                x: 0.0,
-                y: logical_y as f64,
-            });
-            let scene_start = render_timings_enabled().then(Instant::now);
-            let mut painter = VelloScenePainter::new(&mut backend.scene);
-            paint_scene_cached(
-                &mut painter,
-                &mut email.document,
-                scale_factor as f64,
-                physical_width,
-                physical_tile_height,
-                0,
-                0,
-                &email.paint_cache,
-            );
-            email.document.set_viewport_scroll(DomPoint::ZERO);
-
-            let scene_elapsed = scene_start.map(|start| start.elapsed());
-
-            let render_result = backend
-                .renderer
-                .as_mut()
-                .ok_or_else(|| "Vello renderer was not initialized".to_owned())?
-                .render_to_texture(
-                    device,
-                    queue,
-                    &backend.scene,
-                    &texture_view,
-                    &vello::RenderParams {
-                        base_color: email.appearance.colors.canvas(),
-                        width: physical_width,
-                        height: physical_tile_height,
-                        antialiasing_method: vello::AaConfig::Area,
-                    },
-                );
-            if let (Some(start), Some(scene_elapsed)) = (scene_start, scene_elapsed) {
-                eprintln!(
-                    "email gpu tile {index}: scene={:.2}ms submit_cpu={:.2}ms",
-                    scene_elapsed.as_secs_f64() * 1000.0,
-                    start.elapsed().saturating_sub(scene_elapsed).as_secs_f64() * 1000.0
-                );
-            }
-            backend.scene.reset();
-            if let Err(error) = render_result {
-                backend.renderer = None;
-                return Err(format!("could not render email tile with Vello: {error:?}"));
-            }
-            let image = slint::Image::try_from(texture)
-                .map_err(|error| format!("could not import email tile into Slint: {error}"))?;
-            self.tile_count += 1;
-            self.tiles.insert(
-                index,
-                RenderedEmailTile {
-                    image,
-                    y: logical_y / logical_width,
-                    height: logical_tile_height / logical_width,
-                },
-            );
-        }
-        self.last_size = Some(size);
-        self.dirty = false;
-        self.paint_dirty = false;
-        self.painted_marks = PaintedMarks::of(&email.document);
-        self.region_dirty = false;
-
-        Ok(Some(RenderedEmail {
-            tiles: self.tiles.values().cloned().collect(),
-            width: physical_width,
-            height: (self.content_height * scale_factor).ceil().max(1.0) as u32,
-            links: email.links.clone(),
-        }))
-    }
 }
 
 fn slint_key_to_blitz_key(text: &str) -> (Key, Option<SmolStr>) {
@@ -2049,8 +1660,8 @@ fn flatten_over_canvas(
     rgb
 }
 
-/// Parse sanitized email HTML into a retained Blitz DOM. The DOM is painted
-/// later by `GpuEmailRenderer` after Slint exposes its WGPU device and queue.
+/// Parse sanitized email HTML into a retained Blitz DOM, for `EmailRenderer`
+/// to paint.
 #[cfg(test)]
 pub fn prepare_email_html(html: &str) -> Result<PreparedEmail, String> {
     prepare_email_html_with_provider(html, None)
@@ -2058,8 +1669,8 @@ pub fn prepare_email_html(html: &str) -> Result<PreparedEmail, String> {
 
 /// Build the Parley `FontContext` used for email bodies.
 ///
-/// On macOS, fontique maps the "sans-serif" generic family to "Helvetica".
-/// But macOS's own `Helvetica.ttc` (distinct from `HelveticaNeue.ttc`)
+/// On Apple's systems, fontique maps the "sans-serif" generic family to "Helvetica".
+/// But their own `Helvetica.ttc` (distinct from `HelveticaNeue.ttc`)
 /// digitizes "|" sitting flush on the baseline instead of dipping below it
 /// like every other tested family — confirmed directly against CoreText, so
 /// it's a property of that font file, not a bug in our stack. It renders
@@ -2112,72 +1723,12 @@ fn create_email_font_ctx_with_han_fallback(system_fonts: bool) -> EmailFontCtx {
         }),
     };
     // Ask for each CJK language's family before anything else queries the
-    // Han fallback; installed below, after the platform faces.
+    // Han fallback; installed below.
     let han_fonts =
         system_fonts.then(|| crate::han_fallback::HanFonts::discover(&mut font_ctx.collection));
     font_ctx
         .collection
         .register_fonts(Blob::new(Arc::new(blitz_dom::BULLET_FONT) as _), None);
-
-    // Platforms without Fontconfig hand their system fonts over through the
-    // platform layer; the system collection above cannot find a font there.
-    // Extend the Han fallback with those faces so CJK mail content renders
-    // instead of missing glyphs. The host's UI applies the same policy.
-    if let Some(fonts) = crate::platform::email_fonts() {
-        font_ctx.collection.load_fonts_from_paths([fonts.dir]);
-        let names: Vec<String> = font_ctx
-            .collection
-            .family_names()
-            .map(|name| name.to_string())
-            .collect();
-        let mut han_families = Vec::new();
-        for fragment in fonts.han_families {
-            for name in &names {
-                if name.contains(fragment)
-                    && let Some(id) = font_ctx.collection.family_id(name)
-                    && !han_families.contains(&id)
-                {
-                    han_families.push(id);
-                }
-            }
-            if !han_families.is_empty() {
-                break;
-            }
-        }
-        if !han_families.is_empty() {
-            let key = FallbackKey::new(Script::from_bytes(*b"Hani"), None);
-            let mut fallbacks: Vec<_> = font_ctx.collection.fallback_families(key).collect();
-            for family in han_families {
-                if !fallbacks.contains(&family) {
-                    fallbacks.push(family);
-                }
-            }
-            font_ctx
-                .collection
-                .set_fallbacks(key, fallbacks.into_iter());
-        }
-
-        // The same empty-Fontconfig problem affects every non-Latin script in
-        // mail content, not only Han. Give fontique the system families for
-        // the other scripts as well; the platform directory is the only source
-        // of these faces.
-        let all_families: Vec<_> = names
-            .iter()
-            .filter_map(|name| font_ctx.collection.family_id(name))
-            .collect();
-        for script in fonts.fallback_scripts {
-            let key = FallbackKey::new(Script::from_bytes(*script), None);
-            let mut fallbacks: Vec<_> = font_ctx.collection.fallback_families(key).collect();
-            for family in &all_families {
-                if !fallbacks.contains(family) {
-                    fallbacks.push(*family);
-                }
-            }
-            font_ctx
-                .collection
-                .set_fallbacks(key, fallbacks.into_iter());
-        }
-    }
 
     // Keep the host's preferred sans-serif families, then use the font that is
     // already bundled for the composer as the guaranteed final fallback.
@@ -2378,8 +1929,6 @@ fn prepare_email_html_at_with_font_ctx(
         document,
         appearance,
         paint_cache: PaintCache::default(),
-        #[cfg(any(feature = "gpu-renderer", test))]
-        node_count: count,
         links,
         plain_text,
         notice,
@@ -2628,7 +2177,7 @@ fn painted_point(document: &HtmlDocument, mut id: NodeId, mut x: f32, mut y: f32
 #[cfg(test)]
 mod tests {
     use super::{
-        GpuEmailRenderer, InputModifiers, VelloCpuImageRenderer, flatten_over_canvas, paint_scene,
+        EmailRenderer, InputModifiers, VelloCpuImageRenderer, flatten_over_canvas, paint_scene,
         prepare_email_html, render_prepared_cpu, render_to_buffer,
     };
     use crate::mail::fixtures;
@@ -2817,34 +2366,15 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "gpu-renderer")]
     #[test]
-    fn replacing_a_document_does_not_teardown_the_shared_gpu_pipeline() {
-        let mut renderer = GpuEmailRenderer::default();
-        renderer.set_email(prepare_email_html("<p>First message</p>").unwrap());
-        renderer.clear();
-        assert_eq!(renderer.backend.borrow().gpu_teardown_count, 0);
-
-        renderer.teardown_gpu();
-        assert_eq!(renderer.backend.borrow().gpu_teardown_count, 1);
-    }
-
-    #[test]
-    fn highly_fragmented_documents_prefer_the_bounded_software_renderer() {
-        let mut renderer = GpuEmailRenderer::default();
-        renderer.set_email(prepare_email_html("<p>Ordinary message</p>").unwrap());
-        assert!(!renderer.prefers_software_rendering());
-
-        let html = format!(
-            "<body>{}</body>",
-            "<span></span>".repeat(super::MAX_GPU_EMAIL_NODES)
-        );
+    fn highly_fragmented_documents_keep_a_bounded_tile_cache() {
+        let mut renderer = EmailRenderer::default();
+        let html = format!("<body>{}</body>", "<span></span>".repeat(4_096));
         renderer.set_email(prepare_email_html(&html).unwrap());
-        assert!(renderer.prefers_software_rendering());
         let frame = renderer
             .render_cpu_if_needed(560, 700, 1.0)
             .unwrap()
-            .expect("compatibility mode should produce a frame");
+            .expect("a fragmented message should produce a frame");
         assert!(frame.tiles.len() <= 3, "the tile cache must remain bounded");
     }
 
@@ -2898,7 +2428,7 @@ mod tests {
 
     #[test]
     fn tray_releases_pixels_and_restores_scrolled_document() {
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(
             prepare_email_html("<body><div style='height:5000px'>Retained document</div></body>")
                 .unwrap(),
@@ -2944,7 +2474,7 @@ mod tests {
             r#"<html><body style="margin:0"><div style="height:5000px">Long message</div></body></html>"#,
         )
         .expect("long email should parse");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
         renderer.set_visible_region(0.0, 400.0);
         renderer
@@ -2966,7 +2496,7 @@ mod tests {
     fn passive_pointer_motion_does_not_dirty_email_tiles() {
         let prepared = prepare_email_html(r#"<html><body><p>Pointer test</p></body></html>"#)
             .expect("email should parse");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
         renderer
             .render_cpu_if_needed(520, 400, 1.0)
@@ -3224,7 +2754,7 @@ mod tests {
         let prepared =
             prepare_email_html(r#"<html><body><p>Hello selectable world</p></body></html>"#)
                 .expect("email should parse");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
 
         assert!(renderer.select_all());
@@ -3250,7 +2780,7 @@ mod tests {
             r#"<html><body style="margin:0"><p style="margin:0;font-size:20px">Drag across this selectable line</p></body></html>"#,
         )
         .expect("email should parse");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
 
         renderer.handle_pointer_event(2.0, 10.0, "down", InputModifiers::default());
@@ -3271,7 +2801,7 @@ mod tests {
             r#"<html><body><div>Loose words<p>Paragraph</p>Tail</div></body></html>"#,
         )
         .expect("email should parse");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
 
         assert!(renderer.select_all());
@@ -3290,7 +2820,7 @@ mod tests {
             r#"<html><body style="margin:0"><p style="margin:0;font-size:20px">Double click selects this word</p></body></html>"#,
         )
         .expect("email should parse");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
 
         for _ in 0..2 {
@@ -3311,7 +2841,7 @@ mod tests {
             .enable_all()
             .build()
             .expect("runtime should build");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer
             .configure_resources(runtime.handle().clone(), false)
             .expect("resource provider should build");
@@ -3404,7 +2934,7 @@ mod tests {
             .enable_all()
             .build()
             .expect("runtime should build");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer
             .configure_resources(runtime.handle().clone(), true)
             .expect("resource provider should build");

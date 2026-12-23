@@ -6,14 +6,12 @@ fn main() {
     // operating system. A new platform joins these groups here (and in the
     // core's build.rs) instead of editing call sites. See platform/README.md.
     cfg_aliases! {
-        mobile: { any(target_os = "android", target_os = "ios", target_env = "ohos") },
+        mobile: { any(target_os = "android", target_os = "ios") },
         desktop: { not(mobile) },
-        // OpenHarmony reports target_os = "linux" without a desktop session,
-        // portals, X11 or a Secret Service.
-        linux_desktop: { all(desktop, target_os = "linux", not(target_env = "ohos")) },
+        linux_desktop: { target_os = "linux" },
         glibc: { all(target_os = "linux", target_env = "gnu") },
         // New-mail notifications through Apple's User Notifications.
-        user_notifications: { any(target_os = "macos", target_os = "ios") },
+        user_notifications: { target_os = "ios" },
         // The system suspends the app in the background and wakes it to
         // check for new mail.
         background_checks: { any(target_os = "ios", target_os = "android") },
@@ -40,7 +38,7 @@ fn main() {
         // iOS gives the main thread a 1 MB stack, and Slint's generated code
         // for the main window takes a 930 KiB frame when the mailbox first
         // appears (slint-ui/slint#14817). Ask for the 8 MiB the same code gets
-        // on macOS and Linux; the kernel sizes the main stack from LC_MAIN.
+        // on Linux; the kernel sizes the main stack from LC_MAIN.
         println!("cargo:rustc-link-arg-bins=-Wl,-stack_size,0x800000");
         println!("cargo:rerun-if-changed=platform/ios/Documents.m");
         println!("cargo:rerun-if-changed=platform/ios/PdfPreview.m");

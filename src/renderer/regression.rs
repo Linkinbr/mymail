@@ -1,7 +1,7 @@
 use super::*;
 
-fn renderer(html: &str) -> GpuEmailRenderer {
-    let mut r = GpuEmailRenderer::default();
+fn renderer(html: &str) -> EmailRenderer {
+    let mut r = EmailRenderer::default();
     r.set_email(prepare_email_html(html).unwrap());
     r
 }
@@ -182,28 +182,6 @@ fn issue_23_text_fallback_preserves_real_emoji_and_authored_families() {
     }
 }
 
-#[cfg(feature = "gpu-renderer")]
-#[test]
-#[ignore = "requires a working WGPU adapter"]
-fn issue_23_gpu_paints_text_digits_with_color_emoji_installed() {
-    let (ctx, _) = font_ctx_with_color_emoji();
-    let mut prepared = prepare_email_html_with_font_ctx(
-        "<body style=\"margin:0;color:black;background:white;font:20px 'Segoe UI'\">0123456789</body>", ctx,
-    ).unwrap();
-    let pixels = render_to_buffer::<anyrender_vello::VelloImageRenderer, _>(
-        |scene| paint_scene(scene, &mut prepared.document, 1.0, 300, 60, 0, 0),
-        300,
-        60,
-    );
-    let dark_pixels = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|p| p[3] > 0 && p[0] < 100 && p[1] < 100 && p[2] < 100)
-        .count();
-    assert!(dark_pixels > 100);
-}
-
 /// Fonts built like Calibri, whose outlines come with monochrome bitmap
 /// strikes. See resources/test-fonts/README.md.
 fn bitmap_strike_fonts() -> [(parley::fontique::Blob<u8>, &'static str); 2] {
@@ -254,54 +232,6 @@ fn issue_342_bitmap_strikes_draw_from_outlines() {
             "{family}: the CPU renderer drew {dark_pixels} dark pixels"
         );
 
-        // Vello's GPU scene dropped glyphs with a byte-aligned mask and drew
-        // bit-aligned ones white, instead of drawing their outlines.
-        #[cfg(feature = "gpu-renderer")]
-        {
-            let mut scene = vello::Scene::new();
-            paint_scene(
-                &mut VelloScenePainter::new(&mut scene),
-                &mut prepared.document,
-                1.0,
-                120,
-                40,
-                0,
-                0,
-            );
-            let resources = &scene.encoding().resources;
-            let outlines: usize = resources
-                .glyph_runs
-                .iter()
-                .filter(|run| run.font.data.id() == font.id())
-                .map(|run| run.glyphs.len())
-                .sum();
-            assert_eq!(outlines, 2, "{family}: F and E must be drawn from outlines");
-        }
-    }
-}
-
-#[cfg(feature = "gpu-renderer")]
-#[test]
-#[ignore = "requires a working WGPU adapter"]
-fn issue_342_gpu_paints_bitmap_strike_fonts() {
-    for (font, family) in bitmap_strike_fonts() {
-        let mut prepared = prepare_with_font(&font, family);
-        prepared.document.resolve(0.0);
-        let pixels = render_to_buffer::<anyrender_vello::VelloImageRenderer, _>(
-            |scene| paint_scene(scene, &mut prepared.document, 1.0, 120, 40, 0, 0),
-            120,
-            40,
-        );
-        let dark_pixels = pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|p| p[3] > 0 && p[0] < 100 && p[1] < 100 && p[2] < 100)
-            .count();
-        assert!(
-            dark_pixels > 30,
-            "{family}: the GPU drew {dark_pixels} dark pixels"
-        );
     }
 }
 
@@ -490,7 +420,7 @@ fn memory_pressure_keeps_only_the_visible_tiles_until_it_passes() {
         "<body style='margin:0'>{}</body>",
         "<p style='height:110px;margin:0'>Scrollable words</p>".repeat(100)
     ));
-    let tiles = |r: &GpuEmailRenderer| r.tiles.keys().copied().collect::<Vec<_>>();
+    let tiles = |r: &EmailRenderer| r.tiles.keys().copied().collect::<Vec<_>>();
     r.set_visible_region(2000.0, 900.0);
     r.render_cpu_if_needed(520, 900, 1.0).unwrap();
     // Tiles 3 to 5 show 2000-2900; 2 and 6 are overscan.
@@ -518,7 +448,7 @@ fn releasing_paint_buffers_keeps_the_painter_and_its_pixels() {
         "<body style='margin:0'>{}</body>",
         "<p style='margin:0;font-size:20px'>Cafe\u{301} hello <a href='https://example.com'>linked world</a></p>".repeat(40)
     ));
-    let pixels = |r: &GpuEmailRenderer| {
+    let pixels = |r: &EmailRenderer| {
         r.tiles
             .iter()
             .map(|(index, tile)| {
@@ -635,7 +565,7 @@ impl DeferredImages {
 fn image_updates_preserve_fixed_layout_and_invalidate_only_affected_tiles() {
     let provider = Arc::new(DeferredImages::default());
     let html = "<body style='margin:0'><div style='height:600px'>Top</div><img src='https://example.com/fixed.png' width='90' height='60'><div style='height:1400px'>Bottom</div><img src='https://example.com/auto.png'></body>";
-    let mut r = GpuEmailRenderer::default();
+    let mut r = EmailRenderer::default();
     r.set_email(prepare_email_html_with_provider(html, Some(provider.clone())).unwrap());
     r.render_cpu_if_needed(520, 900, 1.0).unwrap();
     let top = r.tiles[&0].image.clone();
@@ -670,7 +600,7 @@ fn image_updates_preserve_fixed_layout_and_invalidate_only_affected_tiles() {
 fn fixed_image_delivery_retains_intrinsic_size_for_later_responsive_layout() {
     let provider = Arc::new(DeferredImages::default());
     let html = "<style>#image{width:60px;height:30px}@media(max-width:400px){#image{width:auto;height:auto}}</style><body style='margin:0'><img id='image' src='https://example.com/responsive.png'></body>";
-    let mut r = GpuEmailRenderer::default();
+    let mut r = EmailRenderer::default();
     r.set_email(prepare_email_html_with_provider(html, Some(provider.clone())).unwrap());
     r.render_cpu_if_needed(520, 400, 1.0).unwrap();
     let mut png = std::io::Cursor::new(Vec::new());
@@ -698,7 +628,7 @@ fn fixed_image_delivery_retains_intrinsic_size_for_later_responsive_layout() {
 fn transformed_image_delivery_repaints_cached_tiles_without_relayout() {
     let provider = Arc::new(DeferredImages::default());
     let html = "<body style='margin:0'><div style='height:600px'></div><div style='transform:translateY(-200px)'><img src='https://example.com/moved.png' width='90' height='60'></div><div style='height:1400px'></div></body>";
-    let mut r = GpuEmailRenderer::default();
+    let mut r = EmailRenderer::default();
     r.set_email(prepare_email_html_with_provider(html, Some(provider.clone())).unwrap());
     r.render_cpu_if_needed(520, 900, 1.0).unwrap();
     let layouts = r.layout_count;
@@ -728,7 +658,7 @@ fn downsampled_images_keep_intrinsic_layout_and_background_scale() {
     for format in [image::ImageFormat::Jpeg, image::ImageFormat::Png] {
         let provider = Arc::new(DeferredImages::default());
         let html = "<body style='margin:0'><img id='natural' src='https://example.com/large'><div id='background' style='height:100px;width:600px;background-image:url(https://example.com/background);background-size:600px 100px;background-repeat:no-repeat'></div></body>";
-        let mut r = GpuEmailRenderer::default();
+        let mut r = EmailRenderer::default();
         r.set_email(prepare_email_html_with_provider(html, Some(provider.clone())).unwrap());
         let mut bytes = std::io::Cursor::new(Vec::new());
         // 4.5 MP, past the decoded pixel budget, so both formats are reduced.
@@ -1097,7 +1027,7 @@ fn blocked_images_keep_room_for_their_alt_text() {
     // its alt text, as browsers lay out an image they can't show, so the
     // reader's placeholder has room to show that text. An empty alt still
     // takes no room.
-    let mut r = GpuEmailRenderer::default();
+    let mut r = EmailRenderer::default();
     let provider =
         crate::remote::email_image_provider_tracked(Arc::new(|_| {}), false, r.resources.clone())
             .unwrap();
@@ -1138,7 +1068,7 @@ fn xhtml_mail_parses_as_html() {
 fn find_highlights_every_match_until_find_ends() {
     let mut r = renderer("<body><p>one two one</p><p>one</p></body>");
     assert!(r.render_cpu_if_needed(520, 400, 1.0).unwrap().is_some());
-    let highlights = |r: &GpuEmailRenderer| {
+    let highlights = |r: &EmailRenderer| {
         r.email
             .as_ref()
             .unwrap()
@@ -1268,7 +1198,7 @@ fn repeated_open_memory_probe() {
             })
             .unwrap_or(0)
     }
-    let mut renderer = GpuEmailRenderer::default();
+    let mut renderer = EmailRenderer::default();
     let mut timings = Vec::new();
     let mut warm_rss = 0;
     for index in 0..160 {
@@ -1339,7 +1269,7 @@ fn marketing_precision_templates_render_text_and_links_without_fallback() {
             prepared.plain_text
         );
         assert!(!prepared.links.is_empty(), "{name} needs actionable links");
-        let mut renderer = GpuEmailRenderer::default();
+        let mut renderer = EmailRenderer::default();
         renderer.set_email(prepared);
         let frame = renderer
             .render_cpu_if_needed(700, 700, 1.0)
@@ -1678,10 +1608,6 @@ fn long_table_content_reflows_at_readable_zoom() {
     html.push_str("</body>");
 
     let mut r = renderer(&html);
-    assert!(
-        !r.prefers_software_rendering(),
-        "large but ordinary structured mail should remain GPU eligible"
-    );
     r.set_auto_fit(true);
     r.set_visible_region(0.0, 700.0);
     let frame = r
@@ -1826,7 +1752,7 @@ fn relative_resource_urls_do_not_fail_the_message() {
     // resolved. They are skipped like failed loads; the message still renders.
     let html = r#"<html><head><style>@import url(fonts/brand.css); p { color: #123456 }</style></head>
         <body><img src="images/logo.png" alt="Logo" width="120" height="40"><p>Order shipped</p></body></html>"#;
-    let renderer = GpuEmailRenderer::default();
+    let renderer = EmailRenderer::default();
     for html in [
         html.to_owned(),
         flectar_mail_core::mime::sanitize_html(html),
@@ -1949,7 +1875,7 @@ fn solid_png(color: [u8; 3]) -> String {
     )
 }
 
-fn picture_loaded(r: &GpuEmailRenderer) -> bool {
+fn picture_loaded(r: &EmailRenderer) -> bool {
     let email = r.email.as_ref().unwrap();
     let id = email.document.query_selector("img").unwrap().unwrap();
     email
@@ -1966,8 +1892,8 @@ fn picture_renderer(
     backend: &Rc<RefCell<PaintBackend>>,
     runtime: &tokio::runtime::Runtime,
     color: [u8; 3],
-) -> GpuEmailRenderer {
-    let mut r = GpuEmailRenderer::with_backend(Rc::clone(backend));
+) -> EmailRenderer {
+    let mut r = EmailRenderer::with_backend(Rc::clone(backend));
     r.configure_resources(runtime.handle().clone(), false)
         .unwrap();
     let html = format!(
@@ -1987,7 +1913,7 @@ fn picture_renderer(
     r
 }
 
-fn middle_of_first_tile(r: &GpuEmailRenderer) -> [u8; 3] {
+fn middle_of_first_tile(r: &EmailRenderer) -> [u8; 3] {
     let pixels = r.tiles[&0].image.to_rgb8().expect("tiles are RGB");
     let (width, height) = (pixels.width() as usize, pixels.height() as usize);
     let pixel = pixels.as_slice()[height / 2 * width + width / 2];
@@ -2001,8 +1927,8 @@ fn long_message() -> String {
     )
 }
 
-fn sharing(backend: &Rc<RefCell<PaintBackend>>, html: &str) -> GpuEmailRenderer {
-    let mut r = GpuEmailRenderer::with_backend(Rc::clone(backend));
+fn sharing(backend: &Rc<RefCell<PaintBackend>>, html: &str) -> EmailRenderer {
+    let mut r = EmailRenderer::with_backend(Rc::clone(backend));
     r.set_email(prepare_email_html(html).unwrap());
     r
 }
@@ -2032,29 +1958,6 @@ fn renderers_sharing_a_backend_keep_their_own_pictures() {
             "painted {painted:?} instead of {color:?}"
         );
     }
-}
-
-#[cfg(feature = "gpu-renderer")]
-#[test]
-fn giving_up_the_gpu_through_one_renderer_repaints_the_others() {
-    let backend = Rc::default();
-    let mut first = sharing(&backend, BODY);
-    let mut second = sharing(&backend, BODY);
-    first.render_cpu_if_needed(520, 900, 1.0).unwrap().unwrap();
-    second.render_cpu_if_needed(520, 900, 1.0).unwrap().unwrap();
-    assert!(!second.needs_repaint());
-    let (layouts, tiles) = (second.layout_count, second.tile_count);
-
-    // Its tiles may be textures on the device that was given up.
-    first.teardown_gpu();
-    assert!(second.needs_repaint());
-    second
-        .render_cpu_if_needed(520, 900, 1.0)
-        .unwrap()
-        .expect("the message is painted again");
-    assert_eq!(second.layout_count, layouts + 1);
-    assert_eq!(second.tile_count, tiles + second.tiles.len() as u64);
-    assert!(!second.needs_repaint());
 }
 
 #[test]

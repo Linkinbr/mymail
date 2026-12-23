@@ -33,17 +33,8 @@ pub enum BackgroundRefresh {
     LowPower,
 }
 
-#[cfg(target_env = "ohos")]
-mod ohos;
-#[cfg(target_env = "ohos")]
-pub use ohos::*;
-
-/// The most clipboard HTML a formatted paste uses, so a host that reads the
-/// clipboard's HTML can leave longer HTML out.
-pub use crate::compose_paste::MAX_HTML_BYTES as MAX_CLIPBOARD_HTML_BYTES;
-
-/// Android and OpenHarmony memory levels, whose mapping every platform tests.
-#[cfg(any(test, target_os = "android", target_env = "ohos"))]
+/// Android memory levels, whose mapping every platform tests.
+#[cfg(any(test, target_os = "android"))]
 mod memory_levels;
 
 /// Which key signed an Android copy, whose rules every platform tests.
@@ -63,24 +54,6 @@ mod system_proxy;
 // Whether the connection is metered (#253).
 pub(crate) mod metered;
 pub(crate) use system_proxy::install as install_system_proxy;
-
-/// Fonts a host without Fontconfig hands to the email (Blitz/Parley) renderer
-/// and the composer: the platform font directory, and the fallback policy the
-/// host applies to its own UI, so mail content falls back the same way.
-pub struct EmailFonts {
-    /// The platform font directory.
-    pub dir: &'static std::path::Path,
-    /// Family-name fragments of the Han (CJK) faces, most preferred first.
-    pub han_families: &'static [&'static str],
-    /// Scripts, as ISO 15924 tags, that fall back to every system family.
-    pub fallback_scripts: &'static [[u8; 4]],
-}
-
-/// Desktop reach system fonts through the fontique system backend.
-#[cfg(desktop)]
-pub(crate) fn email_fonts() -> Option<&'static EmailFonts> {
-    None
-}
 
 /// The certificate that signed an Android copy of the app. Google picks the
 /// Cloud project for a sign-in from it rather than from a client ID, and only

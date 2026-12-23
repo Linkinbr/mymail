@@ -3,7 +3,7 @@
 //! library on first preview and return one bounded RGBA page.
 //! No PDF scripts, links, forms actions, or document attachments are executed.
 //! The desktop renderer runs in a sandbox, built from Landlock and seccomp on
-//! Linux, Apple's sandbox on macOS and an AppContainer on Windows.
+//! Linux and an AppContainer on Windows.
 #[cfg(desktop)]
 use std::sync::Arc;
 
@@ -183,7 +183,7 @@ fn worker() -> Result<(), Box<dyn std::error::Error>> {
     let executable = std::env::current_exe()?;
     let library = library_path(&executable)?;
     let pdfium = Pdfium::new(Pdfium::bind_to_library(library)?);
-    #[cfg(any(linux_desktop, target_os = "macos"))]
+    #[cfg(linux_desktop)]
     sandbox()?;
     let document = pdfium.load_pdf_from_byte_slice(&data, None)?;
     let count = u32::try_from(document.pages().len())?;
@@ -343,16 +343,6 @@ fn sandbox() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-// PDFium is loaded and the document read, so the worker only needs memory
-// and the output pipe it already holds. Deny every operation mediated by the
-// sandbox, including opening files and network connections. PDFs that need
-// installed fonts use PDFium's built-in fonts instead. If the sandbox fails
-// to initialize, the worker stops before parsing anything.
-#[cfg(target_os = "macos")]
-fn sandbox() -> std::io::Result<()> {
-    flectar_macos_sandbox::deny_all()
-}
-
 #[cfg(desktop)]
 fn library_path(executable: &std::path::Path) -> Result<std::path::PathBuf, String> {
     let directory = executable.parent().ok_or("Missing application directory")?;
@@ -365,13 +355,6 @@ fn library_path(executable: &std::path::Path) -> Result<std::path::PathBuf, Stri
             if packaged.is_file() {
                 return Ok(packaged);
             }
-        }
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let packaged = directory.join("../Frameworks").join(&name);
-        if packaged.is_file() {
-            return Ok(packaged);
         }
     }
     Ok(directory.join(name))

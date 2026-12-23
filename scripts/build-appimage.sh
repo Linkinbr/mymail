@@ -56,7 +56,7 @@ mkdir -p "$build_dir"
 # Include both renderer choices; CPU remains the initial runtime selection.
 # FLECTAR_APP_FEATURES can enable additional application features.
 app_features="${FLECTAR_APP_FEATURES:-}"
-build_args=(--locked --bin flectar-mail --manifest-path "$project_dir/Cargo.toml" --release --no-default-features --features remote-content,gpu-renderer)
+build_args=(--locked --bin flectar-mail --manifest-path "$project_dir/Cargo.toml" --release --no-default-features --features remote-content)
 if [[ -n "$app_features" ]]; then
   build_args+=(--features "$app_features")
 fi

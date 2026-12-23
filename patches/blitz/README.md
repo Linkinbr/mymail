@@ -13,7 +13,7 @@ bash scripts/blitz-patches.sh stage NEW_VERSION
 Verification downloads and checks both archives, checks their source revision,
 applies every patch without rejects, and compares every file with the vendored
 trees. It also checks the application/probe pins, float feature,
-desktop/Android/OpenHarmony patch wiring, and all three resolved lockfiles.
+desktop/Android patch wiring, and both resolved lockfiles.
 
 The app and the probe build Blitz without its default features. Mail shows
 raster pictures and the system's fonts only, so the SVG renderer (`svg`), the
@@ -131,11 +131,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --all-targets --locked
 cargo test -p blitz-dom --lib --locked
 cargo metadata --manifest-path platform/android/Cargo.toml --locked --format-version 1 > /dev/null
-cargo metadata --manifest-path platform/ohos/Cargo.toml --locked --format-version 1 > /dev/null
 # With the NDK compiler environment used by scripts/build-android-test-apk.sh:
 cargo check --manifest-path platform/android/Cargo.toml --target aarch64-linux-android --locked
-# Requires a working WGPU adapter:
-cargo test -p flectar-mail --lib issue_23_gpu --locked -- --ignored
 ```
 
 `crates/renderer-probe/tests/blitz_upgrade.rs` covers the upstream/local table

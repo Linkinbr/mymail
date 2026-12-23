@@ -6,7 +6,7 @@ import { TypeScale } from "typography.slint";
 // the window controls in the application's own top toolbars; each platform
 // keeps its native window-manager behavior.
 export global WindowChrome {
-    // "windows" | "macos" | "linux"; empty where the platform always owns the
+    // "windows" | "linux"; empty where the platform always owns the
     // window frame.
     in property <string> platform;
     // Saved preference ("system" | "integrated") and the frame in effect.
@@ -39,7 +39,7 @@ export global WindowChrome {
     out property <length> caption-button-width: 46px;
     // Space toolbars leave free at the window's top corners. Windows uses
     // full-height Fluent caption buttons; Linux uses 34px Adwaita targets with
-    // 3px spacing; macOS draws its traffic lights in a 28px title-bar area.
+    // 3px spacing.
     out property <length> trailing-width: !root.controls-visible ? 0px
         : root.platform == "windows" ? 3 * root.caption-button-width + 8px
         : root.platform == "linux" ? root.linux-cluster-width(root.trailing-controls.length)
@@ -47,17 +47,8 @@ export global WindowChrome {
     // Leading controls sit in the window's top-left corner, above the
     // product rail, centred on the toolbar row like the trailing controls.
     out property <length> leading-width: !root.controls-visible ? 0px
-        // The gap after the traffic lights matches their inset from the
-        // window edge, so the cluster sits evenly before the tabs.
-        : root.platform == "macos" ? 2 * root.traffic-light-x + 2 * root.traffic-light-spacing + root.traffic-light-size
         : root.platform == "linux" ? root.linux-cluster-width(root.leading-controls.length)
         : 0px;
-    // Rust moves the macOS traffic lights here, keeping AppKit's own button
-    // pitch and size, and reports both: 14pt buttons 20pt apart before
-    // macOS 26, 14pt buttons 23pt apart from macOS 26 Tahoe.
-    out property <length> traffic-light-x: 20px;
-    in property <length> traffic-light-spacing: 23px;
-    in property <length> traffic-light-size: 14px;
 
     pure function linux-cluster-width(count: int) -> length {
         // 8px from the window edge and 8px before the toolbar content.

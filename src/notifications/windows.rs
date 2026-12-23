@@ -483,7 +483,7 @@ impl Toasts {
         let refused = match self.availability() {
             Availability::Allowed => None,
             Availability::Denied => Some("notifications are turned off in Windows settings"),
-            Availability::NotAsked | Availability::Unavailable | Availability::Refused => {
+            Availability::NotAsked | Availability::Unavailable => {
                 Some("Windows shows no notifications for this app")
             }
         };

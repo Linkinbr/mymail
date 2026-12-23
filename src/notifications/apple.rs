@@ -1,14 +1,4 @@
-//! New-mail notifications on macOS and iOS, through the User Notifications
-//! framework.
-//!
-//! On macOS only that framework: once a bundle id has used it, macOS refuses
-//! the older NSUserNotificationCenter for that id, so the two never mix. It
-//! needs the app bundle, known to Launch Services and signed as a whole; the
-//! release build's ad-hoc bundle signature is enough (Telegram measured
-//! authorization and delivery for such bundles on macOS 27). Outside a
-//! bundle the framework aborts the process, so a build run from the command
-//! line shows none. An iOS app always runs from its bundle, whose id a
-//! sideloading store rewrites.
+//! New-mail notifications on iOS, through the User Notifications framework.
 //!
 //! The delegate is installed before the app finishes launching, as Apple
 //! requires, so the click that launched the app reaches it. The system asks
@@ -16,29 +6,22 @@
 //! when there is mail to show or when they are turned on.
 //!
 //! Reminders still to come are handed to the system ahead, and it shows
-//! each at its time by itself: iOS starts no app at a set time, and on
-//! macOS they show after the app quits. iOS keeps 64 such requests of an
-//! app at most, and drops the ones added first without a word beyond that,
-//! so the app hands it fewer (see `super::reminders`), the soonest last,
-//! and macOS as many.
+//! each at its time by itself: iOS starts no app at a set time. iOS keeps 64
+//! such requests of an app at most, and drops the ones added first without a
+//! word beyond that, so the app hands it fewer (see `super::reminders`), the
+//! soonest last.
 
 use super::{
     Act, Alert, AlertId, Availability, Badge, Controls, Failure, FixedWords, HostFuture,
     NotificationHost, Response, parse_payload, payload,
 };
 use block2::RcBlock;
-#[cfg(target_os = "macos")]
-use objc2::MainThreadMarker;
 use objc2::{
     AnyThread, define_class, msg_send,
     rc::Retained,
     runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject},
 };
-#[cfg(target_os = "macos")]
-use objc2_app_kit::{NSApplication, NSWorkspace};
 use objc2_foundation::{NSArray, NSDictionary, NSError, NSSet, NSString};
-#[cfg(target_os = "macos")]
-use objc2_foundation::{NSBundle, NSURL};
 use objc2_foundation::{
     NSCalendar, NSCalendarIdentifierGregorian, NSDateComponents, NSInteger, NSTimeZone,
 };
@@ -63,8 +46,7 @@ use std::{
 };
 use tokio::sync::oneshot;
 
-/// Whether the system refused this copy of the app outright, as macOS does
-/// for one outside a proper bundle. It then answers the permission request
+/// Whether the system refused this copy of the app outright. It then answers the permission request
 /// with an error, while its settings still say nobody was asked.
 static REFUSED: AtomicBool = AtomicBool::new(false);
 
@@ -73,7 +55,7 @@ static REFUSED: AtomicBool = AtomicBool::new(false);
 /// request sent while none was waiting can show a refusal.
 static ASKING: AtomicUsize = AtomicUsize::new(0);
 
-/// Note an answer saying that macOS refuses the app's notifications, and
+/// Note an answer saying that the system refuses the app's notifications, and
 /// show it in Settings right away rather than at the window's next focus.
 fn note_refusal(error: Option<&NSError>) {
     let refused = error.is_some_and(|error| {
@@ -86,9 +68,6 @@ fn note_refusal(error: Option<&NSError>) {
     }
 }
 
-/// The bundle the framework knows the app by (platform/macos/Info.plist.in).
-#[cfg(target_os = "macos")]
-const BUNDLE_ID: &str = "com.flectar.mail";
 /// Where a notification keeps what a click on it opens.
 const ROUTE_KEY: &str = "route";
 /// The button sets of mail notifications: the second button archives where
@@ -110,31 +89,10 @@ thread_local! {
 }
 
 pub(crate) fn host() -> Option<Arc<dyn NotificationHost>> {
-    #[cfg(target_os = "macos")]
-    if !in_app_bundle() {
-        return None;
-    }
     let delegate = DELEGATE.with(|delegate| delegate.get_or_init(Delegate::new).clone());
     UNUserNotificationCenter::currentNotificationCenter()
         .setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     Some(Arc::new(Host))
-}
-
-/// macOS launches the app for a click like any other launch, and hands the
-/// click to the delegate once it has finished launching.
-#[cfg(target_os = "macos")]
-pub(crate) fn launched_for_click() -> bool {
-    false
-}
-
-/// Whether this process runs from the Flectar Mail app bundle.
-#[cfg(target_os = "macos")]
-fn in_app_bundle() -> bool {
-    let bundle = NSBundle::mainBundle();
-    bundle
-        .bundleIdentifier()
-        .is_some_and(|identifier| identifier.to_string() == BUNDLE_ID)
-        && bundle.bundlePath().to_string().ends_with(".app")
 }
 
 struct Host;
@@ -215,9 +173,9 @@ impl NotificationHost for Host {
                 // the block's call.
                 let status = unsafe { settings.as_ref() }.authorizationStatus();
                 done(match availability(status) {
-                    // Nobody can be asked about an app macOS refuses.
+                    // Nobody can be asked about an app the system refuses.
                     Availability::NotAsked if REFUSED.load(Ordering::Relaxed) => {
-                        Availability::Refused
+                        Availability::Denied
                     }
                     availability => availability,
                 });
@@ -265,32 +223,7 @@ impl NotificationHost for Host {
         }
     }
 
-    /// The Dock tile's badge, with the count's digits grouped as the UI
-    /// groups them. AppKit wants its own thread: the window's while the app
-    /// runs, and this one as it quits, once that loop has ended.
-    #[cfg(target_os = "macos")]
-    fn set_badge(&self, badge: Option<Badge>) -> HostFuture<()> {
-        let apply = move || {
-            let Some(main_thread) = MainThreadMarker::new() else {
-                return;
-            };
-            let label = badge.map(|badge| {
-                NSString::from_str(&crate::number_format::count(u64::from(badge.count)))
-            });
-            NSApplication::sharedApplication(main_thread)
-                .dockTile()
-                .setBadgeLabel(label.as_deref());
-        };
-        if MainThreadMarker::new().is_some() {
-            apply();
-        } else {
-            let _ = slint::invoke_from_event_loop(apply);
-        }
-        Box::pin(std::future::ready(()))
-    }
-
     /// The count on the home screen icon, which the system formats.
-    #[cfg(not(target_os = "macos"))]
     fn set_badge(&self, badge: Option<Badge>) -> HostFuture<()> {
         let count = badge.map_or(0, |badge| badge.count);
         Box::pin(answer((), move |done| {
@@ -313,21 +246,7 @@ impl NotificationHost for Host {
         }))
     }
 
-    /// The app's page of Notifications in System Settings. macOS has no
-    /// documented link; this is the one Chromium opens, tested by its authors
-    /// on macOS 13 to 26.
-    #[cfg(target_os = "macos")]
-    fn open_settings(&self) {
-        let link = NSString::from_str(&format!(
-            "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={BUNDLE_ID}"
-        ));
-        if let Some(url) = NSURL::URLWithString(&link) {
-            NSWorkspace::sharedWorkspace().openURL(&url);
-        }
-    }
-
     /// The app's notification settings, where iOS keeps them.
-    #[cfg(not(target_os = "macos"))]
     fn open_settings(&self) {
         crate::platform::open_notification_settings();
     }
@@ -356,17 +275,7 @@ impl NotificationHost for Host {
                 UNNotificationCategoryOptions::empty(),
             )
         };
-        // A phone's lock screen shows the buttons too: moving mail away
-        // waits for whoever holds it to unlock it.
-        #[cfg(target_os = "macos")]
-        let moves = UNNotificationActionOptions::empty();
-        #[cfg(not(target_os = "macos"))]
         let moves = UNNotificationActionOptions::AuthenticationRequired;
-        // An app in the background can't open a link on iOS, so joining
-        // brings it to the front.
-        #[cfg(target_os = "macos")]
-        let joins = UNNotificationActionOptions::empty();
-        #[cfg(not(target_os = "macos"))]
         let joins = UNNotificationActionOptions::Foreground;
         let reminder = |identifier: &str, join: bool| {
             let none = UNNotificationActionOptions::empty();
@@ -467,7 +376,7 @@ fn content(alert: &Alert) -> Retained<UNMutableNotificationContent> {
         }
         None => content.setBody(&NSString::from_str(&summary_body(alert))),
     }
-    // macOS groups a mail app's notifications by account, and reminders
+    // iOS groups a mail app's notifications by account, and reminders
     // apart from mail.
     let (thread, category) = match alert.id {
         AlertId::Reminder { .. } => (

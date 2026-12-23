@@ -102,8 +102,7 @@ export component AppIconPicker inherits Rectangle {
             }
             Text {
                 height: max(17px, self.preferred-height);
-                text: AppIcon.platform == "macos" ? @tr("Used for the Dock and the menu bar while Flectar Mail is running.")
-                    : AppIcon.platform == "windows" ? @tr("Used for the taskbar, the window, and the system tray.")
+                text: AppIcon.platform == "windows" ? @tr("Used for the taskbar, the window, and the system tray.")
                     : AppIcon.platform == "linux" ? @tr("Used for the app launcher, the window, and the system tray.")
                     : @tr("Used for the app icon on your home screen.");
                 color: AppTheme.faint;

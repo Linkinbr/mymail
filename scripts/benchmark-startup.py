@@ -267,7 +267,6 @@ def run_once(
                 "XDG_DATA_HOME": str(data_home),
                 "XDG_CACHE_HOME": str(cache_home),
                 "FLECTAR_STARTUP_METRICS": "1",
-                "FLECTAR_RENDERER": "cpu",
                 "FLECTAR_BENCHMARK_DISABLE_SYNC": "1",
                 "FLECTAR_BENCHMARK_EXIT_AFTER_MS": str(
                     int((settle_seconds + idle_seconds) * 1000) + 1500
@@ -324,8 +323,8 @@ def run_once(
             process.wait(timeout=5)
             drain_messages(messages, events, stderr_tail)
             renderer = events.get("renderer_selected", {})
-            if renderer.get("active") != "cpu" or renderer.get("wgpu_initialized") is not False:
-                raise RuntimeError(f"expected CPU renderer without WGPU, got {renderer}")
+            if renderer.get("slint") != "software":
+                raise RuntimeError(f"expected the software renderer, got {renderer}")
             if process.returncode != 0:
                 raise RuntimeError(
                     f"application exited with {process.returncode}:\n"

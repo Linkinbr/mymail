@@ -15,8 +15,6 @@ use std::{
 
 #[cfg(linux_desktop)]
 mod linux;
-#[cfg(target_os = "macos")]
-mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -85,36 +83,13 @@ pub(crate) fn memory_pressure(level: MemoryPressure) {
     });
 }
 
-/// libdispatch's `DISPATCH_MEMORYPRESSURE_*` flags.
-#[cfg(any(test, target_os = "macos"))]
-const DISPATCH_NORMAL: usize = 0x01;
-#[cfg(any(test, target_os = "macos"))]
-const DISPATCH_WARN: usize = 0x02;
-#[cfg(any(test, target_os = "macos"))]
-const DISPATCH_CRITICAL: usize = 0x04;
-
-/// libdispatch merges the flags of events it hasn't delivered yet, so the
-/// strongest level present wins. `NORMAL` alone means pressure is over.
-#[cfg(any(test, target_os = "macos"))]
-fn dispatch_pressure(flags: usize) -> Option<MemoryPressure> {
-    if flags & DISPATCH_CRITICAL != 0 {
-        Some(MemoryPressure::Critical)
-    } else if flags & DISPATCH_WARN != 0 {
-        Some(MemoryPressure::Moderate)
-    } else {
-        None
-    }
-}
-
-/// Start listening to the system's memory-pressure signal. Android and
-/// OpenHarmony forward theirs from the activity or ability as they arrive.
+/// Start listening to the system's memory-pressure signal. Android forwards
+/// its own from the activity as they arrive.
 pub(crate) fn watch_pressure(runtime: &tokio::runtime::Handle) {
     #[cfg(linux_desktop)]
     linux::watch(runtime);
     #[cfg(not(linux_desktop))]
     let _ = runtime;
-    #[cfg(target_os = "macos")]
-    macos::watch();
     #[cfg(target_os = "windows")]
     windows::watch();
     #[cfg(mobile)]
@@ -160,9 +135,8 @@ pub(crate) fn release_free_heap_when_idle() {
 
 /// Return what the allocator keeps after a burst of UI work: scrolling
 /// through a message leaves about half a MiB. glibc keeps freed chunks inside
-/// its heap until `malloc_trim`, the magazine allocator of macOS 15 and Intel
-/// Macs keeps freed pages until relief (xzone returns them itself), and scudo
-/// releases only while the app keeps freeing. Windows heaps decommit free
+/// its heap until `malloc_trim`, and scudo releases only while the app keeps
+/// freeing. Windows heaps decommit free
 /// blocks on their own, so the heap optimization stays with the rarer releases.
 /// The [`on_ui_idle`] release runs first, so the trim returns its pages too.
 fn release_after_ui_work() {
@@ -175,8 +149,6 @@ fn release_after_ui_work() {
     crate::platform::purge_allocator(Purge::Fast);
     #[cfg(glibc)]
     trim_heap();
-    #[cfg(target_os = "macos")]
-    relieve_malloc_zones();
 }
 
 /// How much work an allocator purge may do.
@@ -202,8 +174,6 @@ pub(crate) fn release_heap(level: MemoryPressure) {
     let _ = level;
     #[cfg(glibc)]
     trim_heap();
-    #[cfg(target_os = "macos")]
-    relieve_malloc_zones();
     #[cfg(target_os = "windows")]
     optimize_heaps();
 }
@@ -301,17 +271,6 @@ fn heap_start() -> Option<usize> {
     })
 }
 
-#[cfg(target_os = "macos")]
-fn relieve_malloc_zones() {
-    unsafe extern "C" {
-        fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
-    }
-    // SAFETY: a null zone asks every malloc zone to release free pages.
-    unsafe {
-        malloc_zone_pressure_relief(std::ptr::null_mut(), 0);
-    }
-}
-
 #[cfg(target_os = "windows")]
 fn optimize_heaps() {
     use windows_sys::Win32::System::{
@@ -355,9 +314,8 @@ pub(crate) fn trim_working_set() {
 #[cfg(test)]
 mod tests {
     use super::{
-        DISPATCH_CRITICAL, DISPATCH_NORMAL, DISPATCH_WARN, MemoryPressure, REPEAT_INTERVAL,
-        UI_IDLE, UI_IDLE_DELAY, dispatch_pressure, on_ui_idle, release_free_heap_when_idle,
-        should_handle,
+        MemoryPressure, REPEAT_INTERVAL, UI_IDLE, UI_IDLE_DELAY, on_ui_idle,
+        release_free_heap_when_idle, should_handle,
     };
     use std::{
         cell::Cell,
@@ -396,23 +354,6 @@ mod tests {
             start + REPEAT_INTERVAL,
             MemoryPressure::Moderate
         ));
-    }
-
-    #[test]
-    fn dispatch_flags_take_the_strongest_level() {
-        assert_eq!(dispatch_pressure(DISPATCH_NORMAL), None);
-        assert_eq!(
-            dispatch_pressure(DISPATCH_WARN),
-            Some(MemoryPressure::Moderate)
-        );
-        assert_eq!(
-            dispatch_pressure(DISPATCH_WARN | DISPATCH_NORMAL),
-            Some(MemoryPressure::Moderate)
-        );
-        assert_eq!(
-            dispatch_pressure(DISPATCH_CRITICAL | DISPATCH_WARN),
-            Some(MemoryPressure::Critical)
-        );
     }
 
     /// Timers only, on a clock the test moves.

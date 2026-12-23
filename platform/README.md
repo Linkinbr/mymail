@@ -10,7 +10,7 @@ Flectar Mail is one shared application with thin, per-platform hosts.
 | Hosts | `platform/<name>/` | Native entry points, packaging and native services (JNI, Objective-C). |
 
 Desktop builds use the `flectar-mail` binary (`src/desktop.rs`), and the
-release workflows package it for Linux, Windows and macOS. Mobile hosts embed
+release workflows package it for Linux and Windows. Mobile hosts embed
 the same library.
 
 ## Capability aliases
@@ -21,15 +21,15 @@ these aliases with [`cfg_aliases`](https://crates.io/crates/cfg_aliases):
 
 | Alias | Meaning |
 | --- | --- |
-| `mobile` | A host-managed sandbox: no file dialogs, tray, GnuPG, desktop renderer choice or system keychain access from the core. |
+| `mobile` | A host-managed sandbox: no file dialogs, tray, GnuPG or system keychain access from the core. |
 | `desktop` | `not(mobile)` |
-| `linux_desktop` | A Linux desktop session (portals, X11/Wayland, Secret Service). Excludes OpenHarmony, which also reports `target_os = "linux"`. |
+| `linux_desktop` | A Linux desktop session (portals, X11/Wayland, Secret Service). |
 | `glibc` | Linux with the GNU C library. |
-| `user_notifications` | New-mail notifications through Apple's User Notifications framework (macOS, iOS). |
+| `user_notifications` | New-mail notifications through Apple's User Notifications framework (iOS). |
 | `background_checks` | The system suspends the app in the background and wakes it to check for new mail (iOS, Android). |
 | `background_engine` | The system may start the app without its window, for a check for new mail or a button on a notification (Android). |
 | `rename_noreplace` | Core only: kernels with an atomic no-replace directory rename. |
-| `secret_service` | Core only: desktops where `keyring` stores secrets through the freedesktop Secret Service (Linux, FreeBSD and OpenBSD, not OpenHarmony). |
+| `secret_service` | Core only: desktops where `keyring` stores secrets through the freedesktop Secret Service (Linux, FreeBSD and OpenBSD). |
 
 Use them like any other `cfg`: `#[cfg(desktop)]`, `cfg!(mobile)`.
 
@@ -38,15 +38,14 @@ the manifests repeat the operating-system lists there with a comment naming the
 alias. Keep the two in step.
 
 `scripts/check-platform-gates.py` runs in CI and rejects `target_os =
-"android"`, `"ios"` or `target_env = "ohos"` outside the build scripts and
-`src/platform/`, and a bare `target_os = "linux"` anywhere in the application.
-Windows and macOS conditions are allowed where code really is specific to them,
-such as native window chrome or keyboard shortcut conventions.
+"android"` or `"ios"` outside the build scripts and `src/platform/`, and a bare `target_os = "linux"` anywhere in the application.
+Windows conditions are allowed where code really is specific to it, such as
+native window chrome.
 
 ## Host contract
 
 A host runs the shared application by building a `PlatformContext` and calling
-`flectar_mail::run` (or `run_desktop`). The context carries every
+`flectar_mail::run`. The context carries every
 host-provided service:
 
 | Field | Desktop | Mobile host |
@@ -56,7 +55,7 @@ host-provided service:
 | `credentials` | System keychain (`SystemCredentialStore`) | Implements `CredentialStore` with the platform keystore |
 | `oauth_redirects` | Loopback redirect broker | Implements `OAuthRedirectBroker` (app links, custom schemes) |
 | `external_urls` | System URL launcher | `ExternalUrlOpener::new` with the host's native URL bridge |
-| `notifications` | `None`; `run` creates the platform's own (toasts, User Notifications, the freedesktop server or the portal) | A `NotificationHost` that shows, withdraws and reports on notifications, or `None` where the host has none. The shared app decides what to show, sums up bursts and translates the text; the host lays each notification out, says per notification whether the system took it, and reports clicks and buttons through `respond`, or `respond_then` where the system suspends the app soon after. Where the system wakes the app to check for mail (`background_checks`), the host calls `check_in_background` when it does and `app_became_active` when the app comes to the front |
+| `notifications` | `None`; `run` creates the platform's own (toasts, the freedesktop server or the portal) | A `NotificationHost` that shows, withdraws and reports on notifications, or `None` where the host has none. The shared app decides what to show, sums up bursts and translates the text; the host lays each notification out, says per notification whether the system took it, and reports clicks and buttons through `respond`, or `respond_then` where the system suspends the app soon after. Where the system wakes the app to check for mail (`background_checks`), the host calls `check_in_background` when it does and `app_became_active` when the app comes to the front |
 | `spelling` | `None`; the app checks with the system's dictionaries or spell checker itself | A `SpellingHost` where the app has no checker of its own, or `None`. Android's host brings the spell checker chosen in the system's settings, which checks in its own process. The app opens a `SpellingSession` at a message's first check, calls it off the UI thread with the text in pieces, and drops it when the last message closes. iOS needs none, since the app checks with UITextChecker itself |
 
 Mobile hosts use `PlatformContext::app_private(data_root, cache_dir, documents,
@@ -94,8 +93,6 @@ provides these crate-internal items, which shared code calls without a `cfg`:
 | `NAME` | The platform's name, which Settings uses to describe where the app icon appears. |
 | `SWITCHES_APP_ICON` | Whether apps may switch their home screen icon. Settings offers the choice only where they may. |
 | `show_app_icon(icon)` | Show the app icon chosen in Settings on the home screen. Android forwards it to the bridge its host registers with `configure_launcher_icon`; iOS switches to the alternate icon sets declared in `platform/ios/project.yml`. |
-| `email_fonts()` | Platform font directory and fallback policy for the email (Blitz/Parley) renderer and the composer on hosts without Fontconfig; `None` when the fontique system backend provides the fonts. The OpenHarmony host supplies its backend's policy with `configure_email_fonts`. |
-| `clipboard_html()` | The HTML on the clipboard, which a formatted paste in the composer uses. It is called only when the user pastes, and returns `None` where the host has no reader, so the paste is plain text. The OpenHarmony host supplies its reader with `configure_clipboard_html`, which leaves out HTML longer than `platform::MAX_CLIPBOARD_HTML_BYTES`, since a paste doesn't use it. |
 
 Hosts that launch through `src/desktop.rs` (desktop and iOS) also provide
 `platform::launch_context()`.
@@ -138,20 +135,16 @@ up changes that one function.
 
 | Tier | Platforms | Expectations |
 | --- | --- | --- |
-| 1 | Linux, Windows, macOS | Release packages. Lint and tests pass on every pull request, macOS as described below. |
+| 1 | Linux, Windows | Release packages. Lint and tests pass on every pull request. |
 | 2 | Android, iOS | Experimental builds. Lint passes on every pull request, iOS as described below; a broken build blocks merging. |
-| 3 | OpenHarmony | In-tree with a named maintainer listed in the host README. Built by a manually dispatched workflow, not on pull requests. A port that stays broken while its maintainer can't be reached is marked unmaintained, and is removed only if nobody takes it over. |
 
-macOS and iOS lint on GitHub's macOS machines, which are scarce. A pull
-request lints them when it changes Apple code or how every target builds, such
-as the Apple hosts, files named for an Apple system, the manifests, the
-lockfile, build scripts, the toolchain or the quality workflow. Main lints them
-after every merge and release tags before they build, so a break that gets
-past a pull request shows on main and is fixed there. To lint them on a branch,
-run the quality workflow on it by hand.
-
-New platforms start at tier 3. A maintainer may promote a platform once it has
-been kept green for several releases and has an owner for its release builds.
+iOS lints on GitHub's macOS machines, which are scarce. A pull request lints it
+when it changes Apple code or how every target builds, such as the iOS host,
+files named for an Apple system, the manifests, the lockfile, build scripts,
+the toolchain or the quality workflow. Main lints it after every merge and
+release tags before they build, so a break that gets past a pull request shows
+on main and is fixed there. To lint it on a branch, run the quality workflow on
+it by hand.
 
 ## Signing and secrets
 

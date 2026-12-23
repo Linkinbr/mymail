@@ -85,12 +85,11 @@ SwapPss:               0 kB
     def test_renderer_selection_is_recorded_for_cpu_gate(self):
         events, tail = {}, []
         benchmark.record_stderr_line(
-            'FLECTAR_RENDERER {"event":"selected","active":"cpu","wgpu_initialized":false}',
+            'FLECTAR_RENDERER {"event":"selected","slint":"software","blitz":"vello-cpu"}',
             events,
             tail,
         )
-        self.assertEqual(events["renderer_selected"]["active"], "cpu")
-        self.assertIs(events["renderer_selected"]["wgpu_initialized"], False)
+        self.assertEqual(events["renderer_selected"]["slint"], "software")
         self.assertEqual(tail, [])
 
 

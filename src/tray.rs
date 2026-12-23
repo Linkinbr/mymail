@@ -6,8 +6,7 @@
 //! the window that carries it, so the tray is all that shows it while the
 //! window is closed. Windows draws the counts of packaged apps at the top
 //! right of their icons, and so does KDE Plasma, so the tray's goes there,
-//! in their colours. macOS keeps the count on the Dock, where it stays while
-//! the window is closed.
+//! in their colours.
 //!
 //! Most people never turn the tray on, so it is drawn, and follows the
 //! desktop's colours, only once it is.
@@ -18,8 +17,6 @@ use std::cell::{Cell, RefCell};
 
 #[cfg(all(linux_desktop, not(feature = "flatpak")))]
 mod linux;
-#[cfg(target_os = "macos")]
-mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -58,9 +55,6 @@ pub(crate) fn attach(app: &AppWindow, tray: &FlectarTray, runtime: &tokio::runti
     });
     #[cfg(not(all(linux_desktop, not(feature = "flatpak"))))]
     let _ = runtime;
-    // macOS shows a menu bar item's name as text beside its icon, so the item
-    // goes without one there, and VoiceOver gets the name from macos.rs.
-    tray.set_named(!cfg!(target_os = "macos"));
     tray.on_shown(shown);
     if tray.get_enabled() {
         shown();
@@ -98,9 +92,6 @@ fn shown() {
             }
         });
     }
-    // Its item may only now exist.
-    #[cfg(target_os = "macos")]
-    macos::name_the_item();
     refresh();
 }
 

@@ -582,19 +582,14 @@ impl Command {
     }
 }
 
-/// Map a key press to a tab command. `primary` is Command on macOS and
-/// Control elsewhere; Control+Tab cycles tabs on every platform.
+/// Map a key press to a tab command.
 #[cfg(desktop)]
 pub(crate) fn shortcut(
     key: &slint::winit_030::winit::keyboard::Key,
     modifiers: slint::winit_030::winit::keyboard::ModifiersState,
 ) -> Option<Command> {
     use slint::winit_030::winit::keyboard::{Key, NamedKey};
-    let primary = if cfg!(target_os = "macos") {
-        modifiers.super_key()
-    } else {
-        modifiers.control_key()
-    };
+    let primary = modifiers.control_key();
     let shift = modifiers.shift_key();
     match key {
         Key::Named(NamedKey::Tab) if modifiers.control_key() && !modifiers.alt_key() => {
@@ -614,9 +609,6 @@ pub(crate) fn shortcut(
                 ("t", false) => Some(Command::New),
                 ("t", true) => Some(Command::Reopen),
                 ("w", false) => Some(Command::Close),
-                // Safari and Chrome on macOS also cycle with Command+Shift+[ ].
-                ("[" | "{", true) if cfg!(target_os = "macos") => Some(Command::Previous),
-                ("]" | "}", true) if cfg!(target_os = "macos") => Some(Command::Next),
                 ("9", false) => Some(Command::Last),
                 (digit, false) => digit
                     .parse::<usize>()
@@ -3567,11 +3559,7 @@ mod tests {
     #[test]
     fn shortcuts_follow_browser_conventions() {
         use slint::winit_030::winit::keyboard::{Key, ModifiersState, NamedKey};
-        let primary = if cfg!(target_os = "macos") {
-            ModifiersState::SUPER
-        } else {
-            ModifiersState::CONTROL
-        };
+        let primary = ModifiersState::CONTROL;
         let character = |text: &str| Key::Character(text.into());
         assert_eq!(shortcut(&character("t"), primary), Some(Command::New));
         assert_eq!(
@@ -3633,12 +3621,7 @@ mod tests {
         ))))
         .unwrap();
 
-        // Slint calls Command `Control` and Control `Meta` on macOS.
-        let (control, meta) = if cfg!(target_os = "macos") {
-            (ModifiersState::SUPER, ModifiersState::CONTROL)
-        } else {
-            (ModifiersState::CONTROL, ModifiersState::SUPER)
-        };
+        let (control, meta) = (ModifiersState::CONTROL, ModifiersState::SUPER);
         let chord = |keys: slint::Keys| {
             let mut modifiers = ModifiersState::empty();
             let mut key = None;

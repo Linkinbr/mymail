@@ -9,15 +9,6 @@ the screen, while Android's own lists keep moving: `OverScroller` times a fling
 with the frame clock and never reads the animation scale. WCAG counts the
 movement of scrolling itself as essential, not as animation to remove.
 
-Slint draws a rounded clip, an opacity or a cached rendering through an
-offscreen layer as large as the item, even when only part of it is in view, and
-asks the GPU for that texture without checking the device's limit
-([Slint #15025](https://github.com/slint-ui/slint/issues/15025)). An item taller
-than `max_texture_dimension_2d` fails wgpu validation, which aborts the app.
-Flectar Mail keeps tall items out of layers, and the core's layer renderer skips
-a layer beyond the limit as a last resort. The limit comes from the OHOS shell
-and the desktop GPU path.
-
 Slint 1.19 doesn't scroll a list while a drag hovers near its edge, as browsers
 and most toolkits do. Mail dragged onto the sidebar couldn't reach a folder out
 of view, unless the user let go and scrolled first.
@@ -31,7 +22,7 @@ without Copy.
 ## Sources and adaptation
 
 `crates/i-slint-core` is the published 1.19.1 archive, revision
-`5d235f5fbf237c74d18c1c6af4dd1821fe46acd0`, plus six patches, which are
+`5d235f5fbf237c74d18c1c6af4dd1821fe46acd0`, plus four patches, which are
 ours. `0001-keep-flings-with-reduced-motion.patch` lets a release fling as
 usual while motion is reduced. What stays reduced is the decoration around it.
 An axis dragged past its edge goes back at once instead of springing, while the
@@ -43,19 +34,7 @@ once, as in 1.19. The patch is the change proposed upstream in
 `0002-dependency-scanner.patch` lists three dependencies that the release
 declares but does not import, so `cargo machete` can scan the crate.
 
-`0003-layer-texture-limit.patch` adds `set_max_layer_dimension()` and
-`max_layer_dimension()`. The OHOS shell and the desktop GPU path fill it from
-`max_texture_dimension_2d`. `render_layer()` then returns `None` for a larger
-layer instead of asking the backend for it, and logs that once. The renderer
-draws none of that item's children, which is still better than ending the app.
-
-`0004-box-shadow-texture-limit.patch` applies the same limit to cached box
-shadow textures. A drop shadow is otherwise rendered into a texture as large as
-the element, so a read-only text view showing a long message could still abort
-the app after the layer guard. An oversized shadow is skipped and logged once;
-the element and its text remain visible.
-
-`0005-scroll-while-dragging.patch` scrolls a `Flickable` while a drag hovers
+`0003-scroll-while-dragging.patch` scrolls a `Flickable` while a drag hovers
 within 20 logical pixels of an edge with more content past it. It starts after
 200 ms, and the speed grows to 1200 pixels per second on the edge, as in Chrome.
 While the content scrolls, the drag is dispatched again, so that a drop goes to
@@ -63,7 +42,7 @@ the row that came under the still pointer. The patch is the change proposed
 upstream in [Slint #15444](https://github.com/slint-ui/slint/pull/15444), with
 the context of 1.19's `WindowInner` fields.
 
-`0006-read-only-selection-updates.patch` adds `read_only` to
+`0004-read-only-selection-updates.patch` adds `read_only` to
 `InputMethodProperties`. On Android a focused read-only `TextInput` then sends
 its text and selection as updates, as editable text does, though it still never
 enables the input method. Other platforms are unchanged. The Android backend's
@@ -81,12 +60,11 @@ python3 scripts/verify-slint-core.py
 
 The verifier downloads the checksum-pinned archive, checks its revision,
 applies the patches, and compares every file with the vendored crate. It also
-checks that the root, Android and OpenHarmony workspaces patch the crate and
+checks that the root and Android workspaces patch the crate and
 that their lockfiles resolve it locally for Slint 1.19.1.
 
 When a Slint release keeps flings with reduced motion, scrolls a `Flickable` for
-a drag near its edge, reports a reliable layer texture limit and places the
-Android text menu of read-only text, remove the vendored crate, this directory,
-the three manifest patches, the root workspace exclusion, the `.gitattributes`
+a drag near its edge and places the Android text menu of read-only text, remove the vendored crate, this directory,
+the two manifest patches, the root workspace exclusion, the `.gitattributes`
 entry, the verifier, its CI step, and its paragraph in `THIRD_PARTY_NOTICES.md`.
-Then update the three lockfiles and `packaging/flatpak/cargo-sources.json`.
+Then update the two lockfiles and `packaging/flatpak/cargo-sources.json`.

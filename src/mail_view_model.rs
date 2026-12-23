@@ -588,11 +588,10 @@ pub(super) fn render_current(
             release_unselected_bodies(&mut state.messages, selected);
         }
     }
-    let (email_renderer, use_wgpu, open) = {
+    let (email_renderer, open) = {
         let state = state.borrow();
         (
             Rc::clone(&state.email_renderer),
-            state.use_wgpu,
             // Both projections below list the same rows.
             open_conversation(&state),
         )
@@ -904,7 +903,6 @@ pub(super) fn render_current(
             &ReaderRef::main(app),
             display_email,
             &email_renderer,
-            use_wgpu,
             allow_remote_images,
         );
         // Messages kept open show their messages as they are now.

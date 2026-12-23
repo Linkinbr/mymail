@@ -24,7 +24,7 @@ spec.loader.exec_module(startup)
 def run(binary, screenshots, include_mappings=False):
     with tempfile.TemporaryDirectory(prefix="flectar-tray-benchmark-") as root:
         env = dict(os.environ, XDG_DATA_HOME=root + "/data", XDG_CACHE_HOME=root + "/cache",
-                   FLECTAR_RENDERER="cpu", FLECTAR_STARTUP_METRICS="1",
+                   FLECTAR_STARTUP_METRICS="1",
                    FLECTAR_BENCHMARK_DISABLE_SYNC="1", FLECTAR_BENCHMARK_TRAY_INTERVAL_MS="6000",
                    FLECTAR_BENCHMARK_EXIT_AFTER_MS="18000")
         if screenshots:
@@ -55,8 +55,8 @@ def run(binary, screenshots, include_mappings=False):
             if process.returncode:
                 raise RuntimeError(tail)
             renderer = events.get("renderer_selected", {})
-            if renderer.get("active") != "cpu" or renderer.get("wgpu_initialized") is not False:
-                raise RuntimeError(f"expected CPU renderer without WGPU, got {renderer}")
+            if renderer.get("slint") != "software":
+                raise RuntimeError(f"expected the software renderer, got {renderer}")
         finally:
             if process.poll() is None:
                 process.terminate()

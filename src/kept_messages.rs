@@ -13,7 +13,7 @@ const BODY_PADDING: f32 = 12.0;
 
 struct KeptMessage {
     id: i32,
-    renderer: GpuEmailRenderer,
+    renderer: EmailRenderer,
     tiles: Rc<VecModel<EmailTile>>,
     /// The part of its body in view, from the top of its body.
     region: (f32, f32),
@@ -97,8 +97,8 @@ impl KeptMessages {
         }
     }
 
-    fn renderer(&self, backend: Rc<RefCell<PaintBackend>>, allow_remote: bool) -> GpuEmailRenderer {
-        let mut renderer = GpuEmailRenderer::with_backend(backend);
+    fn renderer(&self, backend: Rc<RefCell<PaintBackend>>, allow_remote: bool) -> EmailRenderer {
+        let mut renderer = EmailRenderer::with_backend(backend);
         renderer.set_auto_fit(true);
         if let Some(notifier) = self.notifier.as_ref() {
             renderer.set_resource_notifier(Arc::clone(notifier));

@@ -8,9 +8,6 @@
 use super::*;
 use crate::tray_ui::FlectarTray;
 
-#[cfg(target_os = "macos")]
-mod macos;
-
 /// How long the window must stay minimized before its rendering buffers are
 /// released. Shorter interruptions keep the rendered message ready.
 #[cfg(desktop)]
@@ -96,19 +93,6 @@ pub(super) fn create_and_register_window_lifecycle(
             None => {
                 let _ = slint::quit_event_loop();
             }
-        });
-    }
-
-    // Opening the running app from the Dock or Finder shows its window.
-    #[cfg(target_os = "macos")]
-    {
-        let app = app.as_weak();
-        slint::Timer::single_shot(Duration::ZERO, move || {
-            macos::on_reopen(move || {
-                if let Some(app) = app.upgrade() {
-                    activate(&app, None);
-                }
-            });
         });
     }
 
@@ -393,8 +377,8 @@ pub(crate) fn reported_minimized() -> bool {
 
 /// Whether a background start leaves the user a way back to the window. A
 /// tray icon is one: Linux needs a StatusNotifier host for it, which some
-/// desktops (GNOME without an extension) do not provide, while Windows and
-/// macOS always have one. The Flatpak has no tray icon; opening it again
+/// desktops (GNOME without an extension) do not provide, while Windows
+/// always has one. The Flatpak has no tray icon; opening it again
 /// brings the window back, and GNOME lists it under Background Apps meanwhile.
 #[cfg(desktop)]
 pub(super) fn can_start_hidden(runtime: &tokio::runtime::Handle) -> bool {

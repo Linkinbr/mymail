@@ -123,7 +123,7 @@ fn text_under(document: &HtmlDocument, root: NodeId, closed_sections: bool) -> S
     output.trim().to_owned()
 }
 
-impl GpuEmailRenderer {
+impl EmailRenderer {
     pub fn reader_items(&self) -> Vec<crate::ReaderItem> {
         let Some(email) = &self.email else {
             return vec![];
@@ -326,7 +326,7 @@ impl GpuEmailRenderer {
     }
 }
 
-impl GpuEmailRenderer {
+impl EmailRenderer {
     pub fn failed_images(&self) -> i32 {
         let Some(email) = &self.email else {
             return 0;
@@ -411,7 +411,7 @@ impl GpuEmailRenderer {
     }
 }
 
-impl GpuEmailRenderer {
+impl EmailRenderer {
     /// Build a small passive clipboard fragment in logical text order. Never
     /// copy email CSS, event attributes, or remote image references.
     pub fn selected_html(&self) -> String {

@@ -17,8 +17,6 @@ RELEASE = "chromium/8179"
 ASSETS = {
     "linux-x64": ("b4766a6bf2856efbcc6c3cc7d6ae9022bdc6bb36ddc1acdd92d1f1873f773f4b", "lib/libpdfium.so"),
     "linux-arm64": ("18bb6d568257b28d14f6c3b8bfb48caf73d4615b319ca4d43b424c2a03431d9f", "lib/libpdfium.so"),
-    "mac-arm64": ("44b7c6f55dd33454d0909728bd0adf6c86a8e141b36f07a6b6f50e228e1dfb46", "lib/libpdfium.dylib"),
-    "mac-x64": ("b29bbfe37efcad5b443fa3556c0485ec96fc1992d5b19d84df49d48fbed1d0d2", "lib/libpdfium.dylib"),
     "android-arm64": ("e74f8d3deb968dcf7e09a15152f19393df932ffc4e519149e61e8e0ee15c9753", "lib/libpdfium.so"),
     "android-x64": ("fd7f3afdae094549e77b44a95e88ff00cb59e84ba5eb5fc79470ccf10c85ccf9", "lib/libpdfium.so"),
     "ios-device-arm64": ("eb1687fd3398dd1632682915c41c1d0783dfc1d2ac513da63493c2e0d046402e", "lib/libpdfium.dylib"),

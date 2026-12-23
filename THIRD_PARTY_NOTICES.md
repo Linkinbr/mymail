@@ -30,27 +30,6 @@ texts in [`crates/i-slint-core/LICENSES`](crates/i-slint-core/LICENSES), and its
 local patches are documented in
 [`patches/slint-core/README.md`](patches/slint-core/README.md).
 
-## Vello
-
-Flectar Mail's GPU renderer paints mail with Vello, copyright © the Vello
-Authors and used under its `MIT` option. The locally patched `vello` 0.11.0
-crate retains its license texts in
-[`crates/vello/LICENSE-MIT`](crates/vello/LICENSE-MIT) and
-[`crates/vello/LICENSE-APACHE`](crates/vello/LICENSE-APACHE). The upstream
-source is <https://github.com/linebender/vello>. Its bitmap strike fix, source
-checksum, and removal condition are documented in
-[`patches/vello/README.md`](patches/vello/README.md).
-
-## winit
-
-Slint's winit backend opens and drives windows through the locally patched
-`winit` 0.30.13 crate, copyright © the winit contributors and used under the
-Apache-2.0 license, whose text it retains in
-[`crates/winit/LICENSE`](crates/winit/LICENSE). The upstream source is
-<https://github.com/rust-windowing/winit>. Its macOS accent menu fix, source
-checksum, and removal condition are documented in
-[`patches/winit/README.md`](patches/winit/README.md).
-
 ## smithay-clipboard
 
 Slint's winit backend uses the locally patched `smithay-clipboard` 0.7.2 crate
@@ -164,40 +143,11 @@ Flatpak runtime's FreeType, HarfBuzz, ICU, Little CMS, libjpeg-turbo, libpng,
 OpenJPEG and zlib. It installs PDFium's `LICENSE` and the licenses of the
 `third_party` code it compiles in under `share/licenses/flectar-mail/pdfium`.
 
-The OpenHarmony package prefers a source build from the pinned
-`OpenHarmonyPCDeveloper/pdfium` revision in
-[`platform/ohos/scripts/build-pdfium-source.sh`](platform/ohos/scripts/build-pdfium-source.sh).
-The fallback arm64 `ohos_pdfium` 7947 port has its archive URL and SHA-256
-digest pinned in
-[`platform/ohos/scripts/fetch-pdfium.sh`](platform/ohos/scripts/fetch-pdfium.sh).
-The build stages and strips the library and packages this notice plus
-[`LICENSES/PDFium-BSD-3-Clause.txt`](LICENSES/PDFium-BSD-3-Clause.txt) under
-`resources/rawfile/` in the hap. The port is documented in
-[`platform/ohos/prebuilt/README.md`](platform/ohos/prebuilt/README.md).
-
-The source-built OpenHarmony PDFium component links the OHOS SDK's
-`libc++_shared.so` C++ runtime. LLVM libc++ is Apache-2.0 with the LLVM
-exception; the license and exception are retained in
-[`LICENSES/LLVM-exception.txt`](LICENSES/LLVM-exception.txt). The pinned OHOS
-source compatibility patch is
-[`platform/ohos/patches/pdfium-ohos-compat.patch`](platform/ohos/patches/pdfium-ohos-compat.patch).
-
 The Rust interface is [pdfium-render](https://github.com/ajrcarey/pdfium-render)
 0.9.4, used under its Apache-2.0 option. Linux process restrictions use
 [Landlock](https://github.com/landlock-lsm/rust-landlock) and
 [seccompiler](https://github.com/rust-vmm/seccompiler), under their Apache-2.0
 options. Rust package versions and source checksums are recorded in `Cargo.lock`.
-
-## DirectX Shader Compiler
-
-Windows packages include `dxcompiler.dll` from the
-[DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler),
-taken from Microsoft's Microsoft.Direct3D.DXC 1.10.2611.19 NuGet package. The
-GPU renderer compiles its shaders with it. The package version and SHA-256
-digest are pinned in `scripts/stage-dxc.py`. The package's release notes place
-the library under the LLVM Release License (University of Illinois/NCSA Open
-Source License), and every Windows package keeps that license and the build
-provenance under `LICENSES/DirectX Shader Compiler`.
 
 ## Lucide Icons
 

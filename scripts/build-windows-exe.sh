@@ -37,7 +37,7 @@ done
 # VC++ redistributable. RUSTFLAGS replaces .cargo/config.toml, so retain its
 # stack setting.
 export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=/STACK:8000000"
-build_args=(--locked --release --target "$target" --bin flectar-mail --manifest-path "$project_dir/Cargo.toml" --no-default-features --features remote-content,gpu-renderer)
+build_args=(--locked --release --target "$target" --bin flectar-mail --manifest-path "$project_dir/Cargo.toml" --no-default-features --features remote-content)
 if [[ -n "${FLECTAR_APP_FEATURES:-}" ]]; then
   build_args+=(--features "$FLECTAR_APP_FEATURES")
 fi

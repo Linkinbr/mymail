@@ -30,9 +30,8 @@ pub(crate) fn supported() -> bool {
 pub(crate) enum Applied {
     Done,
     /// Only the user can allow the entry, in the settings page that has been
-    /// opened for them: Login Items on macOS, or Startup apps on Windows when
-    /// they turned off the Microsoft Store build's startup task.
-    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    /// opened for them: Startup apps on Windows, when they turned off the Microsoft Store build's startup task.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     NeedsApproval,
 }
 
@@ -97,17 +96,6 @@ fn launch_executable() -> io::Result<PathBuf> {
         return Ok(image);
     }
     let executable = std::env::current_exe()?;
-    // Gatekeeper runs quarantined apps from a randomized read-only copy that
-    // disappears after the app quits.
-    #[cfg(target_os = "macos")]
-    if executable
-        .components()
-        .any(|component| component.as_os_str() == "AppTranslocation")
-    {
-        return Err(io::Error::other(
-            "move Flectar Mail to the Applications folder first",
-        ));
-    }
     Ok(executable)
 }
 
@@ -664,85 +652,6 @@ mod registry {
     }
 }
 
-#[cfg(target_os = "macos")]
-use login_item as imp;
-
-/// A launch agent inside the application bundle, registered through
-/// `SMAppService`. macOS lists it under Login Items attributed to Flectar
-/// Mail, may ask the user to approve it, and reports when the user turns it
-/// off there. `scripts/package-macos.sh` installs
-/// `platform/macos/com.flectar.mail.login.plist` into
-/// `Contents/Library/LaunchAgents`, so it can only be registered from a
-/// bundle.
-#[cfg(target_os = "macos")]
-mod login_item {
-    use super::{Applied, Entry};
-    use objc2::rc::Retained;
-    use objc2_foundation::NSString;
-    use objc2_service_management::{SMAppService, SMAppServiceStatus};
-    use std::{io, path::Path};
-
-    const AGENT: &str = "com.flectar.mail.login.plist";
-
-    fn service() -> Retained<SMAppService> {
-        // SAFETY: the name refers to a property list in the bundle's
-        // Contents/Library/LaunchAgents directory.
-        unsafe { SMAppService::agentServiceWithPlistName(&NSString::from_str(AGENT)) }
-    }
-
-    fn status() -> SMAppServiceStatus {
-        // SAFETY: a status query on a valid service object.
-        unsafe { service().status() }
-    }
-
-    pub(super) fn supported() -> bool {
-        let Ok(executable) = std::env::current_exe() else {
-            return false;
-        };
-        executable
-            .parent()
-            .filter(|macos| macos.ends_with("Contents/MacOS"))
-            .and_then(Path::parent)
-            .is_some_and(|contents| contents.join("Library/LaunchAgents").join(AGENT).is_file())
-    }
-
-    pub(super) fn read() -> io::Result<Option<Entry>> {
-        // Approval pending means it will not run at the next sign-in yet.
-        Ok((status() == SMAppServiceStatus::Enabled).then_some(Entry {
-            executable: None,
-            enabled: true,
-        }))
-    }
-
-    pub(super) fn write(_executable: &Path) -> io::Result<Applied> {
-        let service = service();
-        // SAFETY: registration of a valid service object; failures are
-        // returned as NSError.
-        unsafe { service.registerAndReturnError() }.map_err(error)?;
-        // SAFETY: as above.
-        if unsafe { service.status() } == SMAppServiceStatus::RequiresApproval {
-            // SAFETY: opens System Settings; no arguments.
-            unsafe { SMAppService::openSystemSettingsLoginItems() };
-            return Ok(Applied::NeedsApproval);
-        }
-        Ok(Applied::Done)
-    }
-
-    pub(super) fn remove() -> io::Result<()> {
-        let status = status();
-        if status == SMAppServiceStatus::NotRegistered || status == SMAppServiceStatus::NotFound {
-            return Ok(());
-        }
-        // SAFETY: unregistration of a valid service object; failures are
-        // returned as NSError.
-        unsafe { service().unregisterAndReturnError() }.map_err(error)
-    }
-
-    fn error(error: Retained<objc2_foundation::NSError>) -> io::Error {
-        io::Error::other(error.localizedDescription().to_string())
-    }
-}
-
 #[cfg(all(linux_desktop, feature = "flatpak"))]
 use portal as imp;
 
@@ -866,7 +775,7 @@ mod portal {
     }
 }
 
-#[cfg(not(any(linux_desktop, target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(linux_desktop, target_os = "windows")))]
 mod imp {
     use super::{Applied, Entry};
     use std::{io, path::Path};

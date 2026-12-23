@@ -102,7 +102,7 @@ it was closed to the tray. See
 | [Signatures and OpenPGP](docs/features.md#signatures-and-openpgp) | Named signatures, and OpenPGP/MIME signing and encryption on desktop through GnuPG. |
 | [Storage and backups](docs/features.md#storage-and-backups) | Space used per type, database snapshots, account backups and POP3 server rules. |
 | [Importing accounts and mail](docs/features.md#importing-accounts-and-mail) | Thunderbird, K-9 Mail, mbox, `.eml`, Outlook `.msg`, maildir, Apple Mail and ZIP archives. |
-| [HTML rendering](docs/features.md#html-rendering) | Email HTML rendered in Rust with Blitz, on the CPU or the GPU. |
+| [HTML rendering](docs/features.md#html-rendering) | Email HTML rendered in Rust with Blitz. |
 
 ### Full and minimal workspaces
 
@@ -316,7 +316,7 @@ Flectar Mail renders email with [Blitz](https://github.com/DioxusLabs/blitz), a
 Rust HTML/CSS renderer from the Dioxus team, instead of embedding a browser or
 WebView. If a message renders incorrectly, please
 [report it](https://github.com/flectar/mail/issues). Read more about
-[the renderer and the CPU and GPU options](docs/features.md#html-rendering).
+[the renderer](docs/features.md#html-rendering).
 
 ## 📥 Get Flectar Mail
 

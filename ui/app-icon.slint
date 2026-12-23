@@ -12,7 +12,7 @@ export struct AppIconOption {
 export global AppIcon {
     // Rust enables the choice where the platform shows the selected icon.
     in property <bool> available: false;
-    // "windows" | "macos" | "linux" | "android" | "ios".
+    // "windows" | "linux" | "android" | "ios".
     in property <string> platform;
     in property <AppIconVariant> variant: AppIconVariant.orange;
     out property <[AppIconOption]> options: [

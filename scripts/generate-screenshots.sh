@@ -70,9 +70,8 @@ prepare_data() {
   local email="null"
   local pdf_preview="$pdf_preview_light"
   [[ "$theme" != "dark" ]] || pdf_preview="$pdf_preview_dark"
-  # Desktop screenshots show the integrated macOS frame; the traffic lights
-  # are painted after rendering because AppKit draws them natively.
-  [[ "$output_name" != desktop-* ]] || window_frame="macos"
+  # Desktop screenshots show the integrated Linux frame.
+  [[ "$output_name" != desktop-* ]] || window_frame="linux"
   [[ ! -f "$email_file" ]] || email="$(<"$email_file")"
 
   jq \
@@ -101,9 +100,6 @@ prepare_data email 1320 800 light
 FLECTAR_SCREENSHOT_DATA="$temporary_dir/email.json" \
 FLECTAR_EMAIL_SCREENSHOTS="$email_dir" cargo test --quiet --locked \
   -p flectar-mail --lib screenshot_email::email_screenshots -- --ignored --exact
-
-# Desktop screenshots that still need their macOS traffic lights.
-macos_screenshots=()
 
 render() {
   local output_name="$1"
@@ -151,7 +147,6 @@ render() {
     --load-data "$data_file" \
     --screenshot "$output_dir/$output_name.png" \
     "$temporary_ui"
-  [[ "$output_name" != desktop-* ]] || macos_screenshots+=("$output_dir/$output_name.png")
   cp "$reader_ui_original" "$reader_ui"
   rm -f "$temporary_ui"
   temporary_ui=""
@@ -200,10 +195,6 @@ render_selected tablet-agenda-light 768 1024 light default default calendar fals
 render_selected tablet-agenda-dark 768 1024 dark default default calendar false false "" agenda
 render_selected mobile-agenda-light 390 844 light default default calendar false false "" agenda
 render_selected mobile-agenda-dark 390 844 dark default default calendar false false "" agenda
-
-if (( ${#macos_screenshots[@]} > 0 )); then
-  cargo run --quiet --example paint-screenshot-traffic-lights -- "${macos_screenshots[@]}"
-fi
 
 # The integrated window frame is rendered from the real application window
 # by an ignored test, because each platform's window controls are chosen at

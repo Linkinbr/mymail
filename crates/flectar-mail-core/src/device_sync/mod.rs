@@ -121,7 +121,7 @@ pub enum SyncSetup {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceDescription {
     pub name: String,
-    /// "linux", "windows", "macos", "android", "ios", "harmonyos", ...
+    /// "linux", "windows", "android", "ios", ...
     pub platform: String,
 }
 

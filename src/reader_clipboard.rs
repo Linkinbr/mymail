@@ -31,8 +31,9 @@ pub fn html() -> Option<String> {
         }
         slot.as_mut()?.get().html().ok()
     });
+    // The hosts don't read it yet, so pastes are plain text.
     #[cfg(mobile)]
-    crate::platform::clipboard_html()
+    None
 }
 
 /// A picture on the clipboard, such as a screenshot, as a PNG file.
@@ -55,8 +56,9 @@ pub fn image_png() -> Option<Vec<u8>> {
             .ok()?;
         Some(png)
     });
+    // The hosts don't read one; pictures come through the document picker.
     #[cfg(mobile)]
-    crate::platform::clipboard_image_png()
+    None
 }
 
 pub fn set_primary(text: &str) {

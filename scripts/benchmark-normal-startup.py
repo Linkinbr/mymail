@@ -110,7 +110,6 @@ def run_once(
         environment.update(
             XDG_DATA_HOME=str(root / "data"),
             XDG_CACHE_HOME=str(root / "cache"),
-            FLECTAR_RENDERER="cpu",
             FLECTAR_BENCHMARK_DISABLE_SYNC="1",
         )
         with tempfile.TemporaryFile(mode="w+t") as log:
@@ -154,8 +153,8 @@ def run_once(
                     payload = json.loads(line[len(startup.RENDERER_PREFIX) :])
                     if payload.get("event") == "selected":
                         renderer = payload
-            if not renderer or renderer.get("active") != "cpu" or renderer.get("wgpu_initialized") is not False:
-                raise RuntimeError(f"expected CPU renderer without WGPU, got {renderer}")
+            if not renderer or renderer.get("slint") != "software":
+                raise RuntimeError(f"expected the software renderer, got {renderer}")
 
         result = {
             "idle": resources,

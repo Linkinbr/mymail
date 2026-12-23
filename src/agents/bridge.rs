@@ -1172,9 +1172,6 @@ mod tests {
             paths.push(r"C:\ProgramData\missing.pdf".into());
             paths.push(home.path().join("AppData").join("missing.pdf"));
         }
-        if cfg!(target_os = "macos") {
-            paths.push(home.path().join("Library").join("missing.pdf"));
-        }
         for path in &paths {
             let error = host.create(json!([path])).await.unwrap_err();
             assert!(

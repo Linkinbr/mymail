@@ -247,7 +247,7 @@ mod imp {
     };
     use tokio::{io::AsyncWriteExt, task::JoinHandle};
 
-    /// `sockaddr_un` holds 104 bytes on macOS and 108 on Linux, including
+    /// `sockaddr_un` holds 104 bytes on the BSDs and 108 on Linux, including
     /// the terminator.
     const MAX_SOCKET_PATH: usize = 103;
 

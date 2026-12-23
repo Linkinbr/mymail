@@ -20,7 +20,7 @@ class TimedSampleTests(unittest.TestCase):
             stub = Path(directory) / 'fixture'
             stub.write_text('''#!/usr/bin/env python3
 import sys, time
-sys.stderr.write('FLECTAR_RENDERER {"event":"selected","active":"cpu","wgpu_initialized":false}\\n')
+sys.stderr.write('FLECTAR_RENDERER {"event":"selected","slint":"software"}\\n')
 sys.stderr.flush()
 payload = bytearray(1024 * 1024)
 time.sleep(10)
@@ -32,7 +32,7 @@ time.sleep(10)
             self.assertGreater(run['idle']['pss_kib'], 0)
             self.assertEqual(run['idle'], run['resource_samples'][-1]['resources'])
             self.assertEqual(run['sampled_peak']['rss_kib'], max(s['resources']['rss_kib'] for s in run['resource_samples']))
-            self.assertFalse(run['renderer_selected']['wgpu_initialized'])
+            self.assertEqual(run['renderer_selected']['slint'], 'software')
 
     def test_early_exit_rejects_samples(self):
         class Exited:
@@ -62,7 +62,7 @@ time.sleep(10)
     def test_manifest_checks_executable_and_keeps_only_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'manifest.json'
-            data = {'binary_sha256': 'a' * 64, 'source_commit': 'b' * 40, 'build_features': ['remote-content', 'gpu-renderer'], 'private_path': directory, 'build_profile': 'release', 'profile_settings': 'opt=3,lto=thin,units=1', 'rust_version': '1.98.1', 'slint_version': '1.18.1'}
+            data = {'binary_sha256': 'a' * 64, 'source_commit': 'b' * 40, 'build_features': ['remote-content'], 'private_path': directory, 'build_profile': 'release', 'profile_settings': 'opt=3,lto=thin,units=1', 'rust_version': '1.98.1', 'slint_version': '1.18.1'}
             path.write_text(json.dumps(data))
             result = benchmark.load_artifact_manifest(path, 'a' * 64)
             self.assertNotIn('private_path', result)

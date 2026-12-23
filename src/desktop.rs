@@ -8,8 +8,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Slint 1.19 keeps the native window and its rendering surface when
     // hidden on X11 and Windows. Use its window recreation path for tray mode,
     // as it already does on Wayland, so a hidden window holds no surface.
-    // macOS keeps its window: AppKit attributes set after creation would be
-    // lost on recreation.
     #[cfg(any(linux_desktop, target_os = "windows"))]
     if std::env::var_os("SLINT_DESTROY_WINDOW_ON_HIDE").is_none() {
         // SAFETY: the desktop entry point has not started any threads or
@@ -33,7 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(code) = flectar_mail::spelling::run_index_worker_if_requested() {
         std::process::exit(code);
     }
-    flectar_mail::run_desktop(flectar_mail::platform::launch_context()?)
+    flectar_mail::run(flectar_mail::platform::launch_context()?)
 }
 
 /// The mail shell has a small number of worker threads. One glibc allocation

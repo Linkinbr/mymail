@@ -93,7 +93,7 @@ pub(super) fn avatar_initials(label: &str) -> String {
 
 pub(super) fn update_email_selection(
     host: &ReaderRef,
-    email_renderer: &Rc<RefCell<GpuEmailRenderer>>,
+    email_renderer: &Rc<RefCell<EmailRenderer>>,
 ) {
     let ui = host.ui();
     let renderer = email_renderer.borrow();
@@ -236,8 +236,7 @@ pub(super) fn message_details(email: &MailMessage) -> MessageDetails {
 pub(super) fn apply_email(
     host: &ReaderRef,
     email: MailMessage,
-    email_renderer: &Rc<RefCell<GpuEmailRenderer>>,
-    use_wgpu: bool,
+    email_renderer: &Rc<RefCell<EmailRenderer>>,
     allow_remote_images: bool,
 ) -> Result<(), String> {
     let ui = host.ui();
@@ -369,40 +368,38 @@ pub(super) fn apply_email(
     // Publish readable text independently of the raster surface.
     let plain_text = prepared.plain_text.clone();
 
-    if !use_wgpu {
-        // Release the previous tile model before allocating the first
-        // viewport-sized tile set for the replacement message. Rendering is
-        // synchronous here, so no intermediate frame is exposed.
-        ui.set_email_tiles(ModelRc::new(VecModel::default()));
-        let mut renderer = email_renderer.borrow_mut();
-        renderer.set_email(prepared);
-        renderer.restore_selection(bookmark);
-        renderer.loaded_key = Some(key);
-        renderer.set_visible_region(-scroll, ui.get_email_viewport_height());
-        let (width, height) = email_viewport_size(host);
-        let rendered =
-            match renderer.render_cpu_if_needed(width, height, host.window().scale_factor()) {
-                Ok(Some(frame)) => frame,
-                Ok(None) => return Ok(()),
-                Err(error) => {
-                    clear_reader_projection(host);
-                    reader.set_notice(error.into());
-                    ui.set_text_mode(true);
-                    return Ok(());
-                }
-            };
-        reader.set_zoom(renderer.zoom);
-        reader.set_width_ratio((renderer.layout_width / width.max(1) as f32).max(1.0));
-        reader.set_items(ModelRc::new(VecModel::from(renderer.reader_items())));
-        reader.set_images(ModelRc::new(VecModel::from(renderer.image_placeholders())));
-        reader.set_failed_images(renderer.failed_images());
-        reader.set_notice(renderer.notice.clone().unwrap_or_default().into());
-        drop(renderer);
-        ui.set_selected_plain_text(plain_text.into());
-        update_email_selection(host, email_renderer);
-        apply_cpu_frame(host, rendered);
-        return Ok(());
-    }
+    // Release the previous tile model before allocating the first
+    // viewport-sized tile set for the replacement message. Rendering is
+    // synchronous here, so no intermediate frame is exposed.
+    ui.set_email_tiles(ModelRc::new(VecModel::default()));
+    let mut renderer = email_renderer.borrow_mut();
+    renderer.set_email(prepared);
+    renderer.restore_selection(bookmark);
+    renderer.loaded_key = Some(key);
+    renderer.set_visible_region(-scroll, ui.get_email_viewport_height());
+    let (width, height) = email_viewport_size(host);
+    let rendered =
+        match renderer.render_cpu_if_needed(width, height, host.window().scale_factor()) {
+            Ok(Some(frame)) => frame,
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                clear_reader_projection(host);
+                reader.set_notice(error.into());
+                ui.set_text_mode(true);
+                return Ok(());
+            }
+        };
+    reader.set_zoom(renderer.zoom);
+    reader.set_width_ratio((renderer.layout_width / width.max(1) as f32).max(1.0));
+    reader.set_items(ModelRc::new(VecModel::from(renderer.reader_items())));
+    reader.set_images(ModelRc::new(VecModel::from(renderer.image_placeholders())));
+    reader.set_failed_images(renderer.failed_images());
+    reader.set_notice(renderer.notice.clone().unwrap_or_default().into());
+    drop(renderer);
+    ui.set_selected_plain_text(plain_text.into());
+    update_email_selection(host, email_renderer);
+    apply_cpu_frame(host, rendered);
+    return Ok(());
 
     let links = prepared.links.clone();
     email_renderer.borrow_mut().set_email(prepared);
@@ -440,11 +437,6 @@ pub(super) fn slint_email_tile(tile: renderer::RenderedEmailTile) -> EmailTile {
         y: tile.y,
         height: tile.height,
     }
-}
-
-#[cfg(feature = "gpu-renderer")]
-pub(super) fn apply_gpu_frame(host: &ReaderRef, rendered: RenderedEmail) {
-    apply_cpu_frame(host, rendered);
 }
 
 pub(super) fn apply_cpu_frame(host: &ReaderRef, rendered: RenderedEmail) {
@@ -515,7 +507,7 @@ pub(crate) fn external_link(url: &str) -> Option<&str> {
     }
 }
 
-pub(super) fn sync_reader_metadata(host: &ReaderRef, renderer: &Rc<RefCell<GpuEmailRenderer>>) {
+pub(super) fn sync_reader_metadata(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) {
     let ui = host.ui();
     let renderer = renderer.borrow();
     let reader = host.email();

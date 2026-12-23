@@ -402,21 +402,6 @@ fn path_of(handle: &tokio::fs::File) -> std::io::Result<PathBuf> {
         use std::os::fd::AsRawFd;
         std::fs::read_link(format!("/proc/self/fd/{}", handle.as_raw_fd()))
     }
-    #[cfg(target_os = "macos")]
-    {
-        use std::os::{fd::AsRawFd, unix::ffi::OsStringExt};
-        let mut path = vec![0_u8; libc::PATH_MAX as usize];
-        // SAFETY: F_GETPATH writes PATH_MAX bytes at most, with the end NUL.
-        if unsafe { libc::fcntl(handle.as_raw_fd(), libc::F_GETPATH, path.as_mut_ptr()) } == -1 {
-            return Err(std::io::Error::last_os_error());
-        }
-        path.truncate(
-            path.iter()
-                .position(|&byte| byte == 0)
-                .unwrap_or(path.len()),
-        );
-        Ok(PathBuf::from(std::ffi::OsString::from_vec(path)))
-    }
     #[cfg(windows)]
     {
         use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
@@ -445,7 +430,7 @@ fn path_of(handle: &tokio::fs::File) -> std::io::Result<PathBuf> {
             path.resize(length, 0);
         }
     }
-    #[cfg(not(any(linux_desktop, target_os = "macos", windows)))]
+    #[cfg(not(any(linux_desktop, windows)))]
     {
         let _ = handle;
         Err(std::io::ErrorKind::Unsupported.into())

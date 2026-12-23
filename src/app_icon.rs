@@ -8,8 +8,6 @@
 //!   src/tray.rs draws from the chosen icon's;
 //! - the Windows taskbar draws buttons and pins from shortcuts, which name
 //!   the chosen icon among those the executable embeds (src/app_icon/taskbar.rs);
-//! - macOS draws the Dock and app switcher icon from the application, not the
-//!   window;
 //! - Linux launchers, and Wayland taskbars, look the icon up in the icon
 //!   theme by the desktop entry's name. A copy in the user's own icon theme
 //!   takes precedence over the installed one;
@@ -91,8 +89,6 @@ pub(crate) fn apply(app: &AppWindow, icon: models::AppIcon) {
     global.set_platform(PLATFORM.into());
     global.set_variant(variant(icon));
     crate::tray::set_icon(global.invoke_tray_image(variant(icon)));
-    #[cfg(target_os = "macos")]
-    dock::show(icon);
     #[cfg(all(linux_desktop, not(feature = "flatpak")))]
     launcher::request(icon);
     #[cfg(mobile)]
@@ -140,79 +136,6 @@ fn png_512(icon: models::AppIcon) -> Option<&'static [u8]> {
         models::AppIcon::Purple => Some(include_bytes!(
             "../resources/app-icon/variants/purple-512.png"
         )),
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod dock {
-    use flectar_mail_core::models::AppIcon;
-    use objc2::{AnyThread, MainThreadMarker};
-    use objc2_app_kit::{NSApplication, NSImage};
-    use objc2_foundation::NSData;
-    use std::cell::Cell;
-
-    thread_local! {
-        /// The bundle's icon shows until the application sets another.
-        static SHOWN: Cell<AppIcon> = const { Cell::new(AppIcon::Orange) };
-    }
-
-    /// The rendering of a non-default icon for the Dock, on the same grid as
-    /// the bundle's icon. macOS 26 draws app icons with rounder corners and a
-    /// softer shadow but shows an icon set at run time as it is, so it gets a
-    /// rendering of its own. The default icon is the bundle's.
-    fn rendering(icon: AppIcon) -> Option<&'static [u8]> {
-        let [before_26, since_26]: [&'static [u8]; 2] = match icon {
-            AppIcon::Orange => return None,
-            AppIcon::Graphite => [
-                include_bytes!("../resources/app-icon/variants/graphite-macos.png"),
-                include_bytes!("../resources/app-icon/variants/graphite-macos-26.png"),
-            ],
-            AppIcon::Light => [
-                include_bytes!("../resources/app-icon/variants/light-macos.png"),
-                include_bytes!("../resources/app-icon/variants/light-macos-26.png"),
-            ],
-            AppIcon::Blue => [
-                include_bytes!("../resources/app-icon/variants/blue-macos.png"),
-                include_bytes!("../resources/app-icon/variants/blue-macos-26.png"),
-            ],
-            AppIcon::Green => [
-                include_bytes!("../resources/app-icon/variants/green-macos.png"),
-                include_bytes!("../resources/app-icon/variants/green-macos-26.png"),
-            ],
-            AppIcon::Purple => [
-                include_bytes!("../resources/app-icon/variants/purple-macos.png"),
-                include_bytes!("../resources/app-icon/variants/purple-macos-26.png"),
-            ],
-        };
-        Some(if objc2::available!(macos = 26.0) {
-            since_26
-        } else {
-            before_26
-        })
-    }
-
-    pub(super) fn show(icon: AppIcon) {
-        let Some(main_thread) = MainThreadMarker::new() else {
-            return;
-        };
-        if SHOWN.get() == icon {
-            return;
-        }
-        let image = match rendering(icon) {
-            Some(png) => match NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(png)) {
-                Some(image) => Some(image),
-                None => {
-                    eprintln!("could not decode the {} Dock icon", icon.as_str());
-                    return;
-                }
-            },
-            None => None,
-        };
-        // SAFETY: AppKit documents nil as restoring the bundle's icon.
-        unsafe {
-            NSApplication::sharedApplication(main_thread).setApplicationIconImage(image.as_deref());
-        }
-        SHOWN.set(icon);
     }
 }
 

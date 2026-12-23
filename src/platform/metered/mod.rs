@@ -1,15 +1,14 @@
 //! Whether the device's connection costs by the byte (#253), as the system
-//! tells: Windows from the connection's data plan, macOS and iOS from an
-//! expensive path or Low Data Mode, Android from its connectivity manager,
-//! HarmonyOS from Network Kit, and Linux from the desktop portal's network
-//! monitor or NetworkManager. Each watcher reports the answer at once and
+//! tells: Windows from the connection's data plan, iOS from an expensive path
+//! or Low Data Mode, Android from its connectivity manager, and Linux from the
+//! desktop portal's network monitor or NetworkManager. Each watcher reports the answer at once and
 //! again whenever it changes.
 
 #[cfg(target_vendor = "apple")]
 mod apple;
 #[cfg(linux_desktop)]
 mod linux;
-#[cfg(any(target_os = "android", target_env = "ohos"))]
+#[cfg(target_os = "android")]
 mod polled;
 #[cfg(target_os = "windows")]
 mod windows;
@@ -37,17 +36,11 @@ pub(crate) fn watch(
         apple::watch(changed);
         true
     }
-    #[cfg(any(target_os = "android", target_env = "ohos"))]
+    #[cfg(target_os = "android")]
     {
         polled::watch(changed, runtime)
     }
-    #[cfg(not(any(
-        linux_desktop,
-        target_os = "windows",
-        target_vendor = "apple",
-        target_os = "android",
-        target_env = "ohos"
-    )))]
+    #[cfg(not(any(linux_desktop, target_os = "windows", target_vendor = "apple", target_os = "android")))]
     {
         let _ = (changed, runtime);
         false

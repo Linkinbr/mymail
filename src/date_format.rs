@@ -887,7 +887,7 @@ fn regional_first_weekday(locale: Option<&str>) -> Weekday {
 /// The locale whose conventions govern times. POSIX systems can set the time
 /// locale apart from the display language.
 fn time_locale() -> Option<String> {
-    #[cfg(all(desktop, unix, not(target_os = "macos")))]
+    #[cfg(all(desktop, unix))]
     {
         for name in ["LC_ALL", "LC_TIME", "LANG"] {
             if let Ok(value) = std::env::var(name)

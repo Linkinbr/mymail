@@ -185,7 +185,6 @@ struct Environment {
     system: &'static str,
     architecture: &'static str,
     distribution: Option<String>,
-    gpu: bool,
     zoom: f32,
     fit: bool,
     colors: &'static str,
@@ -202,9 +201,6 @@ impl Environment {
             system: system(),
             architecture: std::env::consts::ARCH,
             distribution: distribution(),
-            // A conversation's window paints its message on the CPU.
-            gpu: host.key() == ReaderKey::Main
-                && host.app().global::<RendererSettings>().get_active() == "gpu",
             zoom: reader.get_zoom(),
             fit: reader.get_auto_fit(),
             colors: if colors.get_original() {
@@ -228,7 +224,6 @@ impl Environment {
             .as_ref()
             .map(|distribution| format!(" ({distribution})"))
             .unwrap_or_default();
-        let renderer = if self.gpu { "GPU" } else { "CPU" };
         let fit = if self.fit { " (fit to width)" } else { "" };
         let images = if self.remote_images_blocked {
             ", remote images blocked"
@@ -236,7 +231,7 @@ impl Environment {
             ""
         };
         format!(
-            "Flectar Mail {}{package}\n{} {}{distribution}\n{renderer} renderer, {:.0}% zoom{fit}, {} message colors{images}",
+            "Flectar Mail {}{package}\n{} {}{distribution}\n{:.0}% zoom{fit}, {} message colors{images}",
             self.version,
             self.system,
             self.architecture,
@@ -254,10 +249,8 @@ fn system() -> &'static str {
     match name {
         "linux" => "Linux",
         "windows" => "Windows",
-        "macos" => "macOS",
         "android" => "Android",
         "ios" => "iOS",
-        "ohos" => "OpenHarmony",
         other => other,
     }
 }
@@ -335,7 +328,6 @@ mod tests {
             system: "Linux",
             architecture: "x86_64",
             distribution: Some("Arch Linux".into()),
-            gpu: true,
             zoom: 0.85,
             fit: true,
             colors: "dark",
@@ -349,13 +341,12 @@ mod tests {
             environment().describe(),
             "Flectar Mail 0.1.0-alpha.7 (AppImage)\n\
              Linux x86_64 (Arch Linux)\n\
-             GPU renderer, 85% zoom (fit to width), dark message colors, remote images blocked"
+             85% zoom (fit to width), dark message colors, remote images blocked"
         );
         let plain = Environment {
             package: None,
             system: "Windows",
             distribution: None,
-            gpu: false,
             zoom: 1.25,
             fit: false,
             colors: "original",
@@ -366,7 +357,7 @@ mod tests {
             plain.describe(),
             "Flectar Mail 0.1.0-alpha.7\n\
              Windows x86_64\n\
-             CPU renderer, 125% zoom, original message colors"
+             125% zoom, original message colors"
         );
     }
 
@@ -529,7 +520,6 @@ mod tests {
         }
         app.global::<ReaderUi>().set_selected_source(SOURCE.into());
         app.global::<ReaderUi>().set_remote_images_blocked(true);
-        app.global::<RendererSettings>().set_active("gpu".into());
         app.global::<EmailReader>().set_zoom(0.85);
         app.global::<EmailReader>().set_auto_fit(true);
         app.global::<MessageColors>().set_preference("dark".into());
@@ -585,7 +575,7 @@ mod tests {
         );
         assert!(
             environment.ends_with(
-                "\nGPU renderer, 85% zoom (fit to width), dark message colors, remote images blocked"
+                "\n85% zoom (fit to width), dark message colors, remote images blocked"
             ),
             "{environment}"
         );

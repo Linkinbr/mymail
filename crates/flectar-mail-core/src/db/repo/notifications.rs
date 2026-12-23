@@ -273,7 +273,7 @@ pub fn recover_delivering(conn: &Connection, retry_at: i64) -> Result<usize> {
 }
 
 /// How long a notification stays up, and settled rows are kept. Windows and
-/// Android drop their own notifications after three days; macOS and the Linux
+/// Android drop their own notifications after three days; the Linux
 /// desktops keep them, so one shown this long ago is taken back (see
 /// [`stale`]), and its row forgotten this long after that (see [`prune`]).
 pub const KEEP_MS: i64 = 7 * 24 * 60 * 60 * 1000;

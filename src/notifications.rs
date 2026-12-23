@@ -52,10 +52,7 @@ mod platform;
 #[path = "notifications/linux.rs"]
 mod platform;
 /// Other desktops have no notification service the app knows.
-#[cfg(all(
-    desktop,
-    not(any(target_os = "windows", target_os = "macos", linux_desktop))
-))]
+#[cfg(all(desktop, not(any(target_os = "windows", linux_desktop))))]
 mod platform {
     pub(crate) fn host() -> Option<std::sync::Arc<dyn super::NotificationHost>> {
         None
@@ -108,7 +105,7 @@ pub trait NotificationHost: Send + Sync + 'static {
         self.availability()
     }
     /// The button labels in the UI's language, for systems that register
-    /// them ahead of the notifications (macOS). Called when the window is
+    /// them ahead of the notifications. Called when the window is
     /// ready and whenever the language changes.
     fn set_words(&self, _words: &FixedWords) {}
     /// Whether to take every notification back before the app exits: the
@@ -138,7 +135,7 @@ pub trait NotificationHost: Send + Sync + 'static {
     /// set the system's alarm for it here; each call replaces the last.
     fn wake_for_reminders(&self, _at: Option<i64>) {}
     /// Whether the system shows reminders handed to it ahead, each at its
-    /// time, by itself, while the app may not be running (iOS, macOS and
+    /// time, by itself, while the app may not be running (iOS and
     /// Windows): the app then hands it the ones still to come
     /// ([`Self::schedule_reminders`]).
     fn schedules_reminders(&self) -> bool {
@@ -356,15 +353,13 @@ pub enum Failure {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Availability {
     Allowed,
-    /// The system asks the user the first time (macOS).
+    /// The system asks the user the first time.
     NotAsked,
     /// The user turned them off in the system settings.
     Denied,
     /// There is no notification service to show them: none running, or the
     /// platform has none the app can use.
     Unavailable,
-    /// The system refuses them from this copy of the app outright (macOS).
-    Refused,
 }
 
 /// A click or a button on a notification, as the platform reports it.

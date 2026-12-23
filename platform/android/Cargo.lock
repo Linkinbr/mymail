@@ -1776,10 +1776,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "flectar-macos-sandbox"
-version = "0.1.0"
-
-[[package]]
 name = "flectar-mail"
 version = "0.1.0-beta.1"
 dependencies = [
@@ -1801,13 +1797,11 @@ dependencies = [
  "css-inline",
  "cssparser",
  "data-url",
- "flectar-macos-sandbox",
  "flectar-mail-core",
  "flectar-spell",
  "fontique",
  "futures-util",
  "html5ever",
- "i-slint-core",
  "image",
  "jpeg-decoder",
  "keyboard-types",
@@ -1816,12 +1810,10 @@ dependencies = [
  "libc",
  "linkify",
  "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
  "objc2-core-text",
  "objc2-foundation 0.3.2",
  "objc2-security",
- "objc2-service-management",
  "objc2-ui-kit 0.3.2",
  "objc2-user-notifications 0.3.2",
  "parley",
@@ -2806,10 +2798,7 @@ dependencies = [
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
  "objc2-foundation 0.3.2",
- "objc2-io-surface",
  "objc2-quartz-core 0.3.2",
  "objc2-ui-kit 0.3.2",
  "pin-weak",
@@ -4367,7 +4356,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "180788110936d59bab6bd83b6060ffdfffb3b922ba1396b312ae795e1de9d81d"
 dependencies = [
  "bitflags 2.13.1",
- "libc",
  "objc2 0.6.5",
  "objc2-core-foundation",
 ]
@@ -4441,21 +4429,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "709fe137109bd1e8b5a99390f77a7d8b2961dafc1a1c5db8f2e60329ad6d895a"
 dependencies = [
- "bitflags 2.13.1",
- "objc2 0.6.5",
  "objc2-core-foundation",
-]
-
-[[package]]
-name = "objc2-service-management"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b213642d6959cc6023ceb1217aa595eaaf09b8094ce95127c103cab611fe65e8"
-dependencies = [
- "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-foundation 0.3.2",
- "objc2-security",
 ]
 
 [[package]]
@@ -8168,6 +8142,8 @@ checksum = "d6bbff5f0aada427a1e5a6da5f1f98158182f26556f345ac9e04d36d0ebed650"
 [[package]]
 name = "winit"
 version = "0.30.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d"
 dependencies = [
  "ahash",
  "android-activity 0.6.1",

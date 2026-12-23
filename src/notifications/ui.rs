@@ -69,7 +69,7 @@ pub(crate) fn attach(
     }
     // The app raises reminders while it runs, and most systems also while it
     // doesn't (see super::reminders): Android starts the app for them, and
-    // iOS, macOS and Windows are handed them ahead.
+    // iOS and Windows are handed them ahead.
     let reminders = app.global::<EventReminders>();
     reminders.set_supported(cfg!(any(desktop, background_checks)) && host.is_some());
     reminders.set_while_closed(
@@ -273,7 +273,6 @@ pub(crate) fn refresh_availability() {
             Availability::NotAsked => "not-asked",
             Availability::Denied => "denied",
             Availability::Unavailable => "unavailable",
-            Availability::Refused => "refused",
         };
         let _ = app.upgrade_in_event_loop(move |app| {
             app.global::<SystemNotifications>()

@@ -13,14 +13,14 @@ spec.loader.exec_module(comparison)
 
 
 def report(digest, rss, pss):
-    artifact = {'binary_sha256': digest * 64, 'source_commit': digest * 40, 'build_features': ['gpu-renderer', 'remote-content'], 'build_profile': 'release', 'profile_settings': 'opt=3,lto=thin,units=1', 'rust_version': '1.98.1', 'slint_version': '1.18.1'}
+    artifact = {'binary_sha256': digest * 64, 'source_commit': digest * 40, 'build_features': ['remote-content'], 'build_profile': 'release', 'profile_settings': 'opt=3,lto=thin,units=1', 'rust_version': '1.98.1', 'slint_version': '1.18.1'}
     runs = []
     for index in range(3):
         samples = []
         for tick in range(1, 12):
             resources = {'rss_kib': rss + index * 100 + (5000 if tick == 3 else 0), 'pss_kib': pss + index * 100 + (4000 if tick == 3 else 0), 'swap_kib': 0, 'swap_pss_kib': 0}
             samples.append({'elapsed_seconds': tick * 0.5, 'resources': resources})
-        runs.append({'round': index + 1, 'idle': samples[-1]['resources'], 'resource_samples': samples, 'renderer_selected': {'active': 'cpu', 'wgpu_initialized': False}})
+        runs.append({'round': index + 1, 'idle': samples[-1]['resources'], 'resource_samples': samples, 'renderer_selected': {'slint': 'software'}})
     return {'schema_version': 2, 'identity': {'binary_sha256': digest * 64, 'artifact': artifact, 'platform': 'Linux fixture', 'display': ':98', 'wayland_display': None, 'slint_backend': None, 'winit_backend': None}, 'configuration': {'rounds': 3, 'sample_seconds': 5.5, 'sample_interval': 0.5, 'fixture_fingerprints': {'data': 'empty', 'cache': 'empty'}, 'declared_window': {'width': 1320, 'height': 800, 'scale': 1.0}, 'forced_snapshots': False, 'provider_sync_disabled': True, 'include_mappings': False, 'include_thread_stacks': False, 'profile_data_supplied': False, 'profile_cache_supplied': False}, 'runs': runs}
 
 
@@ -49,7 +49,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result['measurements']['timed_end']['pss']['observed_ranges'], 'overlap')
 
     def test_incompatible_build_and_measurement_settings(self):
-        mutations = [('artifact', 'build_features', ['remote-content']), ('artifact', 'profile_settings', 'opt=s'), ('artifact', 'rust_version', 'different'), ('configuration', 'declared_window', {'width': 900, 'height': 700, 'scale': 1}), ('configuration', 'fixture_fingerprints', {'data': 'c'*64, 'cache': 'empty'}), ('identity', 'display', ':99'), ('identity', 'winit_backend', 'x11')]
+        mutations = [('artifact', 'build_features', ['flatpak', 'remote-content']), ('artifact', 'profile_settings', 'opt=s'), ('artifact', 'rust_version', 'different'), ('configuration', 'declared_window', {'width': 900, 'height': 700, 'scale': 1}), ('configuration', 'fixture_fingerprints', {'data': 'c'*64, 'cache': 'empty'}), ('identity', 'display', ':99'), ('identity', 'winit_backend', 'x11')]
         for group, key, value in mutations:
             with self.subTest(group=group, key=key):
                 candidate = copy.deepcopy(self.after)
@@ -63,12 +63,12 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'swapped samples'):
             comparison.compare(self.before, self.after)
 
-    def test_missing_provenance_gpu_and_insufficient_rounds(self):
+    def test_missing_provenance_renderer_and_insufficient_rounds(self):
         for mutation in ['artifact', 'renderer', 'rounds', 'nan', 'samples', 'hash']:
             with self.subTest(mutation=mutation):
                 candidate = copy.deepcopy(self.after)
                 if mutation == 'artifact': candidate['identity']['artifact'] = None
-                if mutation == 'renderer': candidate['runs'][0]['renderer_selected']['wgpu_initialized'] = True
+                if mutation == 'renderer': candidate['runs'][0]['renderer_selected']['slint'] = 'skia'
                 if mutation == 'rounds': candidate['runs'] = candidate['runs'][:2]
                 if mutation == 'nan': candidate['runs'][0]['resource_samples'][0]['resources']['pss_kib'] = float('nan')
                 if mutation == 'samples': candidate['runs'][0]['resource_samples'].pop(0)

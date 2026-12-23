@@ -39,12 +39,12 @@ cargo test --manifest-path crates/smithay-clipboard/Cargo.toml --lib --locked
 
 The verifier downloads the checksum-pinned archive, checks its revision,
 applies the patch, and compares every file with the vendored crate. It also
-checks that the root, Android and OHOS workspaces patch the crate and that
+checks that the root and Android workspaces patch the crate and that
 their lockfiles resolve it locally.
 
 When Flectar Mail moves to a Slint release on winit 0.31, which reports drops
 on Wayland itself, remove this vendored crate and `crates/i-slint-backend-winit`,
-their directories in `patches`, their manifest patches in the three
+their directories in `patches`, their manifest patches in the two
 workspaces, their `.gitignore` and `.gitattributes` entries, their notices in
 `THIRD_PARTY_NOTICES.md`, both verifiers, and their CI steps. Then update the
-three lockfiles and `packaging/flatpak/cargo-sources.json`.
+two lockfiles and `packaging/flatpak/cargo-sources.json`.

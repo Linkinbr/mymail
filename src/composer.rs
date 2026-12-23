@@ -93,7 +93,7 @@ pub(super) struct ComposeSession {
     /// The original a reply or forward carries below the editor.
     quote: RefCell<Option<ComposeQuote>>,
     /// Draws the original read-only while it is shown, as the reader does.
-    quote_renderer: RefCell<Option<GpuEmailRenderer>>,
+    quote_renderer: RefCell<Option<EmailRenderer>>,
     /// The original could not be drawn, even as text; it is not tried again
     /// until it changes.
     quote_unavailable: Cell<bool>,
@@ -1620,7 +1620,7 @@ impl ComposeSession {
         let scale = view.window.scale_factor();
         let mut slot = self.quote_renderer.borrow_mut();
         if slot.is_none() {
-            let mut renderer = GpuEmailRenderer::default();
+            let mut renderer = EmailRenderer::default();
             renderer.set_appearance(crate::message_appearance::EmailAppearance::from_app(&app));
             let wake = composers.quote_wake.clone();
             renderer.set_resource_notifier(Arc::new(move || wake.wake()));
@@ -1722,7 +1722,7 @@ impl ComposeSession {
             .quote_renderer
             .borrow_mut()
             .as_mut()
-            .is_some_and(GpuEmailRenderer::poll_resources);
+            .is_some_and(EmailRenderer::poll_resources);
         if polled && let Some(host) = self.host() {
             self.render_quote(&host);
         }

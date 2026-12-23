@@ -72,15 +72,15 @@ python3 scripts/verify-jmap-client.py
 
 The verifier downloads the checksum-pinned archive, checks its revision,
 applies the patches in order, and compares every file with the vendored
-crate. It also checks that the root, Android and OpenHarmony workspaces patch
+crate. It also checks that the root and Android workspaces patch
 the crate and that their lockfiles resolve it locally.
 
 When a jmap-client release lets callers choose the proxy, the TLS
 configuration and whether responses come compressed, removes keywords and
 mailboxes with null, builds without aws-lc when ring is chosen, and keeps
 the fields of capabilities it doesn't model, remove
-the vendored crate, this directory, the three manifest
+the vendored crate, this directory, the two manifest
 patches, the root workspace exclusion, the `.gitignore` and `.gitattributes`
 entries, the verifier, its CI step, and its paragraph in
-`THIRD_PARTY_NOTICES.md`. Then update the three lockfiles and
+`THIRD_PARTY_NOTICES.md`. Then update the two lockfiles and
 `packaging/flatpak/cargo-sources.json`.

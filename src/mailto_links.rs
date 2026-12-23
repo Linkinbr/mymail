@@ -12,9 +12,6 @@ use super::*;
 use flectar_mail_core::mailto::{self, Mailbox, Mailto};
 use std::collections::VecDeque;
 
-#[cfg(target_os = "macos")]
-mod macos;
-
 /// More mail links than this in one launch are ignored.
 #[cfg(desktop)]
 pub(crate) const MAX_LAUNCH_LINKS: usize = 16;
@@ -80,24 +77,6 @@ thread_local! {
 pub(super) fn install(app: &AppWindow, composers: Rc<composer::Composers>) {
     LINKS.with(|links| links.borrow_mut().composers = Some(composers));
     open_pending_soon(app);
-}
-
-/// Open the mail links macOS hands to the application. They arrive as Apple
-/// Events rather than on the command line, also for the launch itself, and
-/// bring the window back like any other launch.
-#[cfg(target_os = "macos")]
-pub(super) fn receive_from_macos(app: &AppWindow) {
-    let app = app.as_weak();
-    macos::on_open_url(move |url| {
-        if !mailto::is_mailto(&url) {
-            return;
-        }
-        let Some(app) = app.upgrade() else {
-            return;
-        };
-        window_controller::activate(&app, None);
-        open(&app, "apple-event", [url]);
-    });
 }
 
 /// Open mailto links in the composer as soon as it can take them. `source`

@@ -10,8 +10,6 @@
 //!   corners, Aero Snap and the system menu. Only the caption is removed, and
 //!   the drawn caption buttons are reported to Windows through non-client
 //!   hit-testing, which also enables the Snap Layouts flyout.
-//! - macOS keeps the native traffic lights over a transparent, full-size
-//!   title bar and follows the system's title-bar double-click preference.
 //! - Linux draws GTK-style controls in the order configured for GTK and KDE
 //!   windows, follows the desktop's title-bar click actions, and asks the
 //!   window manager for its window menu.
@@ -27,8 +25,6 @@ use std::cell::Cell;
 mod activation;
 #[cfg(linux_desktop)]
 mod linux;
-#[cfg(target_os = "macos")]
-mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 /// The unread count over the taskbar button of a copy without package
@@ -102,7 +98,7 @@ impl WindowFrame {
 }
 
 /// What a title-bar gesture does, in the vocabulary GNOME and KWin share.
-/// Linux follows every configurable action; Windows and macOS only map the
+/// Linux follows every configurable action; Windows only maps the
 /// gestures their own title bars support.
 #[cfg_attr(not(linux_desktop), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,8 +114,6 @@ enum TitleBarAction {
 /// always owns the window frame.
 pub(crate) const PLATFORM: &str = if cfg!(target_os = "windows") {
     "windows"
-} else if cfg!(target_os = "macos") {
-    "macos"
 } else if cfg!(linux_desktop) {
     "linux"
 } else {
@@ -136,7 +130,7 @@ thread_local! {
 /// Native window attributes for the main window, applied by the backend
 /// selector before the window is created. Composer and conversation windows
 /// keep the platform's own frame.
-#[cfg(any(target_os = "windows", target_os = "macos"))]
+#[cfg(target_os = "windows")]
 #[cfg_attr(target_os = "windows", allow(unused_variables))]
 pub(crate) fn window_attributes(
     startup: WindowFrame,
@@ -149,8 +143,6 @@ pub(crate) fn window_attributes(
         }
         #[cfg(target_os = "windows")]
         let attributes = windows::window_attributes(attributes);
-        #[cfg(target_os = "macos")]
-        let attributes = macos::window_attributes(attributes, startup);
         attributes
     }
 }
@@ -204,8 +196,6 @@ pub(crate) fn register(app: &AppWindow, runtime: &tokio::runtime::Handle) {
     linux::register(app, runtime);
     #[cfg(target_os = "windows")]
     windows::register(app);
-    #[cfg(target_os = "macos")]
-    macos::register(app);
     #[cfg(not(linux_desktop))]
     let _ = runtime;
     apply_preference(app, STARTUP_FRAME.get());
@@ -346,8 +336,6 @@ fn register_desktop_events(app: &AppWindow) {
                 if *focused && chrome.get_integrated() {
                     linux::refresh(&app);
                 }
-                #[cfg(target_os = "macos")]
-                macos::refresh(&app);
                 report_minimized(&app);
             }
             winit::event::WindowEvent::Moved(_) => {
@@ -355,10 +343,6 @@ fn register_desktop_events(app: &AppWindow) {
             }
             winit::event::WindowEvent::Resized(size) => {
                 crate::window_places::changed(crate::window_places::Kind::Main, &app);
-                // AppKit lays the title bar out again on resize and full-screen
-                // transitions, which moves the traffic lights back.
-                #[cfg(target_os = "macos")]
-                macos::refresh(&app);
                 // Windows reports minimizing as a resize to zero.
                 if size.width == 0
                     || size.height == 0
@@ -406,8 +390,6 @@ pub(crate) fn apply_preference(app: &AppWindow, frame: WindowFrame) {
     }
     #[cfg(target_os = "windows")]
     windows::set_enabled(integrated);
-    #[cfg(target_os = "macos")]
-    macos::set_integrated(app, integrated);
 }
 
 #[cfg(desktop)]
@@ -417,8 +399,6 @@ fn title_bar_action(app: &AppWindow, gesture: &str) -> Option<TitleBarAction> {
     return linux::title_bar_action(app, gesture);
     #[cfg(target_os = "windows")]
     return windows::title_bar_action(gesture);
-    #[cfg(target_os = "macos")]
-    return macos::title_bar_action(gesture);
     #[allow(unreachable_code)]
     None
 }

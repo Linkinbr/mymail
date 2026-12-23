@@ -23,9 +23,8 @@ PLATFORM_LAYER = [
     "crates/flectar-mail-core/build.rs",
 ]
 
-MOBILE_OS = re.compile(r'target_os\s*=\s*"(android|ios)"|target_env\s*=\s*"ohos"')
-# OpenHarmony also reports target_os = "linux". Application code uses
-# `linux_desktop` (or `glibc`) so desktop-Linux code never leaks into it.
+MOBILE_OS = re.compile(r'target_os\s*=\s*"(android|ios)"')
+# Application code uses `linux_desktop` (or `glibc`).
 LINUX = re.compile(r'target_os\s*=\s*"linux"')
 
 RULES = [

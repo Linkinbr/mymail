@@ -183,13 +183,6 @@ impl Default for CosmicComposeEditor {
         font_system
             .db_mut()
             .load_font_source(Source::Binary(Arc::new(UI_FONT_DATA)));
-        // OpenHarmony ships no Fontconfig, so fontdb's system scan finds
-        // nothing; load the platform font directory explicitly. Without it
-        // the composer falls back to the bundled UI font alone, which has no
-        // CJK coverage (typed Chinese renders as missing glyphs).
-        if let Some(fonts) = crate::platform::email_fonts() {
-            font_system.db_mut().load_fonts_dir(fonts.dir);
-        }
         // The fonts the composer offers by name, without loading them again.
         crate::installed_fonts::remember(font_system.db());
         choose_generic_families(font_system.db_mut());
@@ -1281,7 +1274,7 @@ const MONOSPACE_FONTS: [&str; 9] = [
 ];
 
 /// Points the serif and monospace families at the first of their fonts installed. cosmic-text
-/// picks fonts of some Linux systems, which Windows and macOS don't have, and a family without
+/// picks fonts of some Linux systems, which Windows doesn't have, and a family without
 /// its font falls back to another kind of type.
 fn choose_generic_families(db: &mut cosmic_text::fontdb::Database) {
     let installed = |fonts: &[&'static str]| {

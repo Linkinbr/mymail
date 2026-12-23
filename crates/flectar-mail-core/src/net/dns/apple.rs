@@ -1,6 +1,6 @@
-//! macOS and iOS: DNS-SD's `DNSServiceQueryRecord`, which answers through
+//! iOS: DNS-SD's `DNSServiceQueryRecord`, which answers through
 //! the system resolver with its per-domain, VPN and encrypted DNS settings.
-//! Apple documents it for both, unlike the configuration store other
+//! Apple documents it, unlike the configuration store other
 //! resolvers read.
 
 use std::cell::{Cell, RefCell};

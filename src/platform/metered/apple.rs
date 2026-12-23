@@ -1,4 +1,4 @@
-//! A metered connection on macOS and iOS (#253): Network.framework's path
+//! A metered connection on iOS (#253): Network.framework's path
 //! monitor, which counts a path as expensive on cellular data or a phone's
 //! hotspot, and as constrained in Low Data Mode. Either one is metered, as
 //! Apple's own downloads treat them.

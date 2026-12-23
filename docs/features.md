@@ -1684,15 +1684,6 @@ message as it arrived with every header field, as the server delivered it, to
 copy or save as a file. A conversation shows its newest message, and a long
 message shows its first 512 KB, with all of it in the saved file.
 
-Desktop builds offer two renderers in Settings → General → System:
-
-| Renderer | Details |
-| --- | --- |
-| **CPU — Low Memory** | Selected initially. Doesn't initialize WGPU. |
-| **GPU — WGPU** | Slint and Vello on a shared WGPU 30 device. A failed GPU startup falls back to CPU automatically. |
-
-Changing the renderer takes effect after restarting the app.
-
 ## Smaller screens
 
 The compact interface keeps the important actions within reach while giving

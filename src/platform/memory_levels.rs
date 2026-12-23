@@ -1,4 +1,4 @@
-//! How the mobile hosts' memory signals map to [`MemoryPressure`].
+//! How Android's memory signals map to [`MemoryPressure`].
 
 use crate::memory::MemoryPressure;
 
@@ -21,24 +21,9 @@ pub(crate) fn android_trim_level(level: i32, sdk: i32) -> Option<MemoryPressure>
     }
 }
 
-/// OpenHarmony's `onMemoryLevel` levels. 0–2 describe free memory on the
-/// whole device and 3–6 (API 24) the app's place in the background list, so
-/// they don't compare as numbers.
-#[cfg(any(test, target_env = "ohos"))]
-pub(crate) fn ohos_memory_level(level: i32) -> Option<MemoryPressure> {
-    match level {
-        // LOW, UI_HIDDEN, BACKGROUND_MODERATE
-        1 | 3 | 4 => Some(MemoryPressure::Moderate),
-        // CRITICAL, BACKGROUND_LOW, BACKGROUND_CRITICAL
-        2 | 5 | 6 => Some(MemoryPressure::Critical),
-        // MODERATE leaves the device plenty, like Android's RUNNING_MODERATE.
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{MemoryPressure, android_trim_level, ohos_memory_level};
+    use super::{MemoryPressure, android_trim_level};
 
     #[test]
     fn android_levels_follow_the_running_release() {
@@ -52,17 +37,5 @@ mod tests {
         assert_eq!(android_trim_level(40, 33), Some(MemoryPressure::Moderate));
         assert_eq!(android_trim_level(60, 33), Some(MemoryPressure::Moderate));
         assert_eq!(android_trim_level(80, 26), Some(MemoryPressure::Critical));
-    }
-
-    #[test]
-    fn openharmony_levels_map_one_by_one() {
-        assert_eq!(ohos_memory_level(0), None);
-        assert_eq!(ohos_memory_level(1), Some(MemoryPressure::Moderate));
-        assert_eq!(ohos_memory_level(2), Some(MemoryPressure::Critical));
-        assert_eq!(ohos_memory_level(3), Some(MemoryPressure::Moderate));
-        assert_eq!(ohos_memory_level(4), Some(MemoryPressure::Moderate));
-        assert_eq!(ohos_memory_level(5), Some(MemoryPressure::Critical));
-        assert_eq!(ohos_memory_level(6), Some(MemoryPressure::Critical));
-        assert_eq!(ohos_memory_level(7), None);
     }
 }

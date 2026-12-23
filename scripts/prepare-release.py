@@ -43,10 +43,6 @@ def prepare(source: Path, destination: Path, version: str, repository: str, date
         ("flectar-mail-windows-x64", "flectar-mail-windows-x64-setup.exe", f"flectar-mail-{version}-windows-x64-setup.exe"),
         ("flectar-mail-windows-arm64", "flectar-mail-windows-arm64.zip", f"flectar-mail-{version}-windows-arm64.zip"),
         ("flectar-mail-windows-arm64", "flectar-mail-windows-arm64-setup.exe", f"flectar-mail-{version}-windows-arm64-setup.exe"),
-        ("flectar-mail-macos-arm64", "flectar-mail-macos-arm64.zip", f"flectar-mail-{version}-macos-arm64.zip"),
-        ("flectar-mail-macos-arm64", "flectar-mail-macos-arm64.dmg", f"flectar-mail-{version}-macos-arm64.dmg"),
-        ("flectar-mail-macos-x64", "flectar-mail-macos-x64.zip", f"flectar-mail-{version}-macos-x64.zip"),
-        ("flectar-mail-macos-x64", "flectar-mail-macos-x64.dmg", f"flectar-mail-{version}-macos-x64.dmg"),
         ("flectar-mail-ios-arm64", "flectar-mail-ios-arm64.ipa", ios_release.ipa_name(version)),
         ("flectar-mail-android-signed-arm64", "flectar-mail.apk", f"flectar-mail-{version}-android-arm64.apk"),
     )
@@ -84,8 +80,8 @@ def release_notes(version: str) -> str:
         "identity; desktop keys alone do not enable it.\n"
     )
     return (
-        "Desktop builds for Linux and Windows on x64 and arm64, and macOS Apple "
-        "silicon and Intel. Linux testers can choose AppImage, Debian, RPM, or "
+        "Desktop builds for Linux and Windows on x64 and arm64. "
+        "Linux testers can choose AppImage, Debian, RPM, or "
         "Flatpak on either architecture.\n\n"
         "The Debian packages need Debian 12 or later, or Ubuntu 22.04 or later. "
         f"Install one with `sudo apt install ./flectar-mail-{version}-linux-x64.deb` "
@@ -102,9 +98,8 @@ def release_notes(version: str) -> str:
         "Gmail and Outlook sign-in require a bundled OAuth registration or your own "
         "keys in **Sign-in settings** on the welcome screen. IMAP/SMTP and JMAP "
         "do not require Google or Microsoft app keys. Provider policies still apply.\n\n"
-        "Windows downloads are unsigned. macOS downloads are ad-hoc signed, "
-        "not Developer ID signed or notarized; OS security prompts are expected. "
-        "macOS requires version 14 or later. Updates are installed manually.\n\n"
+        "Windows downloads are unsigned; OS security prompts are expected. "
+        "Updates are installed manually.\n\n"
         "Download the installer for your platform, or use a ZIP for manual "
         "installation. The preview Flatpak is a sideloaded bundle and does not "
         "receive Flathub updates yet; close-to-tray is disabled in that package. "

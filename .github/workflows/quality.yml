@@ -97,10 +97,6 @@ jobs:
         run: python3 scripts/verify-slint-core.py
       - name: Verify the fontique slant fix
         run: python3 scripts/verify-fontique.py
-      - name: Verify the Vello bitmap strike fix
-        run: python3 scripts/verify-vello.py
-      - name: Verify the winit accent menu fix
-        run: python3 scripts/verify-winit.py
       - name: Verify the jmap-client patches
         run: python3 scripts/verify-jmap-client.py
       - name: Verify and test the smithay-clipboard file drop patch
@@ -218,7 +214,7 @@ jobs:
       - name: Lint the capability-minimal application
         run: cargo clippy -p flectar-mail --no-default-features --locked -- -D warnings
       - name: Lint the Flatpak application profile
-        run: cargo clippy -p flectar-mail --no-default-features --features remote-content,gpu-renderer,flatpak --locked -- -D warnings
+        run: cargo clippy -p flectar-mail --no-default-features --features remote-content,flatpak --locked -- -D warnings
       - name: Lint the CPU-only renderer build
         run: cargo clippy -p flectar-mail --no-default-features --features remote-content --locked -- -D warnings
 
@@ -226,7 +222,7 @@ jobs:
     if: github.event_name != 'schedule'
     # Shared code compiles differently per target. Lint every supported
     # platform so a change cannot silently break a build nobody ran locally.
-    # The Apple targets have a job of their own below.
+    # iOS has a job of its own below.
     name: Lint ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -285,8 +281,8 @@ jobs:
 
   apple-changes:
     if: github.event_name != 'schedule'
-    # GitHub's macOS machines are scarce, so a pull request lints the Apple
-    # targets only when it changes Apple code or the build. Main, release tags
+    # GitHub's macOS machines are scarce, so a pull request lints the iOS
+    # target only when it changes Apple code or the build. Main, release tags
     # and dispatched runs lint them every time.
     name: Choose the Apple lints
     runs-on: ubuntu-24.04
@@ -308,25 +304,23 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
-          # The Apple hosts, the macOS sandbox, modules named for an Apple
-          # system, and anything that changes how every target builds. The
-          # Android, OpenHarmony and Windows hosts are workspaces of their own.
-          apple='^(platform/(ios|macos)/|crates/macos-sandbox/|src/platform/mod\.rs$)|(^|/)(macos|ios|apple)([_.][^/]*)?(/|$)|(^|/)coretext\.rs$'
+          # The iOS host, modules named for an Apple system, and anything that
+          # changes how every target builds. The Android and Windows hosts are
+          # workspaces of their own.
+          apple='^(platform/ios/|src/platform/mod\.rs$)|(^|/)(ios|apple)([_.][^/]*)?(/|$)|(^|/)coretext\.rs$'
           build='^(\.cargo/|rust-toolchain(\.toml)?$|clippy\.toml$|\.github/workflows/quality\.yml$)|(^|/)(Cargo\.toml|Cargo\.lock|build\.rs)$'
           if grep -E "$apple" <<<"$changed" ||
-            grep -v -E '^platform/(android|ohos|windows)/' <<<"$changed" | grep -E "$build"; then
+            grep -v -E '^platform/(android|windows)/' <<<"$changed" | grep -E "$build"; then
             echo "lint=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No Apple code or build change, so the macOS and iOS lints run after the merge."
+            echo "No Apple code or build change, so the iOS lint runs after the merge."
             echo "lint=false" >> "$GITHUB_OUTPUT"
           fi
 
   apple:
     needs: apple-changes
     if: needs.apple-changes.outputs.lint == 'true'
-    # Both Apple targets in one job, since every job waits for a macOS machine
-    # of its own.
-    name: Lint macOS and iOS
+    name: Lint iOS
     runs-on: macos-15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -340,15 +334,8 @@ jobs:
         with:
           key: quality-apple
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Lint macOS without warnings
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      # The sandbox is a crate of its own, so this doesn't build the app's tests.
-      - name: Test macOS PDF worker isolation
-        run: cargo test -p flectar-macos-sandbox --locked
       - name: Lint iOS without warnings
         id: ios
-        # Report the iOS lint as well when the macOS one fails.
-        if: success() || failure()
         env:
           # The app's deployment target (platform/ios/project.yml).
           IPHONEOS_DEPLOYMENT_TARGET: "17.0"
@@ -448,11 +435,6 @@ jobs:
         # waivers. Deny every other warning and all known vulnerabilities.
         run: |
           lockfiles="Cargo.lock platform/android/Cargo.lock"
-          # Tier 3 ports are audited daily and when their own workflow runs,
-          # not on pull requests (platform/README.md).
-          case "$GITHUB_EVENT_NAME" in
-            schedule | workflow_dispatch) lockfiles="$lockfiles platform/ohos/Cargo.lock" ;;
-          esac
           for lockfile in $lockfiles; do
             cargo audit --file "$lockfile" --deny warnings \
               --ignore RUSTSEC-2025-0141 \

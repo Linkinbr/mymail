@@ -3,8 +3,8 @@
 //! conversation window opens at the size the last one of its kind had. Each
 //! device keeps its own, in `windows.json` beside the saved tabs.
 //!
-//! Windows and macOS give the main window its place back once it is still on
-//! a screen, as Microsoft's and Apple's guidance for restoring windows has it.
+//! Windows gives the main window its place back once it is still on a
+//! screen, as Microsoft's guidance for restoring windows has it.
 //! Linux leaves the place to the window manager: Wayland doesn't let an
 //! application place its windows, and GNOME's guidance is to leave it to the
 //! window manager on X11 as well. The system places composer and
@@ -47,7 +47,7 @@ struct Place {
     width: f32,
     height: f32,
     /// Where the top left corner of its frame is, as the platform's window
-    /// positions go: physical pixels on Windows, points on macOS. None where
+    /// positions go: physical pixels on Windows. None where
     /// the platform places the window.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     position: Option<[i32; 2]>,
@@ -362,15 +362,7 @@ fn position(window: &slint::Window) -> Option<[i32; 2]> {
     Some([position.x, position.y])
 }
 
-/// Points, which winit places windows in on macOS whatever the scale of the
-/// screen they are on.
-#[cfg(target_os = "macos")]
-fn position(window: &slint::Window) -> Option<[i32; 2]> {
-    let position = window.position().to_logical(window.scale_factor());
-    Some([position.x.round() as i32, position.y.round() as i32])
-}
-
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(target_os = "windows"))]
 fn position(_window: &slint::Window) -> Option<[i32; 2]> {
     None
 }
@@ -380,18 +372,13 @@ fn set_position(window: &slint::Window, x: i32, y: i32) {
     window.set_position(slint::PhysicalPosition::new(x, y));
 }
 
-#[cfg(target_os = "macos")]
-fn set_position(window: &slint::Window, x: i32, y: i32) {
-    window.set_position(slint::LogicalPosition::new(x as f32, y as f32));
-}
-
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(target_os = "windows"))]
 fn set_position(_window: &slint::Window, _x: i32, _y: i32) {}
 
 /// How much of the top of a window must be on a screen to grab it there.
-#[cfg(any(target_os = "windows", target_os = "macos"))]
+#[cfg(target_os = "windows")]
 const GRAB_WIDTH: i32 = 160;
-#[cfg(any(target_os = "windows", target_os = "macos"))]
+#[cfg(target_os = "windows")]
 const GRAB_HEIGHT: i32 = 32;
 
 /// Whether the top of a window at `x`, `y` is on one of the screens, which
@@ -410,33 +397,7 @@ fn on_a_screen(x: i32, y: i32) -> bool {
     !unsafe { MonitorFromRect(&top, MONITOR_DEFAULTTONULL) }.is_null()
 }
 
-/// winit counts macOS window positions from the top left of the main
-/// display, while AppKit counts screen frames from its bottom left.
-#[cfg(target_os = "macos")]
-fn on_a_screen(x: i32, y: i32) -> bool {
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::NSScreen;
-    let Some(mtm) = MainThreadMarker::new() else {
-        return false;
-    };
-    let screens = NSScreen::screens(mtm);
-    // The first screen is the main display, the one with the menu bar.
-    if screens.count() == 0 {
-        return false;
-    }
-    let main_height = screens.objectAtIndex(0).frame().size.height;
-    let (left, top) = (f64::from(x), f64::from(y));
-    let (right, bottom) = (left + f64::from(GRAB_WIDTH), top + f64::from(GRAB_HEIGHT));
-    (0..screens.count()).any(|index| {
-        let frame = screens.objectAtIndex(index).visibleFrame();
-        let screen_top = main_height - (frame.origin.y + frame.size.height);
-        let screen_bottom = screen_top + frame.size.height;
-        let screen_right = frame.origin.x + frame.size.width;
-        left < screen_right && right > frame.origin.x && top < screen_bottom && bottom > screen_top
-    })
-}
-
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(target_os = "windows"))]
 fn on_a_screen(_x: i32, _y: i32) -> bool {
     false
 }
