@@ -15,7 +15,7 @@ use slint::platform::{
     Platform, WindowAdapter,
     software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
 };
-use slint::{ComponentHandle, Model, ModelRc, Rgb8Pixel, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, Rgb8Pixel, SharedString, VecModel};
 use std::{cell::Cell, ops::ControlFlow, rc::Rc};
 
 struct Headless(Rc<MinimalSoftwareWindow>);
