@@ -993,8 +993,9 @@ the manifest on Windows. The processes the app starts itself as, the PDF worker
 and the agents' bridge, run from the program and never load the library.
 
 `scripts/build-windows-exe.sh`, which builds the installer of this copy
-(`scripts/build-windows-installer.sh`), leaves the library out, so that program
-has Flectar Mail's own look alone.
+(`scripts/build-windows-installer.sh`), builds the library as the release
+workflow does. `FLECTAR_SKIP_LOOK=1` leaves it out, and that program then has
+Flectar Mail's own look alone.
 
 An iOS app carries code beside its program only as a framework, so there the
 library is `FlectarMailLook.framework`. `scripts/build-ios-look.sh` builds it

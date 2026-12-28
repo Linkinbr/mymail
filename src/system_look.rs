@@ -379,7 +379,7 @@ pub unsafe extern "C" fn flectar_mail_look_main(version: *const std::ffi::c_char
     }
     OTHER_LOOK_PACKAGED.store(true, std::sync::atomic::Ordering::Relaxed);
     // Nothing may unwind into the program, which is other code.
-    let run = || crate::run_desktop(crate::platform::launch_context()?);
+    let run = || crate::run(crate::platform::launch_context()?);
     match std::panic::catch_unwind(run) {
         Ok(Ok(())) => 0,
         Ok(Err(error)) => {
