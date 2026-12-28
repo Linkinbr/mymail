@@ -167,7 +167,7 @@ fn check_attachment(message: &MessageDetail, attachment_id: i64) -> Result<(), F
                 .to_owned(),
         ));
     }
-    // The files of a draft have ids of a different kind.
+    // #604 left the files of drafts out of scope.
     if message.is_draft {
         return Err(Failure::Failed(
             "This message is a draft. Agents can save only the attachments of other messages."
@@ -407,9 +407,8 @@ fn share_hint(flatpak_id: Option<&str>, kind: ErrorKind, folder: &Path) -> Strin
 }
 
 /// The name of the new file for the name that the agent typed, and what
-/// changed in it, as sentences for the answer. The rules are those for the
-/// files that the user saves: see `documents::safe_name`. The characters that
-/// change the direction of text go, so that a name such as
+/// changed in it, as sentences for the answer. The characters that change the
+/// direction of text go, so that a name such as
 /// `invoice\u{202E}fdp.exe` doesn't read as a PDF. On Windows, a shell file,
 /// such as a `.lnk` or a `.library-ms`, gets `.download` added: see
 /// `without_shell_type`. So does a program, unlike in the files that the user
@@ -624,6 +623,8 @@ mod tests {
         }
     }
 
+    // Only these hosts add autostart folders in `program_folders`.
+    #[cfg(any(linux_desktop, windows))]
     #[test]
     fn autostart_folders_are_closed() {
         let root = tempfile::tempdir().unwrap();

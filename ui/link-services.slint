@@ -3,7 +3,7 @@ import { Button } from "components/button.slint";
 import { OAuthBrowserHelp } from "components/oauth-browser-help.slint";
 import { SettingsSelectRow } from "components/settings-components.slint";
 import { TypeScale } from "typography.slint";
-import { LayoutMetrics } from "design-system.slint";
+import { AppTheme, LayoutMetrics, SettingsMetrics } from "design-system.slint";
 
 // A Gmail or Microsoft account's storage, which files go by link from once it's turned on: its
 // name, and the account's address.
@@ -126,12 +126,12 @@ export component LargeFilesCard inherits Rectangle {
 
         if LinkServices.error != "" : Text {
             text: LinkServices.error;
-            color: #d04a43;
+            color: AppTheme.destructive-text;
             font-size: TypeScale.caption;
             wrap: word-wrap;
         }
 
-        Rectangle { height: 1px; background: root.border-subtle; }
+        Rectangle { height: SettingsMetrics.row-line-width; background: root.border-subtle; }
         SettingsSelectRow {
             compact: root.compact;
             title: @tr("Links work for");

@@ -22,6 +22,7 @@ async fn page(
                 view: View::Inbox,
                 tab: None,
                 account_id,
+                account_ids: None,
                 folder_id: None,
                 cursor,
                 limit: 25,
@@ -40,6 +41,7 @@ async fn count(db: &Db, account_id: Option<i64>) -> Result<usize> {
                 view: View::Inbox,
                 tab: None,
                 account_id,
+                account_ids: None,
                 folder_id: None,
                 cursor: None,
                 limit: 25,
@@ -61,7 +63,13 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .ok_or("pass the directory containing flectar-mail.db")?;
     let temp = tempfile::tempdir()?;
     let path = temp.path().join("flectar-mail.db");
-    std::fs::copy(Path::new(&source).join("flectar-mail.db"), &path)?;
+    let source = Path::new(&source);
+    std::fs::copy(source.join("flectar-mail.db"), &path)?;
+    // The last changes can still be in the store's log.
+    let log = source.join("flectar-mail.db-wal");
+    if log.exists() {
+        std::fs::copy(log, temp.path().join("flectar-mail.db-wal"))?;
+    }
     let db = Db::open(&path)?;
     let (original_count, newest_date) = db
         .read(|conn| {
@@ -117,6 +125,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     view: View::Inbox,
                     tab: None,
                     account_id: Some(1),
+                    account_ids: None,
                     folder_id: None,
                     cursor: Some(deep_cursor),
                     limit: 25,

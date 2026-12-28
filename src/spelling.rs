@@ -225,7 +225,7 @@ fn has_dictionaries() -> bool {
     false
 }
 
-/// iOS always has languages to check; elsewhere the host says.
+/// iOS always has languages to check. Elsewhere the host says.
 #[cfg(mobile)]
 fn has_dictionaries() -> bool {
     CHECKS_SPELLING

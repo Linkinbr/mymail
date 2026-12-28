@@ -20,7 +20,10 @@ const ATTEMPT_DELAY: Duration = Duration::from_millis(250);
 /// route, delays the connection by a quarter of a second instead of holding
 /// it until the system gives up on that address.
 pub async fn connect_tcp(host: &str, port: u16) -> io::Result<TcpStream> {
-    let addresses = interleave(tokio::net::lookup_host((host, port)).await?.collect());
+    let addresses = match super::tls::stand_in(host) {
+        Some(address) => vec![address],
+        None => interleave(tokio::net::lookup_host((host, port)).await?.collect()),
+    };
     let stream = race(addresses, connect_address).await?;
     stream.set_nodelay(true).ok();
     Ok(stream)

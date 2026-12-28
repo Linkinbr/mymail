@@ -71,6 +71,7 @@ impl SyncController {
         ui.on_set_sync_sign_ins(move |on| sign_ins.set_sync_sign_ins(on));
         ui.on_sync_now(move || {
             if let Some(core) = actions.core() {
+                core.ask_for_credentials_again();
                 core.device_sync_now();
             }
         });

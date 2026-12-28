@@ -113,12 +113,28 @@ pub fn configure_launcher_icon(switch: impl Fn(&str) + Send + Sync + 'static) {
 }
 
 /// Android apps may switch their launcher icon, so Settings offers the choice.
-pub(crate) const SWITCHES_APP_ICON: bool = true;
+pub(crate) fn switches_app_icon() -> bool {
+    true
+}
 
 pub(crate) fn show_app_icon(icon: AppIcon) {
     if let Some(switch) = LAUNCHER_ICON.get() {
         switch(icon.as_str());
     }
+}
+
+/// Only the iOS app brings a Chinese font.
+pub(crate) fn bundled_chinese_font() -> Option<PathBuf> {
+    None
+}
+
+pub(crate) fn composer_fonts() -> Option<&'static super::ComposerFonts> {
+    Some(&super::android_fonts::COMPOSER_FONTS)
+}
+
+/// The composer reads Android's fonts only to fall back to them.
+pub(crate) fn lists_installed_fonts() -> bool {
+    false
 }
 
 static APP_SIGNING: OnceLock<super::AppSigning> = OnceLock::new();
@@ -172,6 +188,8 @@ pub fn set_app_active(active: bool) {
         crate::motion::system_changed();
         crate::notifications::app_became_active();
         let _ = slint::invoke_from_event_loop(crate::notifications::ui::came_to_front);
+    } else {
+        crate::notifications::app_left_the_front();
     }
 }
 
@@ -213,6 +231,75 @@ pub(crate) fn reduce_motion() -> bool {
 /// Android announces no change of the setting, so the app reads it again
 /// whenever it comes back to the front (`set_app_active`).
 pub(crate) fn watch_reduce_motion() {}
+
+/// Slint gives the icons in the system's bars a color that shows on the window.
+pub(crate) fn appearance_changed(_app: &crate::AppWindow) {}
+
+type SystemSwipes = Box<dyn Fn(f32) -> bool + Send + Sync>;
+
+static SYSTEM_SWIPES: OnceLock<SystemSwipes> = OnceLock::new();
+
+/// Supply the bridge to FlectarActivity.takesSwipeFrom, once.
+pub fn configure_system_swipes(takes: impl Fn(f32) -> bool + Send + Sync + 'static) {
+    let _ = SYSTEM_SWIPES.set(Box::new(takes));
+}
+
+type NavigationButtons = Box<dyn Fn() -> bool + Send + Sync>;
+
+static NAVIGATION_BUTTONS: OnceLock<NavigationButtons> = OnceLock::new();
+
+/// Supply the bridge to FlectarActivity.navigationHasButtons, once.
+pub fn configure_navigation_buttons(shown: impl Fn() -> bool + Send + Sync + 'static) {
+    let _ = NAVIGATION_BUTTONS.set(Box::new(shown));
+}
+
+/// Android has a Back of its own, which takes the swipes from its edges. The
+/// app can have seen all of a quick one by then, so the rows ask whose it is.
+pub(crate) fn watch_edge_swipes(app: &crate::AppWindow) {
+    use slint::ComponentHandle as _;
+
+    let window = app.as_weak();
+    app.global::<crate::SwipeSettings>()
+        .on_starts_system_gesture(move |x| {
+            let (Some(takes), Some(app)) = (SYSTEM_SWIPES.get(), window.upgrade()) else {
+                return false;
+            };
+            takes(x * app.window().scale_factor())
+        });
+    // Its Back can be a button too, in the bar at the end of the screen. The
+    // window asks as that bar changes its height, which it does from buttons
+    // to gestures as well.
+    app.global::<crate::WindowChrome>()
+        .on_end_has_buttons(|| NAVIGATION_BUTTONS.get().is_some_and(|shown| shown()));
+}
+
+/// The schemes Android makes from the wallpaper, a light one and a dark one.
+#[cfg(wallpaper_colors)]
+type WallpaperSchemes = [[u32; crate::look::material::ROLES]; 2];
+
+#[cfg(wallpaper_colors)]
+static WALLPAPER_SCHEMES: std::sync::Mutex<Option<WallpaperSchemes>> = std::sync::Mutex::new(None);
+
+/// Supply `WallpaperColors.roles` as the activity starts, for the window it
+/// opens. Android before version 12 has none.
+#[cfg(wallpaper_colors)]
+pub fn set_wallpaper_colors(roles: &[i32]) {
+    let schemes = match roles.as_chunks::<{ crate::look::material::ROLES }>() {
+        ([light, dark], []) => Some([light, dark].map(|roles| roles.map(i32::cast_unsigned))),
+        _ => None,
+    };
+    *WALLPAPER_SCHEMES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = schemes;
+}
+
+/// The schemes the window that opens now draws with, where Android has them.
+#[cfg(wallpaper_colors)]
+pub(crate) fn wallpaper_schemes() -> Option<WallpaperSchemes> {
+    *WALLPAPER_SCHEMES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// What the host reports and opens about the app's work in the background.
 pub struct BackgroundBridge {

@@ -34,6 +34,7 @@ use crate::accounts::credentials::{self, Slot};
 use crate::error::{CoreError, Result};
 use crate::events::CoreEvent;
 use crate::models::now_ms;
+use crate::waiting::large_step;
 use collections::{FollowUp, Names};
 use exchange::Outcome;
 use google::{Endpoints, Google, SignIn};
@@ -275,7 +276,7 @@ impl Core {
             () = self.sync_service().ui_ready.notified() => {}
             () = tokio::time::sleep(Duration::from_secs(60)) => {}
         }
-        self.try_resume_device_sync().await;
+        large_step(self.try_resume_device_sync()).await;
         let mut last_pull = None;
         // Runs that failed in a row, and when to try again: a change here,
         // or Sync now, tries at once.
@@ -288,7 +289,7 @@ impl Core {
             };
             if self.sync_service().link().is_none() {
                 if self.sync_service().resume_pending.load(Ordering::Relaxed) {
-                    self.try_resume_device_sync().await;
+                    large_step(self.try_resume_device_sync()).await;
                 }
                 continue;
             }
@@ -297,7 +298,7 @@ impl Core {
             }
             let pull = woken
                 || last_pull.is_none_or(|at: tokio::time::Instant| at.elapsed() >= PULL_INTERVAL);
-            match self.run_device_sync(pull).await {
+            match large_step(self.run_device_sync(pull)).await {
                 Ok(true) => last_pull = Some(tokio::time::Instant::now()),
                 Ok(false) => {}
                 Err(error) => tracing::info!(%error, "a sync run failed"),
@@ -464,7 +465,7 @@ impl Core {
                     }
                     let mirror = store::load_mirror(conn)?;
                     let local = collections::snapshot(conn, &names, &mirror, device)?;
-                    Ok(!store::untracked(conn, &local)? && store::outbox_is_empty(conn)?)
+                    Ok(!store::untracked(conn, &local, &mirror)? && store::outbox_is_empty(conn)?)
                 })
                 .await?;
             if idle {
@@ -988,6 +989,7 @@ impl Core {
     /// Delete the sync data from Drive, for every device. Each keeps its own
     /// data and stops syncing.
     pub async fn device_sync_delete_everywhere(&self) -> Result<()> {
+        self.credentials.ask_again();
         let link = self.sync_service().require_link()?;
         let _run = self.sync_service().run_lock.lock().await;
         let token = link.google.token(&self.oauth_redirects).await?;

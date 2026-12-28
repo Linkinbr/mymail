@@ -6,7 +6,7 @@
 //! `super::sync`.
 
 use super::discovery::{DiscoveredAddressBook, Discovery};
-use super::http::{DavAuth, DavResponse, HttpTransport, Transport};
+use super::http::{DavResponse, HttpTransport, Transport};
 use super::xml;
 use crate::error::{CoreError, Result};
 
@@ -79,11 +79,10 @@ pub async fn discover(t: &dyn Transport, base_url: &str) -> Result<Discovery> {
     })
 }
 
-/// Requests to Google's origin, normally with the account's access token.
-pub fn transport(auth: DavAuth, base_url: &str) -> Result<GoogleTransport> {
-    Ok(GoogleTransport {
-        inner: HttpTransport::new(auth, base_url)?,
-    })
+/// Requests to Google's origin through `inner`, normally with the account's
+/// access token.
+pub fn transport(inner: HttpTransport) -> GoogleTransport {
+    GoogleTransport { inner }
 }
 
 pub struct GoogleTransport {
@@ -92,6 +91,10 @@ pub struct GoogleTransport {
 
 #[async_trait::async_trait]
 impl Transport for GoogleTransport {
+    fn follow_home_set(&self, home_set_url: &str) -> Result<()> {
+        self.inner.follow_home_set(home_set_url)
+    }
+
     async fn request(
         &self,
         method: &str,

@@ -1,11 +1,21 @@
 //! iOS integration. The Objective-C bridges in platform/ios are compiled by
 //! build.rs; this module owns their Rust side.
 mod documents;
+mod edge_swipe;
+mod fonts;
 mod oauth;
 mod security;
 mod spelling;
+mod window;
 
+#[cfg(uikit_look)]
+pub(crate) use edge_swipe::system_menu_closes;
+pub(crate) use edge_swipe::watch_edge_swipes;
+pub(crate) use fonts::bundled_chinese_font;
 pub(crate) use spelling::spell_checker;
+pub(crate) use window::appearance_changed;
+#[cfg(uikit_look)]
+pub(crate) use window::ui_view;
 
 use flectar_mail_core::models::AppIcon;
 use std::{
@@ -23,6 +33,7 @@ unsafe extern "C" {
     fn flectar_register_background_checks();
     fn flectar_check_finished(context: *mut c_void, checked: bool);
     fn flectar_app_is_active() -> bool;
+    fn flectar_app_in_background() -> bool;
     fn flectar_background_refresh_state() -> std::ffi::c_int;
     fn flectar_open_notification_settings();
     fn flectar_open_app_settings();
@@ -47,6 +58,9 @@ extern "C" fn flectar_suspend_pdf_preview() {
 /// app moved to the background.
 #[unsafe(no_mangle)]
 extern "C" fn flectar_memory_pressure(critical: bool) {
+    if !critical {
+        crate::notifications::app_left_the_front();
+    }
     crate::memory::memory_pressure(if critical {
         crate::memory::MemoryPressure::Critical
     } else {
@@ -146,6 +160,13 @@ pub(crate) fn app_is_active() -> bool {
     unsafe { flectar_app_is_active() }
 }
 
+/// Whether the app runs in the background, as when iOS started all of it
+/// for a check for mail. Main thread only.
+pub(crate) fn in_background() -> bool {
+    // SAFETY: called on the main thread, as the Objective-C side requires.
+    unsafe { flectar_app_in_background() }
+}
+
 /// Whether iOS checks for new mail in the background now.
 pub(crate) fn background_refresh() -> super::BackgroundRefresh {
     // SAFETY: called on the main thread, as the Objective-C side requires.
@@ -188,13 +209,25 @@ pub(crate) fn open_app_settings() {
     unsafe { flectar_open_app_settings() }
 }
 
-/// Build the platform context for the process launcher in src/desktop.rs.
-pub fn launch_context() -> Result<crate::PlatformContext, flectar_mail_core::error::CoreError> {
+/// The app's folders in its sandbox. Nothing is created or started here:
+/// the launcher reads the look to start in from the data folder before the
+/// app starts (src/system_look.rs).
+pub(crate) fn sandbox_paths()
+-> Result<flectar_mail_core::config::Paths, flectar_mail_core::error::CoreError> {
     let root = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| {
         flectar_mail_core::error::CoreError::Other(
             "iOS did not supply the application sandbox.".into(),
         )
     })?;
+    Ok(flectar_mail_core::config::Paths::new(
+        root.join("Library/Application Support/Flectar"),
+        root.join("Library/Caches/Flectar"),
+    ))
+}
+
+/// Build the platform context for the process launcher in src/desktop.rs.
+pub fn launch_context() -> Result<crate::PlatformContext, flectar_mail_core::error::CoreError> {
+    let paths = sandbox_paths()?;
     let sign_in = oauth::broker();
     let authorize = sign_in.clone();
     // SAFETY: on the main thread before the app finishes launching, where iOS
@@ -212,10 +245,7 @@ pub fn launch_context() -> Result<crate::PlatformContext, flectar_mail_core::err
         app_language: crate::AppLanguage::default(),
         // The app's own, through crate::platform::spell_checker.
         spelling: None,
-        paths: flectar_mail_core::config::Paths::new(
-            root.join("Library/Application Support/Flectar"),
-            root.join("Library/Caches/Flectar"),
-        ),
+        paths,
         documents: Arc::new(documents::IosDocuments),
         credentials: Arc::new(super::keychain::KeychainCredentialStore::new(
             security::SecurityKeychain,
@@ -255,7 +285,9 @@ pub(crate) fn install_preview_lifecycle() {
 }
 
 /// iOS apps may switch to alternate icons, so Settings offers the choice.
-pub(crate) const SWITCHES_APP_ICON: bool = true;
+pub(crate) fn switches_app_icon() -> bool {
+    true
+}
 
 /// Show the alternate icon set declared in project.yml, or the primary icon.
 pub(crate) fn show_app_icon(icon: AppIcon) {
@@ -270,6 +302,15 @@ pub(crate) fn show_app_icon(icon: AppIcon) {
     // SAFETY: AppIcon.m copies the NUL-terminated name, or takes NULL for the
     // primary icon, before returning.
     unsafe { flectar_set_app_icon(name.map_or(std::ptr::null(), CStr::as_ptr)) }
+}
+
+pub(crate) fn composer_fonts() -> Option<&'static super::ComposerFonts> {
+    Some(&fonts::COMPOSER_FONTS)
+}
+
+/// The composer reads a few of iOS's fonts, only to fall back to them.
+pub(crate) fn lists_installed_fonts() -> bool {
+    false
 }
 
 /// Google sign-in here names its OAuth client by client ID, whatever key

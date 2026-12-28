@@ -26,7 +26,7 @@
     <a href="https://discord.gg/Jk5TUhwdUx"><img src="https://img.shields.io/badge/chat-Discord-5865f2?style=flat&logo=discord&labelColor=white" alt="Чат в Discord"></a>
   </p>
   <p>
-    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Язык: Rust 1.95+"></a>
+    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.97%2B-dea584?style=flat" alt="Язык: Rust 1.97+"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Платформы: Windows, Linux, Android, iOS">
   </p>
 </div>
@@ -39,12 +39,105 @@
 
 Flectar Mail — лёгкое нативное приложение для почты, календарей и контактов. Оно мгновенно запускается, быстро реагирует на действия и использует лишь небольшую часть памяти, необходимой обычному почтовому клиенту на веб-технологиях.
 
+## 🎨 Стили
+
+У Flectar Mail есть собственный стиль, тот, что на изображении выше и на остальных изображениях этой страницы. В Omarchy приложение может следовать теме системы, это включается в пункте **Стиль** в [настройках оформления](../features.md#appearance). Начиная с версии 0.1.0-beta.2 загрузки для Windows, macOS, iOS и Android содержат и стиль своей системы, в дизайне Windows 11, систем Apple или Android, каждый раз со шрифтом, значками и окном этой системы. Он тоже выбирается в пункте **Стиль**, а собственный стиль Flectar Mail остаётся стилем по умолчанию. В сборке из исходного кода один стиль, его задаёт [параметр сборки](../design-system.md#looks).
+
+<table>
+  <thead>
+    <tr>
+      <th width="50%">Стиль Windows</th>
+      <th width="50%">Стиль Material</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/windows-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/windows-light.png">
+          <img src="../../resources/screenshots/looks/windows-light.png" alt="Flectar Mail в стиле Windows, на материале Mica из Windows 11" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/material-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/material-light.png">
+          <img src="../../resources/screenshots/looks/material-light.png" alt="Flectar Mail в стиле Material" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th width="50%">Стиль Apple</th>
+      <th width="50%">Omarchy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/apple-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/apple-light.png">
+          <img src="../../resources/screenshots/looks/apple-light.png" alt="Flectar Mail в стиле Apple в macOS" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/omarchy-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/omarchy-light.png">
+          <img src="../../resources/screenshots/looks/omarchy-light.png" alt="Flectar Mail в цветах темы Omarchy" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th width="33.33%">Собственный стиль Flectar Mail, на телефоне</th>
+      <th width="33.33%">Стиль Material, на телефоне</th>
+      <th width="33.33%">Стиль Apple, на телефоне</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/mobile-light.png">
+          <img src="../../resources/screenshots/mobile-light.png" alt="Flectar Mail на телефоне в собственном стиле" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/material-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/material-mobile-light.png">
+          <img src="../../resources/screenshots/looks/material-mobile-light.png" alt="Flectar Mail на телефоне в стиле Material" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/apple-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/apple-mobile-light.png">
+          <img src="../../resources/screenshots/looks/apple-mobile-light.png" alt="Flectar Mail на телефоне в стиле Apple" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
 ## ❓ Почему Flectar Mail?
 
 | Преимущество | Подробности |
 | --- | --- |
 | **Быстро с первого клика** | Нативный интерфейс и работа прежде всего с локальными данными позволяют открыть почту, не дожидаясь запуска браузерной среды. |
-| **Около 20 МБ приватной памяти в простое** | Около 110 МБ с учётом кода и библиотек и в двенадцать раз меньше приватной памяти, чем у Thunderbird с тем же почтовым ящиком. Подробнее — в разделе [«Производительность»](#-производительность). |
+| **Около 20 МБ приватной памяти в простое** | Около 60 МБ с учётом кода и библиотек и более чем в двенадцать раз меньше приватной памяти, чем у Thunderbird с тем же почтовым ящиком. Подробнее — в разделе [«Производительность»](#-производительность). |
 | **Всё в одном месте** | Переключайтесь между почтой, календарями и контактами без необходимости объединять отдельные приложения. |
 | **Работа без интернета заложена в основу** | Почта и календарь хранятся локально, поэтому синхронизированные данные остаются доступны без подключения. |
 | **Поддержка ваших аккаунтов** | Gmail, Outlook и Microsoft 365 или службы на основе стандартов IMAP, POP3, SMTP, JMAP, CalDAV и CardDAV. |
@@ -56,17 +149,15 @@ Flectar Mail — лёгкое нативное приложение для по�
 
 ## ⚡ Производительность
 
-| В простое, один и тот же почтовый ящик | Приватная память | С учётом кода и библиотек (PSS) | Отображение писем |
-| --- | ---: | ---: | --- |
-| **Flectar Mail** | **18,2 – 18,3 МиБ** | **102,9 – 102,9 МиБ** | Blitz |
-| Geary 46 | 126,1 – 126,2 МиБ (+592%) | 309,6 – 311,4 МиБ (+202%) | WebKitGTK |
-| Evolution 3.56 | 191,0 – 192,2 МиБ (+952%) | 395,0 – 395,9 МиБ (+284%) | WebKitGTK |
-| Thunderbird 159 | 244,1 – 248,1 МиБ (+1251%) | 424,4 – 427,1 МиБ (+314%) | Gecko |
-| Betterbird 153 | 243,9 – 247,8 МиБ (+1249%) | 411,9 – 419,7 МиБ (+304%) | Gecko |
-| Mailspring 1.26 | 311,4 – 314,9 МиБ (+1619%) | 551,1 – 551,7 МиБ (+436%) | Chromium |
-| Aerion 0.3.6 | 421,9 – 437,3 МиБ (+2258%) | 660,4 – 678,0 МиБ (+550%) | WebKitGTK |
+<picture>
+  <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="../../resources/charts/performance-dark.svg">
+  <source media="(prefers-color-scheme: light) and (min-width: 768px)" srcset="../../resources/charts/performance-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../../resources/charts/performance-narrow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="../../resources/charts/performance-narrow-light.svg">
+  <img src="../../resources/charts/performance-light.svg" alt="Диаграммы приватной памяти, запуска, открытия письма и процессорного времени в простое для девяти почтовых клиентов, у Flectar Mail самые низкие значения на каждой">
+</picture>
 
-Измерения проведены в Linux через 60 секунд после запуска: один аккаунт IMAP (860 писем), открыты папка входящих и HTML-рассылка, используется рендерер CPU по умолчанию. Каждый диапазон охватывает два замера, а процент показывает, на сколько больше памяти приложение использует по сравнению с Flectar Mail, по средним значениям этих замеров. Учтены все процессы, которые запускает каждое приложение. Приватная память — это значение, которое диспетчер задач Windows показывает в столбце **Память**. В Windows с 7 реальными аккаунтами и примерно 69 000 непрочитанных писем диспетчер задач показал 37,8 МиБ при открытом окне и 4,2 МиБ после закрытия в системный трей. Подробнее о том, [как мы измеряем память и как проверить результаты самостоятельно](../performance.md).
+Диаграммы сравнивают девять почтовых клиентов на одном компьютере с Linux и с одним и тем же почтовым ящиком: приватная память, время от запуска до появления списка писем, время от щелчка до полного отображения письма и процессорное время в простое. Чем короче полоса, тем лучше, а процент показывает, на сколько больше памяти или времени нужно приложению по сравнению с Flectar Mail. Время запуска и щелчка указано как медиана нескольких попыток. На [странице о производительности](../performance.md) все значения собраны в таблицах, которые можно скопировать, и описано, как мы измеряем.
 
 ### Сравнение с другими клиентами
 
@@ -307,7 +398,7 @@ Flectar Mail находится в разработке и пока не явл�
 | 🌍 **Перевод** | Переводите приложение, улучшайте существующие переводы или проверяйте строки в [Weblate](https://translate.flectar.com/); знания программирования или опыт работы с GitHub не нужны. Переводы поступают в этот репозиторий в виде запросов на слияние, а их авторы получают указание авторства в GitHub. Переводы README хранятся здесь же; см. [руководство для переводчиков](../../CONTRIBUTING.md#translations). |
 | ♿ **Доступность** | Управление с клавиатуры, светлая и тёмная темы и гибкие варианты интерфейса; работа над доступностью продолжается. Текущие возможности, ограничения тестирования и порядок сообщения о препятствиях описаны в [ACCESSIBILITY.md](../../ACCESSIBILITY.md). |
 | 🔒 **Безопасность** | Сообщайте об уязвимостях конфиденциально, как описано в [SECURITY.md](../../SECURITY.md), и не публикуйте сведения о них в открытых обсуждениях проблем. |
-| 🌐 **Открытый код** | Flectar Mail — единое приложение с открытым кодом, без отдельной общественной редакции, распространяемое по лицензии [GNU Affero General Public License v3](../../LICENSE). Практические подробности приведены в [обзоре лицензирования](../../LICENSING.md). |
+| 🌐 **Открытый код** | Flectar Mail — единое приложение с открытым кодом, без отдельной общественной редакции, распространяемое по лицензии [GNU Affero General Public License v3](../../LICENSE) с [дополнительными разрешениями](../../LICENSING.md#additional-permissions) для App Store от Apple и Slint. Практические подробности приведены в [обзоре лицензирования](../../LICENSING.md). |
 | 🛠️ **Участие** | Как участвовать в развитии проекта, описано в [CONTRIBUTING.md](../../CONTRIBUTING.md). |
 | 💬 **Чат** | Задавайте вопросы, делитесь идеями и общайтесь с командой разработчиков и сообществом в [Discord](https://discord.gg/Jk5TUhwdUx). |
 

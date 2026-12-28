@@ -1,25 +1,23 @@
-//! Changes to an Exchange account's mail, queued here and carried out over
-//! Exchange Web Services (#809), and its sends.
-//!
-//! Exchange gives an item a new id when it moves, so a message's id here is
-//! the one the server has it under as long as each move it makes records
-//! the id that comes back. A message the server no longer has under that
-//! id was deleted or moved elsewhere, as on another device: it's forgotten
-//! here, and its folder's sync brings it back from wherever it is now.
+//! What an Exchange account's server is asked one at a time, over Microsoft
+//! Graph and Exchange Web Services (#809): the queued actions that change
+//! more or something else than a message, changes to folders, and EWS sends.
+//! What changes messages goes out many at once
+//! (`crate::queue::exchange_changes`).
 //!
 //! Nothing marked read here sends the read receipt its sender asked for:
 //! the app asks the user first, and sends its own (see
 //! [`crate::exchange::changes`]).
 
+use super::exchange::Mailbox;
 use crate::db::repo::{self, actions::PendingAction, ews::TreeFolder};
 use crate::error::{CoreError, Result};
-use crate::exchange::changes::{FolderRef, ItemUpdate, Saved};
-use crate::exchange::{BeforeSend, Client, Problem};
+use crate::exchange::changes::{CHANGED_MOST, FolderRef, Marks, Saved};
+use crate::exchange::{BeforeSend, Client};
 use crate::models::{AccountConfig, roles};
 use crate::sync::engine::SyncCtx;
 
 /// What Exchange answers for an item it doesn't have under the id given.
-const ITEM_NOT_FOUND: &str = "ErrorItemNotFound";
+pub(crate) const ITEM_NOT_FOUND: &str = "ErrorItemNotFound";
 /// What it answers for a folder it doesn't have.
 const FOLDER_NOT_FOUND: &str = "ErrorFolderNotFound";
 /// What it answers when a read receipt that was to be taken back was never
@@ -31,32 +29,18 @@ const SEND_AS_DENIED: &str = "ErrorSendAsDenied";
 /// What it answers for a folder named as another in the same folder is.
 const FOLDER_EXISTS: &str = "ErrorFolderExists";
 
-/// Messages one request marks read when a whole folder is.
-const MARK_BATCH: usize = 100;
-
 /// Carries out `action` on the account's mailbox.
 pub(crate) async fn execute(
     ctx: &SyncCtx,
     config: &AccountConfig,
-    client: &Client,
+    client: &Mailbox,
     action: &PendingAction,
 ) -> Result<()> {
     match action.kind.as_str() {
-        "mark_read" => update(ctx, client, action, ItemUpdate::Read(true)).await,
-        "mark_unread" => update(ctx, client, action, ItemUpdate::Read(false)).await,
-        "star" => update(ctx, client, action, ItemUpdate::Flagged(true)).await,
-        "unstar" => update(ctx, client, action, ItemUpdate::Flagged(false)).await,
-        "archive" | "unarchive" | "trash" | "spam" | "not_spam" | "move" => {
-            move_message(ctx, config, client, action).await
-        }
-        "delete_permanently" | "remove_transferred" => delete(ctx, client, action).await,
+        "delete_permanently" => delete_sent_draft(client, action).await,
         "empty_trash" => empty_trash(ctx, config, client, action).await,
         "mark_folder_read" => mark_folder_read(ctx, config, client, action).await,
         "read_receipt" => read_receipt(ctx, config, client, action).await,
-        // Exchange has no labels of an account's own, as Gmail and JMAP
-        // keywords are: they stay this device's, as on IMAP servers that
-        // keep no keywords. Tabs are this device's alone.
-        "add_label" | "remove_label" | "snooze" | "unsnooze" | "show_in" => Ok(()),
         other => {
             tracing::warn!("Exchange: unknown action kind {other}");
             Ok(())
@@ -68,7 +52,11 @@ pub(crate) async fn execute(
 /// has none: the message was only ever here, as a draft, or is gone. Mail
 /// this device sent whose copy in Sent Items wasn't met yet is found there
 /// by its Message-ID, and the change waits while the server files it.
-async fn server_id(ctx: &SyncCtx, client: &Client, message_id: i64) -> Result<Option<String>> {
+pub(crate) async fn server_id(
+    ctx: &SyncCtx,
+    client: &Mailbox,
+    message_id: i64,
+) -> Result<Option<String>> {
     let Some(found) = ctx
         .db
         .read(move |conn| repo::ews::server_message(conn, message_id))
@@ -82,10 +70,13 @@ async fn server_id(ctx: &SyncCtx, client: &Client, message_id: i64) -> Result<Op
     let (true, Some(rfc_id)) = (found.is_outgoing, found.message_id) else {
         return Ok(None);
     };
-    let ids = client
-        .with_message_id(FolderRef::Distinguished("sentitems"), &rfc_id)
-        .await?
-        .map_err(|problem| client.refusal(problem))?;
+    let ids = match client {
+        Mailbox::Ews(client) => client
+            .with_message_id(FolderRef::Distinguished("sentitems"), &rfc_id)
+            .await?
+            .map_err(|problem| client.refusal(problem))?,
+        Mailbox::Graph(graph) => graph.sent_ids(&rfc_id).await?,
+    };
     // Copies of one message share its Message-ID: one alone is this one.
     let mut ids = ids.into_iter();
     let id = match (ids.next(), ids.next()) {
@@ -108,128 +99,16 @@ async fn server_id(ctx: &SyncCtx, client: &Client, message_id: i64) -> Result<Op
     Ok(adopted.then_some(id))
 }
 
-/// Forgets the message `message_id`, which the server no longer has under
-/// the id it was known by.
-async fn forget(ctx: &SyncCtx, message_id: i64) -> Result<()> {
-    let removed = ctx
-        .db
-        .write(move |conn| {
-            let tx = conn.transaction()?;
-            let removed = repo::ews::forget(&tx, message_id)?;
-            for thread_id in &removed.thread_ids {
-                repo::threads::recompute(&tx, *thread_id)?;
-            }
-            tx.commit()?;
-            Ok(removed)
-        })
-        .await?;
-    crate::sync::exchange::publish(ctx, removed.thread_ids, removed.paths).await;
-    Ok(())
-}
-
-/// `Ok` once a change to the message `message_id` is moot as the server no
-/// longer has it, which forgets it here, or the error `problem` stands for.
-async fn moot_or_failed(
-    ctx: &SyncCtx,
-    client: &Client,
-    message_id: i64,
-    problem: Problem,
-) -> Result<()> {
-    if problem.code() == ITEM_NOT_FOUND {
-        tracing::info!(
-            message_id,
-            "Exchange: the message is gone from the server; forgetting it"
-        );
-        forget(ctx, message_id).await
-    } else {
-        Err(client.refusal(problem))
-    }
-}
-
-async fn update(
-    ctx: &SyncCtx,
-    client: &Client,
-    action: &PendingAction,
-    update: ItemUpdate,
-) -> Result<()> {
-    let Some(message_id) = action.message_id else {
+/// Deletes the copy in Drafts of a draft that this device sent, unless it's
+/// gone already. The message here is the sent one now.
+async fn delete_sent_draft(client: &Mailbox, action: &PendingAction) -> Result<()> {
+    let Some(id) = action.payload["ewsId"].as_str() else {
         return Ok(());
     };
-    let Some(id) = server_id(ctx, client, message_id).await? else {
-        return Ok(());
+    let client = match client {
+        Mailbox::Graph(graph) => return graph.delete_draft(id).await,
+        Mailbox::Ews(client) => client,
     };
-    match first(client.update_items(&[id], update).await?)? {
-        Ok(()) => Ok(()),
-        Err(problem) => moot_or_failed(ctx, client, message_id, problem).await,
-    }
-}
-
-async fn move_message(
-    ctx: &SyncCtx,
-    config: &AccountConfig,
-    client: &Client,
-    action: &PendingAction,
-) -> Result<()> {
-    let Some(message_id) = action.message_id else {
-        return Ok(());
-    };
-    let target = action.payload["targetFolderId"]
-        .as_i64()
-        .ok_or_else(|| CoreError::NotFound("the folder of a queued move".into()))?;
-    let account_id = config.id;
-    let target_id = ctx
-        .db
-        .read(move |conn| repo::ews::folder_ews_id(conn, account_id, target))
-        .await?
-        .ok_or_else(|| CoreError::NotFound("the folder to move the message to".into()))?;
-    let Some(id) = server_id(ctx, client, message_id).await? else {
-        return Ok(());
-    };
-    match first(
-        client
-            .move_items(std::slice::from_ref(&id), FolderRef::Id(&target_id))
-            .await?,
-    )? {
-        Ok(new_id) => {
-            let removed = ctx
-                .db
-                .write(move |conn| {
-                    let tx = conn.transaction()?;
-                    let removed =
-                        repo::ews::moved(&tx, account_id, message_id, &id, new_id.as_deref())?;
-                    for thread_id in &removed.thread_ids {
-                        repo::threads::recompute(&tx, *thread_id)?;
-                    }
-                    tx.commit()?;
-                    Ok(removed)
-                })
-                .await?;
-            crate::sync::exchange::publish(ctx, removed.thread_ids, removed.paths).await;
-            Ok(())
-        }
-        Err(problem) => moot_or_failed(ctx, client, message_id, problem).await,
-    }
-}
-
-/// Deletes a message for good: into the mailbox's Recoverable Items, where
-/// Outlook's Recover Deleted Items finds it, as Outlook deletes for good.
-async fn delete(ctx: &SyncCtx, client: &Client, action: &PendingAction) -> Result<()> {
-    let Some(message_id) = action.message_id else {
-        // A draft this device sent, whose copy in Drafts goes once it
-        // went out. The message here is the sent one now.
-        if let Some(id) = action.payload["ewsId"].as_str() {
-            delete_item(client, id).await?;
-        }
-        return Ok(());
-    };
-    if let Some(id) = server_id(ctx, client, message_id).await? {
-        delete_item(client, &id).await?;
-    }
-    crate::sync::finish_permanent_delete(ctx, Some(message_id)).await
-}
-
-/// Deletes the item `id`, unless it's gone already.
-async fn delete_item(client: &Client, id: &str) -> Result<()> {
     match first(client.delete_items(&[id.to_owned()]).await?)? {
         Ok(()) => Ok(()),
         Err(problem) if problem.code() == ITEM_NOT_FOUND => Ok(()),
@@ -240,7 +119,7 @@ async fn delete_item(client: &Client, id: &str) -> Result<()> {
 async fn empty_trash(
     ctx: &SyncCtx,
     config: &AccountConfig,
-    client: &Client,
+    client: &Mailbox,
     action: &PendingAction,
 ) -> Result<()> {
     let folder_id = action.payload["folderId"]
@@ -263,10 +142,13 @@ async fn empty_trash(
         .read(move |conn| repo::ews::folder_ews_id(conn, account_id, folder_id))
         .await?
     {
-        match client.empty_folder(FolderRef::Id(&trash)).await? {
-            Ok(()) => {}
-            Err(problem) if problem.code() == FOLDER_NOT_FOUND => {}
-            Err(problem) => return Err(client.refusal(problem)),
+        match client {
+            Mailbox::Graph(graph) => graph.empty_trash().await?,
+            Mailbox::Ews(client) => match client.empty_folder(FolderRef::Id(&trash)).await? {
+                Ok(()) => {}
+                Err(problem) if problem.code() == FOLDER_NOT_FOUND => {}
+                Err(problem) => return Err(client.refusal(problem)),
+            },
         }
     }
     crate::sync::finish_empty_trash(ctx, account_id, snapshot_ids).await
@@ -277,7 +159,7 @@ async fn empty_trash(
 async fn mark_folder_read(
     ctx: &SyncCtx,
     config: &AccountConfig,
-    client: &Client,
+    client: &Mailbox,
     action: &PendingAction,
 ) -> Result<()> {
     let Some(folder_id) = action.payload["folderId"].as_i64() else {
@@ -295,10 +177,14 @@ async fn mark_folder_read(
     else {
         return Ok(());
     };
+    let client = match client {
+        Mailbox::Graph(graph) => return graph.mark_folder_read(&folder, before).await,
+        Mailbox::Ews(client) => client,
+    };
     let mut previous = Vec::new();
     loop {
         let ids = match client
-            .unread_before(FolderRef::Id(&folder), before, MARK_BATCH)
+            .unread_before(FolderRef::Id(&folder), before, CHANGED_MOST)
             .await?
         {
             Ok(ids) => ids,
@@ -315,7 +201,8 @@ async fn mark_folder_read(
                 "the server still lists the messages it was asked to mark read".into(),
             ));
         }
-        for outcome in client.update_items(&ids, ItemUpdate::Read(true)).await? {
+        let read = ids.iter().map(|id| (id.clone(), Marks::READ));
+        for outcome in client.mark_items(&read.collect::<Vec<_>>()).await? {
             match outcome {
                 Ok(()) => {}
                 Err(problem) if problem.code() == ITEM_NOT_FOUND => {}
@@ -332,17 +219,23 @@ async fn mark_folder_read(
 async fn read_receipt(
     ctx: &SyncCtx,
     config: &AccountConfig,
-    client: &Client,
+    client: &Mailbox,
     action: &PendingAction,
 ) -> Result<()> {
     let Some(message_id) = action.message_id else {
         return Ok(());
     };
     if let Some(id) = server_id(ctx, client, message_id).await? {
-        match client.suppress_read_receipt(&id).await? {
-            Ok(()) => {}
-            Err(problem) if matches!(problem.code(), RECEIPT_NOT_PENDING | ITEM_NOT_FOUND) => {}
-            Err(problem) => return Err(client.refusal(problem)),
+        match client {
+            Mailbox::Graph(graph) => match graph.decline_receipt(&id).await {
+                Ok(()) | Err(CoreError::NotFound(_)) => {}
+                Err(error) => return Err(error),
+            },
+            Mailbox::Ews(client) => match client.suppress_read_receipt(&id).await? {
+                Ok(()) => {}
+                Err(problem) if matches!(problem.code(), RECEIPT_NOT_PENDING | ITEM_NOT_FOUND) => {}
+                Err(problem) => return Err(client.refusal(problem)),
+            },
         }
     }
     if !action.payload["send"].as_bool().unwrap_or(false) {
@@ -357,6 +250,10 @@ async fn read_receipt(
     // A receipt that may have gone isn't sent again, as over SMTP, and
     // needs no note to say so.
     let nothing = || -> crate::smtp::BeforeEnd { Box::pin(async { Ok(()) }) };
+    let client = match client {
+        Mailbox::Graph(graph) => return graph.send(&receipt.raw, &nothing).await,
+        Mailbox::Ews(client) => client,
+    };
     match client.send_read_receipt(&receipt.raw, &nothing).await? {
         Ok(()) => Ok(()),
         Err(problem) => Err(client.send_failure(problem)),
@@ -467,7 +364,10 @@ async fn create_folder_in(
     parent: Option<&str>,
     name: &str,
 ) -> Result<TreeFolder> {
-    let client = crate::sync::exchange::connect(ctx, config).await?;
+    let client = match Mailbox::open(ctx, config).await? {
+        Mailbox::Graph(graph) => return graph.create_folder(parent, name).await,
+        Mailbox::Ews(client) => client,
+    };
     let parent = match parent {
         Some(id) => FolderRef::Id(id),
         None => FolderRef::Distinguished("msgfolderroot"),
@@ -495,7 +395,10 @@ pub(crate) async fn rename_folder(
     name: &str,
 ) -> Result<()> {
     for_account(config, async {
-        let client = crate::sync::exchange::connect(ctx, config).await?;
+        let client = match Mailbox::open(ctx, config).await? {
+            Mailbox::Graph(graph) => return graph.rename_folder(id, name).await,
+            Mailbox::Ews(client) => client,
+        };
         match client.rename_folder(id, name).await? {
             Ok(()) => Ok(()),
             Err(problem) if problem.code() == FOLDER_EXISTS => Err(crate::folder_exists()),
@@ -509,7 +412,10 @@ pub(crate) async fn rename_folder(
 /// mail in it, unless it's gone already.
 pub(crate) async fn delete_folder(ctx: &SyncCtx, config: &AccountConfig, id: &str) -> Result<()> {
     for_account(config, async {
-        let client = crate::sync::exchange::connect(ctx, config).await?;
+        let client = match Mailbox::open(ctx, config).await? {
+            Mailbox::Graph(graph) => return graph.delete_folder(id).await,
+            Mailbox::Ews(client) => client,
+        };
         match client.delete_folder(id).await? {
             Ok(()) => Ok(()),
             Err(problem) if problem.code() == FOLDER_NOT_FOUND => Ok(()),

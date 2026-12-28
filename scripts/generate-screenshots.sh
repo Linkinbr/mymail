@@ -2,7 +2,6 @@
 set -euo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-fixture="$repo_dir/resources/screenshots/demo-data.json"
 ui="$repo_dir/ui/app.slint"
 output_dir="$repo_dir/resources/screenshots"
 temporary_dir="$(mktemp -d)"
@@ -12,7 +11,18 @@ temporary_ui=""
 reader_ui="$repo_dir/ui/reader-ui.slint"
 reader_ui_original="$temporary_dir/reader-ui.slint"
 cp "$reader_ui" "$reader_ui_original"
-trap 'cp "$reader_ui_original" "$reader_ui"; rm -rf "$temporary_dir"; test -z "$temporary_ui" || rm -f "$temporary_ui"' EXIT
+# The reader opens a conversation scrolled to the open message. The pictures
+# of a conversation show it from its first message, so their renders start
+# there and put the original back too.
+reading_pane="$repo_dir/ui/views/mail-reading-pane.slint"
+reading_pane_original="$temporary_dir/mail-reading-pane.slint"
+opening_scroll="private property <length> header-scroll-y: min(0px, message-fade.fade-height - root.selected-header-y);"
+cp "$reading_pane" "$reading_pane_original"
+grep -qF "$opening_scroll" "$reading_pane" || {
+  echo "ui/views/mail-reading-pane.slint no longer has: $opening_scroll" >&2
+  exit 1
+}
+trap 'cp "$reader_ui_original" "$reader_ui"; cp "$reading_pane_original" "$reading_pane"; rm -rf "$temporary_dir"; test -z "$temporary_ui" || rm -f "$temporary_ui"' EXIT
 
 command -v slint-viewer >/dev/null 2>&1 || {
   echo "slint-viewer 1.19+ is required" >&2
@@ -27,56 +37,16 @@ command -v jq >/dev/null 2>&1 || {
   exit 1
 }
 
-slint-viewer --edition 1.19 --check "$ui"
+slint-viewer --edition 1.19 --project-root "$repo_dir" --check "$ui"
+
+# shellcheck source=scripts/screenshot-data.sh
+source "$repo_dir/scripts/screenshot-data.sh"
 
 favicon_dir="$temporary_dir/favicons"
-mapfile -t sender_addresses < <(
-  jq -r '[.selected_address, (.emails[].address), (.thread_messages[]? | select(.outgoing | not) | .address)] | unique[]' "$fixture"
-)
-cargo run --quiet --example generate-screenshot-favicons -- \
-  "$favicon_dir" "${sender_addresses[@]}"
-
-prepare_data() {
-  local output_name="$1"
-  local width="$2"
-  local height="$3"
-  local theme="$4"
-  local workspace_layout="${5:-default}"
-  local theme_preset="${6:-default}"
-  local active_view="${7:-mail}"
-  local show_threads="${8:-false}"
-  local show_account_markers="${9:-false}"
-  local settings_tab="${10:-}"
-  local calendar_mode="${11:-week}"
-  local tab_strip="${12:-default}"
-  local window_frame=""
-  local data_file="$temporary_dir/$output_name.json"
-  local email_file="$email_dir/demo-email-$theme_preset-$theme.json"
-  local email="null"
-  # Desktop screenshots show the integrated Linux frame.
-  [[ "$output_name" != desktop-* ]] || window_frame="linux"
-  [[ ! -f "$email_file" ]] || email="$(<"$email_file")"
-
-  jq \
-    --arg theme "$theme" \
-    --arg workspace_layout "$workspace_layout" \
-    --arg theme_preset "$theme_preset" \
-    --arg active_view "$active_view" \
-    --arg calendar_mode "$calendar_mode" \
-    --arg settings_tab "$settings_tab" \
-    --arg tab_strip "$tab_strip" \
-    --arg window_frame "$window_frame" \
-    --arg favicon_dir "$favicon_dir" \
-    --argjson show_threads "$show_threads" \
-    --argjson show_account_markers "$show_account_markers" \
-    --argjson email "$email" \
-    -f "$repo_dir/scripts/prepare-screenshot-data.jq" "$fixture" > "$data_file"
-
-}
+fetch_sender_favicons "$favicon_dir"
 
 # The reader renders the demo message once per theme preset and scheme, at
 # the reading pane's width, so dark screenshots show the adapted body.
-email_dir="$temporary_dir/email"
 echo "Rendering demo-email bodies"
 prepare_data email 1320 800 light
 FLECTAR_SCREENSHOT_DATA="$temporary_dir/email.json" \
@@ -89,6 +59,7 @@ render() {
   local height="$3"
   local theme="$4"
   local theme_preset="${6:-default}"
+  local show_threads="${8:-false}"
   local style="fluent"
   local data_file="$temporary_dir/$output_name.json"
   local email_tiles
@@ -114,6 +85,9 @@ render() {
 
   sed "s|in property <\[EmailTile\]> email_tiles: \[\];|in property <[EmailTile]> email_tiles: ${email_tiles};|" \
     "$reader_ui_original" > "$reader_ui"
+  [[ "$show_threads" != true ]] ||
+    sed "s|${opening_scroll}|private property <length> header-scroll-y: 0px;|" \
+      "$reading_pane_original" > "$reading_pane"
   sed \
     -e "s/preferred-width: 1320px/preferred-width: ${width}px/" \
     -e "s/preferred-height: 800px/preferred-height: ${height}px/" \
@@ -124,12 +98,14 @@ render() {
   echo "Rendering $output_name.png"
   SLINT_SCALE_FACTOR=2 slint-viewer \
     --edition 1.19 \
+    --project-root "$repo_dir" \
     --style "$style" \
     --size "${width}x${height}" \
     --load-data "$data_file" \
     --screenshot "$output_dir/$output_name.png" \
     "$temporary_ui"
   cp "$reader_ui_original" "$reader_ui"
+  cp "$reading_pane_original" "$reading_pane"
   rm -f "$temporary_ui"
   temporary_ui=""
 }

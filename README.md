@@ -26,7 +26,7 @@
     <a href="https://discord.gg/Jk5TUhwdUx"><img src="https://img.shields.io/badge/chat-Discord-5865f2?style=flat&logo=discord&labelColor=white" alt="Chat on Discord"></a>
   </p>
   <p>
-    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Language: Rust 1.95+"></a>
+    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.97%2B-dea584?style=flat" alt="Language: Rust 1.97+"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Platforms: Windows, Linux, Android, iOS">
   </p>
 </div>
@@ -41,12 +41,112 @@ Flectar Mail is a lightweight, native home for your email, calendars, and
 contacts. It is engineered to open instantly, stay responsive, and use a
 fraction of the memory of a typical web-based mail client.
 
+## 🎨 Looks
+
+Flectar Mail has a look of its own, the one above and in the other pictures
+on this page. On Omarchy it can follow the system's theme, from **Look** in
+its [appearance settings](docs/features.md#appearance). From 0.1.0-beta.2 on,
+official downloads also carry the look of their
+own system, in the design of Windows 11, of Apple's systems or of Android,
+each with that system's font, icons and window. **Look** chooses it there
+too, and Flectar Mail's own look stays the default. A build from source has
+one look, set by a [build option](docs/design-system.md#looks).
+
+<table>
+  <thead>
+    <tr>
+      <th width="50%">Windows-style</th>
+      <th width="50%">Material-style</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/looks/windows-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/looks/windows-light.png">
+          <img src="resources/screenshots/looks/windows-light.png" alt="Flectar Mail in the Windows-style look, on Windows 11's Mica" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/looks/material-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/looks/material-light.png">
+          <img src="resources/screenshots/looks/material-light.png" alt="Flectar Mail in the Material-style look" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th width="50%">Apple-style</th>
+      <th width="50%">Omarchy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/looks/apple-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/looks/apple-light.png">
+          <img src="resources/screenshots/looks/apple-light.png" alt="Flectar Mail in the Apple-style look on macOS" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/looks/omarchy-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/looks/omarchy-light.png">
+          <img src="resources/screenshots/looks/omarchy-light.png" alt="Flectar Mail in the colors of an Omarchy theme" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th width="33.33%">Flectar Mail's own, on a phone</th>
+      <th width="33.33%">Material-style, on a phone</th>
+      <th width="33.33%">Apple-style, on a phone</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/mobile-light.png">
+          <img src="resources/screenshots/mobile-light.png" alt="Flectar Mail on a phone in its own look" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/looks/material-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/looks/material-mobile-light.png">
+          <img src="resources/screenshots/looks/material-mobile-light.png" alt="Flectar Mail on a phone in the Material-style look" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="resources/screenshots/looks/apple-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="resources/screenshots/looks/apple-mobile-light.png">
+          <img src="resources/screenshots/looks/apple-mobile-light.png" alt="Flectar Mail on a phone in the Apple-style look" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
 ## ❓ Why Flectar Mail?
 
 | Benefit | Details |
 | --- | --- |
 | **Fast from the first click** | A native interface and local-first data path get you to your inbox without waiting on a browser runtime. |
-| **About 20 MB of private memory at idle** | About 110 MB counting its code and libraries, and a twelfth of Thunderbird's private memory with the same mailbox. See [Performance](#-performance). |
+| **About 20 MB of private memory at idle** | About 60 MB counting its code and libraries, and less than a twelfth of Thunderbird's private memory with the same mailbox. See [Performance](#-performance). |
 | **Everything in one place** | Move between mail, calendars, and contacts without stitching together separate apps. |
 | **Offline by design** | Your mailbox and calendar are stored locally, so your synced data stays useful without a connection. |
 | **Works with your accounts** | Gmail, Outlook and Microsoft 365, or standards-based IMAP, POP3, SMTP, JMAP, CalDAV, and CardDAV services. |
@@ -58,25 +158,19 @@ fraction of the memory of a typical web-based mail client.
 
 ## ⚡ Performance
 
-| Idle, same mailbox | Private memory | Including code and libraries (PSS) | Renders email with |
-| --- | ---: | ---: | --- |
-| **Flectar Mail** | **18.2 – 18.3 MiB** | **102.9 – 102.9 MiB** | Blitz |
-| Geary 46 | 126.1 – 126.2 MiB (+592%) | 309.6 – 311.4 MiB (+202%) | WebKitGTK |
-| Evolution 3.56 | 191.0 – 192.2 MiB (+952%) | 395.0 – 395.9 MiB (+284%) | WebKitGTK |
-| Thunderbird 159 | 244.1 – 248.1 MiB (+1,251%) | 424.4 – 427.1 MiB (+314%) | Gecko |
-| Betterbird 153 | 243.9 – 247.8 MiB (+1,249%) | 411.9 – 419.7 MiB (+304%) | Gecko |
-| Mailspring 1.26 | 311.4 – 314.9 MiB (+1,619%) | 551.1 – 551.7 MiB (+436%) | Chromium |
-| Aerion 0.3.6 | 421.9 – 437.3 MiB (+2,258%) | 660.4 – 678.0 MiB (+550%) | WebKitGTK |
+<picture>
+  <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="resources/charts/performance-dark.svg">
+  <source media="(prefers-color-scheme: light) and (min-width: 768px)" srcset="resources/charts/performance-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="resources/charts/performance-narrow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="resources/charts/performance-narrow-light.svg">
+  <img src="resources/charts/performance-light.svg" alt="Bar charts of private memory, start, opening a message and processor time at rest for nine email clients, with Flectar Mail lowest in each">
+</picture>
 
-Measured on Linux with one IMAP account (860 messages), the inbox open and an
-HTML newsletter displayed, 60 seconds after launch, with the default CPU
-renderer. Each range covers two runs, and each percentage shows how much more
-memory an app uses than Flectar Mail, comparing the means of those runs. Every
-process an app starts is counted. Private memory is what Windows Task Manager
-lists as **Memory**. On Windows, with 7 real accounts and about 69,000 unread
-messages, Task Manager showed 37.8 MiB with the window open and 4.2 MiB once
-it was closed to the tray. See
-[how we measure and how to check it yourself](docs/performance.md).
+The charts compare nine email clients on the same Linux computer with the same
+mailbox. Shorter bars are better, and each percentage shows how much more memory
+or time an app needs than Flectar Mail. The times for the start and the click
+are medians of several tries. The [performance page](docs/performance.md) has
+all the figures as tables to copy and explains how we measure.
 
 ### How it compares
 
@@ -324,11 +418,13 @@ sign-in page marks the app as unverified, and a work or school account may need
 an administrator to approve the app first, as the
 [installation guide](docs/install.md#signing-in-to-gmail-and-outlook) explains.
 
-Gmail, and Outlook in builds without Flectar Mail's registration, need app
-keys of your own. Use the **Sign-in settings** cog on the welcome screen to add
-your own Google or Microsoft app registration, or connect an IMAP, POP3, or
-JMAP account. On Android, Gmail sign-in through your own Google project needs a
-copy of the app signed with your own key, as the
+The welcome screen offers **Use a Gmail app password** when Google sign-in
+isn't configured. Google requires 2-Step Verification for
+[app passwords](https://support.google.com/accounts/answer/185833).
+Use the **Sign-in settings** cog to add your own Google or Microsoft app
+registration, or **Connect another provider** for IMAP, POP3 or JMAP.
+On Android, Gmail sign-in through your own Google project needs a copy of
+the app signed with your own key, as the
 [installation guide](docs/install.md#using-your-own-google-cloud-project) describes.
 
 The [installation guide](docs/install.md) covers install commands, the Linux
@@ -343,7 +439,7 @@ signing, iOS sideloading, and building from source with
 | 🌍 **Translate** | Translate the app, improve a translation, or review strings on [Weblate](https://translate.flectar.com/), with no programming or GitHub experience required. Translations reach this repository as pull requests, with GitHub attribution for contributors. README translations live here; see [Contributing translations](CONTRIBUTING.md#translations). |
 | ♿ **Accessibility** | Keyboard navigation, light and dark themes, and flexible layouts, with work ongoing. [ACCESSIBILITY.md](ACCESSIBILITY.md) covers current features, testing limitations, and how to report a barrier. |
 | 🔒 **Security** | Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), and keep their details out of public issues. |
-| 🌐 **Open source** | One open-source application with no separate community edition, licensed under the [GNU Affero General Public License v3](LICENSE). The [licensing overview](LICENSING.md) has the practical details. |
+| 🌐 **Open source** | One open-source application with no separate community edition, licensed under the [GNU Affero General Public License v3](LICENSE), with [additional permissions](LICENSING.md#additional-permissions) for Apple's App Store and Slint. The [licensing overview](LICENSING.md) has the practical details. |
 | 🛠️ **Contribute** | [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help shape the project. |
 | 💬 **Chat** | Ask questions, share ideas, and talk with the developers and the community on [Discord](https://discord.gg/Jk5TUhwdUx). |
 

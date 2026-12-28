@@ -10,17 +10,20 @@ use android_activity::input::{
 };
 use android_activity::{InputStatus, MainEvent, PollEvent};
 use i_slint_core::SharedString;
+use i_slint_core::animations::Instant;
 use i_slint_core::api::{
     LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize, PlatformError, Window,
 };
 use i_slint_core::input::{InternalKeyEvent, KeyEvent, KeyEventType, TouchHistory, TouchPhase};
-use i_slint_core::lengths::PhysicalEdges;
+use i_slint_core::item_tree::ItemRc;
+use i_slint_core::items::PopupClosePolicy;
+use i_slint_core::lengths::{LogicalPoint, PhysicalEdges};
 use i_slint_core::platform::{
     InternalEvent, Key, PointerEventButton, WindowAdapter, WindowEvent, WindowEventDispatchResult,
     WindowProperties,
 };
 use i_slint_core::timers::{Timer, TimerMode};
-use i_slint_core::window::{InputMethodRequest, WindowInner};
+use i_slint_core::window::{InputMethodRequest, PopupWindowLocation, WindowInner};
 use i_slint_renderer_skia::{SkiaRenderer, SkiaSharedContext};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -29,6 +32,15 @@ use std::sync::Arc;
 struct LongPressDetection {
     _timer: Timer,
     position: LogicalPosition,
+}
+
+/// A finger that went down outside the open popup, where its press would close
+/// the popup, held back from the window until it lifts. See `press_closes_popup`.
+#[derive(Clone, Copy)]
+struct HeldTouch {
+    id: i32,
+    position: LogicalPoint,
+    event_time: Instant,
 }
 
 pub struct AndroidWindowAdapter {
@@ -58,10 +70,32 @@ pub struct AndroidWindowAdapter {
     /// Whether a long press selected text and the text selection menu waits for the finger to lift.
     show_menu_on_release: Cell<bool>,
     last_pressed_state: Cell<ButtonState>,
+    /// The mouse or touchpad whose button is down. See `mouse_button_event`.
+    pressed_mouse: Cell<Option<i32>>,
+    /// A touch held back from the window until it ends. See `press_closes_popup`.
+    held_touch: Cell<Option<HeldTouch>>,
 
     /// Pending dead-key accent from `KeyMapChar::CombiningAccent`, composed with
     /// the next Unicode key.
     pending_dead_key: Cell<Option<char>>,
+
+    /// The focused text input and whether it only supplies a selection for the text menu.
+    #[cfg(feature = "native-activity")]
+    ime_client: RefCell<Option<(i_slint_core::item_tree::ItemWeak, bool)>>,
+    /// The latest input method update, sent once the current events are processed so the input
+    /// method never sees the intermediate states of an edit.
+    #[cfg(feature = "native-activity")]
+    pending_ime_update: RefCell<Option<i_slint_core::window::InputMethodProperties>>,
+    /// Whether the window is losing the focus or getting it back, and the text input with it.
+    #[cfg(feature = "native-activity")]
+    window_focus_changes: Cell<bool>,
+    /// Whether the keyboard was open when the window lost the focus, while the text input that
+    /// had it waits to get it back.
+    #[cfg(feature = "native-activity")]
+    keyboard_was_open: Cell<Option<bool>>,
+    /// When the keyboard last left the screen.
+    #[cfg(feature = "native-activity")]
+    keyboard_closed_at: Cell<Option<std::time::Instant>>,
 }
 
 impl WindowAdapter for AndroidWindowAdapter {
@@ -115,42 +149,83 @@ impl WindowAdapter for AndroidWindowAdapter {
 impl i_slint_core::window::WindowAdapterInternal for AndroidWindowAdapter {
     #[cfg(feature = "native-activity")]
     fn input_method_request(&self, request: InputMethodRequest) {
+        let set_client = |props: &i_slint_core::window::InputMethodProperties| {
+            self.pending_ime_update.take();
+            let focus_item = WindowInner::from_pub(&self.window).focus_item.borrow().clone();
+            let client = Some((focus_item, props.read_only));
+            let new_client = self.ime_client.replace(client.clone()) != client;
+            self.java_helper
+                .set_imm_data(
+                    props,
+                    self.window.scale_factor(),
+                    self.show_cursor_handles.get(),
+                    new_client,
+                )
+                .unwrap_or_else(|e| print_jni_error(&self.app, e));
+            new_client
+        };
         match request {
             InputMethodRequest::Enable(props) => {
-                self.java_helper
-                    .set_imm_data(
-                        &props,
-                        self.window.scale_factor(),
-                        self.show_cursor_handles.get(),
-                    )
-                    .unwrap_or_else(|e| print_jni_error(&self.app, e));
-                self.java_helper
-                    .show_or_hide_soft_input(true)
-                    .unwrap_or_else(|e| print_jni_error(&self.app, e));
+                self.read_only_idle.set(false);
+                let new_client = set_client(&props);
+                // A keyboard that the user put away before the window lost the focus stays away.
+                if new_client || self.keyboard_was_open.get() != Some(false) {
+                    self.java_helper.show_or_hide_soft_input(true)
+                } else {
+                    self.java_helper.focus_input_view()
+                }
+                .unwrap_or_else(|e| print_jni_error(&self.app, e));
+                self.keyboard_was_open.set(None);
                 self.set_focus_handle_color();
             }
-            InputMethodRequest::Update(props) => {
+            InputMethodRequest::Update(props) if props.read_only => {
                 // Read-only text sends updates but never an Enable. Without a selection it has
                 // nothing to place, and a scrolled text sends an update for every move, so only
                 // the first of these goes through.
-                let idle = props.read_only && props.anchor_position.is_none();
+                let idle = props.anchor_position.is_none();
                 if idle && self.read_only_idle.get() {
                     return;
                 }
                 self.read_only_idle.set(idle);
-                if props.read_only {
-                    self.set_focus_handle_color();
+                self.set_focus_handle_color();
+                set_client(&props);
+            }
+            InputMethodRequest::Update(props) => {
+                if self.pending_ime_update.replace(Some(props)).is_none() {
+                    let _ = i_slint_core::api::invoke_from_event_loop(|| {
+                        if let Some(adaptor) = CURRENT_WINDOW.with_borrow(|x| x.upgrade()) {
+                            adaptor.flush_ime_update();
+                        }
+                    });
                 }
+            }
+            // Android keeps the keyboard and the connection to it for a window that gets the focus
+            // back with a text input in it. Without one it hides the keyboard, sometimes only after
+            // the request to show it again. Turning the device does this to the window's focus.
+            InputMethodRequest::Disable
+                if self.window_focus_changes.get()
+                    && matches!(*self.ime_client.borrow(), Some((_, false))) =>
+            {
+                // Android 11 may take the keyboard from the window just before the focus.
+                let open = self.window.virtual_keyboard(i_slint_core::InternalToken).is_some()
+                    || self
+                        .keyboard_closed_at
+                        .get()
+                        .is_some_and(|closed| closed.elapsed() < std::time::Duration::from_secs(1));
+                self.keyboard_was_open.set(Some(open));
+                self.flush_ime_update();
                 self.java_helper
-                    .set_imm_data(
-                        &props,
-                        self.window.scale_factor(),
-                        self.show_cursor_handles.get(),
-                    )
+                    .hide_cursor_handles()
                     .unwrap_or_else(|e| print_jni_error(&self.app, e));
             }
             InputMethodRequest::Disable => {
+                self.keyboard_was_open.set(None);
                 self.read_only_idle.set(false);
+                self.pending_ime_update.take();
+                self.ime_client.take();
+                self.java_helper
+                    .clear_text_input_client()
+                    .unwrap_or_else(|e| print_jni_error(&self.app, e));
                 self.java_helper
                     .show_or_hide_soft_input(false)
                     .unwrap_or_else(|e| print_jni_error(&self.app, e));
@@ -229,6 +304,48 @@ impl AndroidWindowAdapter {
         }
     }
 
+    #[cfg(feature = "native-activity")]
+    fn flush_ime_update(&self) {
+        if let Some(props) = self.pending_ime_update.take() {
+            self.java_helper
+                .set_imm_data(
+                    &props,
+                    self.window.scale_factor(),
+                    self.show_cursor_handles.get(),
+                    false,
+                )
+                .unwrap_or_else(|e| print_jni_error(&self.app, e));
+        }
+    }
+
+    /// Passes on that the window got or lost the focus.
+    fn set_window_active(&self, active: bool) -> Result<(), PlatformError> {
+        // Android tells only the last of several quick changes. Without the loss before it, a
+        // return would open a keyboard that was put away.
+        if WindowInner::from_pub(&self.window).active() == active {
+            if !active {
+                return Ok(());
+            }
+            self.set_window_active(false)?;
+        }
+        #[cfg(feature = "native-activity")]
+        self.window_focus_changes.set(true);
+        let result =
+            self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(active));
+        #[cfg(feature = "native-activity")]
+        {
+            self.window_focus_changes.set(false);
+            // The text input went away while the window didn't have the focus.
+            if active && self.keyboard_was_open.get().is_some() {
+                i_slint_core::window::WindowAdapterInternal::input_method_request(
+                    self,
+                    InputMethodRequest::Disable,
+                );
+            }
+        }
+        result.map(drop)
+    }
+
     pub fn new(app: AndroidApp) -> Rc<Self> {
         // GameActivity only reports the axes that are enabled, which by default are X and Y.
         app.enable_motion_axis(Axis::Vscroll);
@@ -258,7 +375,19 @@ impl AndroidWindowAdapter {
             long_press: RefCell::default(),
             show_menu_on_release: Cell::new(false),
             last_pressed_state: Cell::new(ButtonState(0)),
+            pressed_mouse: Cell::new(None),
+            held_touch: Cell::new(None),
             pending_dead_key: Cell::new(None),
+            #[cfg(feature = "native-activity")]
+            ime_client: Default::default(),
+            #[cfg(feature = "native-activity")]
+            pending_ime_update: Default::default(),
+            #[cfg(feature = "native-activity")]
+            window_focus_changes: Cell::new(false),
+            #[cfg(feature = "native-activity")]
+            keyboard_was_open: Cell::new(None),
+            #[cfg(feature = "native-activity")]
+            keyboard_closed_at: Cell::new(None),
         })
     }
 
@@ -297,10 +426,16 @@ impl AndroidWindowAdapter {
                     self.request_redraw();
 
                     // Fixes a problem for old Android versions: the soft input always prompt out on startup.
+                    // A window that comes back with a text input in it keeps the keyboard that
+                    // Android gives back to it, unless the user had put it away.
                     #[cfg(feature = "native-activity")]
-                    self.java_helper
-                        .show_or_hide_soft_input(false)
-                        .unwrap_or_else(|e| print_jni_error(&self.app, e));
+                    if !matches!(*self.ime_client.borrow(), Some((_, false)))
+                        || self.keyboard_was_open.get() == Some(false)
+                    {
+                        self.java_helper
+                            .show_or_hide_soft_input(false)
+                            .unwrap_or_else(|e| print_jni_error(&self.app, e));
+                    }
                 }
             }
             PollEvent::Main(MainEvent::LowMemory) => self.renderer.free_gpu_resources(),
@@ -308,6 +443,14 @@ impl AndroidWindowAdapter {
                 // The window, and with it the context that a rendering notifier's resources belong
                 // to, is only valid until this callback returns.
                 self.renderer.suspend()?;
+                // Android can open a keyboard that was put away for a text editor that still has
+                // the focus as the window comes back from the launcher.
+                #[cfg(feature = "native-activity")]
+                if self.keyboard_was_open.get() == Some(false) {
+                    self.java_helper
+                        .show_or_hide_soft_input(false)
+                        .unwrap_or_else(|e| print_jni_error(&self.app, e));
+                }
             }
             PollEvent::Main(
                 MainEvent::WindowResized { .. } | MainEvent::ContentRectChanged { .. },
@@ -319,11 +462,9 @@ impl AndroidWindowAdapter {
             PollEvent::Main(MainEvent::GainedFocus) => {
                 self.java_helper
                     .set_motion_preference(WindowInner::from_pub(&self.window).context());
-                self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(true))?;
+                self.set_window_active(true)?;
             }
-            PollEvent::Main(MainEvent::LostFocus) => {
-                self.window.dispatch_event_with_result(WindowEvent::WindowActiveChanged(false))?;
-            }
+            PollEvent::Main(MainEvent::LostFocus) => self.set_window_active(false)?,
             PollEvent::Main(MainEvent::ConfigChanged { .. }) => {
                 let scale_factor =
                     self.app.config().density().map(|dpi| dpi as f32 / 160.0).unwrap_or(1.0);
@@ -392,31 +533,13 @@ impl AndroidWindowAdapter {
                             touch_pos(p.x(), p.y())
                         };
 
+                    let from_pressed_mouse =
+                        self.pressed_mouse.get() == Some(motion_event.device_id());
+
                     match motion_event.action() {
-                        MotionAction::ButtonPress => {
-                            result = self
-                                .window
-                                .dispatch_event_with_result(WindowEvent::PointerPressed {
-                                    position: position_for_event(motion_event, offset, scale),
-                                    button: button_for_event(
-                                        motion_event,
-                                        &self.last_pressed_state,
-                                    ),
-                                })
-                                .map(|_| ());
-                            InputStatus::Handled
-                        }
-                        MotionAction::ButtonRelease => {
-                            result = self
-                                .window
-                                .dispatch_event_with_result(WindowEvent::PointerReleased {
-                                    position: position_for_event(motion_event, offset, scale),
-                                    button: button_for_event(
-                                        motion_event,
-                                        &self.last_pressed_state,
-                                    ),
-                                })
-                                .map(|_| ());
+                        MotionAction::ButtonPress | MotionAction::ButtonRelease => {
+                            let position = position_for_event(motion_event, offset, scale);
+                            result = self.mouse_button_event(motion_event, position);
                             InputStatus::Handled
                         }
                         MotionAction::Down => {
@@ -430,46 +553,81 @@ impl AndroidWindowAdapter {
                                 .unwrap_or_else(|e| print_jni_error(&self.app, e));
                             self.cancel_menu_on_release();
                             self.show_cursor_handles.set(true);
-                            let _timer = Timer::default();
-                            _timer.start(
-                                TimerMode::SingleShot,
-                                self.java_helper
-                                    .long_press_timeout()
-                                    .unwrap_or_else(|e| print_jni_error(&self.app, e)),
-                                long_press_timeout,
-                            );
-                            self.long_press.replace(Some(LongPressDetection { position, _timer }));
-                            if let Some(p) = motion_event.pointers().next() {
-                                self.window.dispatch_event(WindowEvent::internal(
-                                    InternalEvent::Touch {
-                                        id: p.pointer_id(),
-                                        position: touch_pos_pointer(&p),
-                                        phase: TouchPhase::Started,
-                                        event_time: Some(self.java_helper.input_timestamp(
-                                            motion_event.event_time(),
-                                            &self.window,
-                                        )),
-                                        history: Default::default(),
-                                    },
-                                ));
+                            if motion_event.button_state().0 & TOUCH_BUTTONS != 0 {
+                                self.pressed_mouse.set(Some(motion_event.device_id()));
+                                result = self.mouse_button_event(motion_event, position);
+                                return InputStatus::Handled;
                             }
+                            if from_pressed_mouse {
+                                // Its release got lost.
+                                self.pressed_mouse.set(None);
+                            }
+                            let touch = motion_event.pointers().next().map(|p| HeldTouch {
+                                id: p.pointer_id(),
+                                position: touch_pos_pointer(&p),
+                                event_time: self
+                                    .java_helper
+                                    .input_timestamp(motion_event.event_time(), &self.window),
+                            });
+                            match touch {
+                                Some(touch) if self.press_closes_popup(touch.position) => {
+                                    self.held_touch.set(Some(touch));
+                                }
+                                touch => {
+                                    self.held_touch.set(None);
+                                    let _timer = Timer::default();
+                                    _timer.start(
+                                        TimerMode::SingleShot,
+                                        self.java_helper
+                                            .long_press_timeout()
+                                            .unwrap_or_else(|e| print_jni_error(&self.app, e)),
+                                        long_press_timeout,
+                                    );
+                                    self.long_press
+                                        .replace(Some(LongPressDetection { position, _timer }));
+                                    if let Some(touch) = touch {
+                                        self.touch_started(touch);
+                                    }
+                                }
+                            }
+                            InputStatus::Handled
+                        }
+                        MotionAction::Up if from_pressed_mouse => {
+                            self.pressed_mouse.set(None);
+                            let position = position_for_event(motion_event, offset, scale);
+                            result = self.mouse_button_event(motion_event, position);
                             InputStatus::Handled
                         }
                         MotionAction::Up => {
                             self.long_press.take();
+                            let held = self.held_touch.take();
                             if let Some(p) = motion_event.pointers().next() {
-                                self.window.dispatch_event(WindowEvent::internal(
-                                    InternalEvent::Touch {
-                                        id: p.pointer_id(),
-                                        position: touch_pos_pointer(&p),
-                                        phase: TouchPhase::Ended,
-                                        event_time: Some(self.java_helper.input_timestamp(
-                                            motion_event.event_time(),
-                                            &self.window,
-                                        )),
-                                        history: Default::default(),
-                                    },
-                                ));
+                                // A touch held back comes as the tap it was, if a popup is
+                                // still there for it to close.
+                                let started = match held {
+                                    Some(held) if held.id == p.pointer_id() => {
+                                        let closes = self.press_closes_popup(held.position);
+                                        if closes {
+                                            self.touch_started(held);
+                                        }
+                                        closes
+                                    }
+                                    _ => true,
+                                };
+                                if started {
+                                    self.window.dispatch_event(WindowEvent::internal(
+                                        InternalEvent::Touch {
+                                            id: p.pointer_id(),
+                                            position: touch_pos_pointer(&p),
+                                            phase: TouchPhase::Ended,
+                                            event_time: Some(self.java_helper.input_timestamp(
+                                                motion_event.event_time(),
+                                                &self.window,
+                                            )),
+                                            history: Default::default(),
+                                        },
+                                    ));
+                                }
                             }
                             if self.show_menu_on_release.get() {
                                 self.cancel_menu_on_release();
@@ -479,7 +637,7 @@ impl AndroidWindowAdapter {
                             }
                             InputStatus::Handled
                         }
-                        MotionAction::Move => {
+                        MotionAction::Move if !from_pressed_mouse => {
                             let position = position_for_event(motion_event, offset, scale);
 
                             let mut lp = self.long_press.borrow_mut();
@@ -494,8 +652,12 @@ impl AndroidWindowAdapter {
 
                             // Get high frequency move samples
                             let now_event_time = motion_event.event_time();
+                            let held = self.held_touch.get().map(|touch| touch.id);
                             for p in motion_event.pointers() {
                                 let id = p.pointer_id();
+                                if held == Some(id) {
+                                    continue;
+                                }
                                 let event_pos = touch_pos_pointer(&p);
                                 let event_time =
                                     self.java_helper.input_timestamp(now_event_time, &self.window);
@@ -532,6 +694,13 @@ impl AndroidWindowAdapter {
                             // A second finger means no long-press.
                             self.long_press.take();
                             self.cancel_menu_on_release();
+                            // Nor a back gesture: a touch held back comes first, if it
+                            // still closes a popup.
+                            if let Some(held) = self.held_touch.take()
+                                && self.press_closes_popup(held.position)
+                            {
+                                self.touch_started(held);
+                            }
                             let idx = motion_event.pointer_index();
                             if let Some(p) = motion_event.pointers().nth(idx) {
                                 self.window.dispatch_event(WindowEvent::internal(
@@ -567,17 +736,32 @@ impl AndroidWindowAdapter {
                             }
                             InputStatus::Handled
                         }
-                        MotionAction::HoverMove => {
+                        MotionAction::HoverMove | MotionAction::Move => {
                             let position = position_for_event(motion_event, offset, scale);
                             let window_event = WindowEvent::PointerMoved { position };
                             result =
                                 self.window.dispatch_event_with_result(window_event).map(|_| ());
                             InputStatus::Handled
                         }
+                        MotionAction::Cancel if from_pressed_mouse => {
+                            self.pressed_mouse.set(None);
+                            self.last_pressed_state.set(ButtonState(0));
+                            result = self
+                                .window
+                                .dispatch_event_with_result(WindowEvent::PointerExited)
+                                .map(|_| ());
+                            InputStatus::Handled
+                        }
                         MotionAction::Cancel | MotionAction::Outside => {
                             self.long_press.take();
                             self.cancel_menu_on_release();
+                            // Android took a touch held back for its back gesture, so the
+                            // window never sees it.
+                            let held = self.held_touch.take().map(|touch| touch.id);
                             for p in motion_event.pointers() {
+                                if held == Some(p.pointer_id()) {
+                                    continue;
+                                }
                                 self.window.dispatch_event(WindowEvent::internal(
                                     InternalEvent::Touch {
                                         id: p.pointer_id(),
@@ -751,6 +935,12 @@ impl AndroidWindowAdapter {
             Default::default()
         };
 
+        #[cfg(feature = "native-activity")]
+        if self.window.virtual_keyboard(i_slint_core::InternalToken).is_some()
+            && rect.1 == LogicalSize::default()
+        {
+            self.keyboard_closed_at.set(Some(std::time::Instant::now()));
+        }
         self.window.set_virtual_keyboard(rect.0, rect.1, i_slint_core::InternalToken);
     }
 }
@@ -825,10 +1015,15 @@ fn position_for_event(
         .map_or_else(Default::default, |p| pointer_logical_position(p.x(), p.y(), offset, scale))
 }
 
+/// The left, right and middle button of a mouse or a touchpad, which Android reports in a touch as
+/// well. A finger or a stylus never sets these.
+const TOUCH_BUTTONS: u32 = 0b111;
+
+/// The button that this event presses or releases, or `None` if an earlier event did already.
 fn button_for_event(
     motion_event: &MotionEvent,
     last_pressed_cell: &Cell<ButtonState>,
-) -> PointerEventButton {
+) -> Option<PointerEventButton> {
     //
     // The motion_event API has a method called action_button() which can be used to directly
     // determine the button associated with the event. However, the disadvantage of using the
@@ -849,37 +1044,109 @@ fn button_for_event(
     let last_pressed_state = last_pressed_cell.get();
     #[cfg_attr(slint_nightly_test, allow(non_exhaustive_omitted_patterns))]
     let toggled = match motion_event.action() {
+        // The first button goes down. Another that does at the same time has an event of its own.
+        MotionAction::Down => {
+            let pressed = cur_pressed_state.0 & TOUCH_BUTTONS;
+            let first = pressed & pressed.wrapping_neg();
+            last_pressed_cell.set(ButtonState(last_pressed_state.0 & !TOUCH_BUTTONS | first));
+            ButtonState(first)
+        }
         MotionAction::ButtonPress => {
-            last_pressed_cell.set(cur_pressed_state);
+            last_pressed_cell.set(ButtonState(last_pressed_state.0 | cur_pressed_state.0));
             ButtonState((last_pressed_state.0 ^ cur_pressed_state.0) & cur_pressed_state.0)
         }
         MotionAction::ButtonRelease => {
             last_pressed_cell.set(cur_pressed_state);
             ButtonState((last_pressed_state.0 ^ cur_pressed_state.0) & last_pressed_state.0)
         }
+        // The last button goes up, even if the state still has it.
+        MotionAction::Up => {
+            last_pressed_cell.set(ButtonState(last_pressed_state.0 & !TOUCH_BUTTONS));
+            ButtonState(last_pressed_state.0 & TOUCH_BUTTONS)
+        }
         _ => ButtonState(0),
     };
+    if toggled == ButtonState(0) {
+        return None;
+    }
 
     // if multiple buttons toggled, primary takes precedence, then secondary, etc.
     if toggled.primary() {
-        return PointerEventButton::Left;
+        return Some(PointerEventButton::Left);
     }
     if toggled.secondary() {
-        return PointerEventButton::Right;
+        return Some(PointerEventButton::Right);
     }
     if toggled.teriary() {
-        return PointerEventButton::Middle;
+        return Some(PointerEventButton::Middle);
     }
     if toggled.back() {
-        return PointerEventButton::Back;
+        return Some(PointerEventButton::Back);
     }
     if toggled.forward() {
-        return PointerEventButton::Forward;
+        return Some(PointerEventButton::Forward);
     }
-    return PointerEventButton::Other;
+    return Some(PointerEventButton::Other);
 }
 
 impl AndroidWindowAdapter {
+    /// Passes on the mouse button that the event presses or releases. Android reports it in a
+    /// touch, which has the button in its state, and in an event of its own. Touchpads before
+    /// Android 14 send only the touch, so whichever comes first counts.
+    fn mouse_button_event(
+        &self,
+        motion_event: &MotionEvent,
+        position: LogicalPosition,
+    ) -> Result<(), PlatformError> {
+        let Some(button) = button_for_event(motion_event, &self.last_pressed_state) else {
+            return Ok(());
+        };
+        let event = match motion_event.action() {
+            MotionAction::Down | MotionAction::ButtonPress => {
+                WindowEvent::PointerPressed { position, button }
+            }
+            _ => WindowEvent::PointerReleased { position, button },
+        };
+        self.window.dispatch_event_with_result(event).map(|_| ())
+    }
+
+    /// Whether a press at `position` closes the popup on top, as a tap outside
+    /// it does. Android's back gesture begins as a touch at the edge of the
+    /// screen, which Android cancels once it takes the swipe for Back. Passed on
+    /// at once, that touch closed the popup, and the Back that followed then
+    /// stepped back past it. So such a touch waits until it ends: lifted, it
+    /// comes as the tap it was, and cancelled, it never comes, so Back closes the
+    /// popup.
+    fn press_closes_popup(&self, position: LogicalPoint) -> bool {
+        let inner = WindowInner::from_pub(&self.window);
+        let popups = inner.active_popups();
+        let Some(popup) = popups.last() else {
+            return false;
+        };
+        matches!(
+            popup.close_policy,
+            PopupClosePolicy::CloseOnClick | PopupClosePolicy::CloseOnClickOutside
+        ) && match &popup.location {
+            PopupWindowLocation::ChildWindow(coordinates) => {
+                !ItemRc::new_root(popup.component.clone())
+                    .geometry()
+                    .contains(position - coordinates.to_vector())
+            }
+            PopupWindowLocation::TopLevel(_) => false,
+        }
+    }
+
+    /// Passes on the start of a touch held back.
+    fn touch_started(&self, touch: HeldTouch) {
+        self.window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
+            id: touch.id,
+            position: touch.position,
+            phase: TouchPhase::Started,
+            event_time: Some(touch.event_time),
+            history: Default::default(),
+        }));
+    }
+
     /// Back that no element took, which comes as a key while Android's
     /// OnBackInvokedCallback is off, as Flectar Mail's manifest sets it. The app
     /// gets it as a close request when it's released, as before Slint 1.18, and
@@ -903,14 +1170,32 @@ impl AndroidWindowAdapter {
             LayoutKey::Consumed => return None,
             LayoutKey::Fallback => map_key_code(key_event.key_code())?,
         };
-        let repeat = key_event.repeat_count() > 0;
-        match key_event.action() {
-            KeyAction::Down if repeat => Some(WindowEvent::KeyPressRepeated { text }),
-            KeyAction::Down => Some(WindowEvent::KeyPressed { text }),
-            KeyAction::Up => Some(WindowEvent::KeyReleased { text }),
-            KeyAction::Multiple if repeat => Some(WindowEvent::KeyPressRepeated { text }),
-            KeyAction::Multiple => Some(WindowEvent::KeyPressed { text }),
-            _ => None,
+        key_window_event(text, key_event.action(), key_event.repeat_count() > 0)
+    }
+
+    /// Dispatches a key that the input method sent through `InputConnection.sendKeyEvent()`.
+    /// `unicode_char` is `KeyEvent.getUnicodeChar()`, which already honors the meta state
+    /// (so Shift+A gives "A"), or 0 if the key produces no character.
+    pub(crate) fn dispatch_input_method_key(
+        &self,
+        key_code: u32,
+        unicode_char: u32,
+        action: u32,
+        repeat: bool,
+    ) {
+        let text = char::from_u32(unicode_char)
+            .filter(|c| *c != '\0' && (!c.is_control() || matches!(c, '\t' | '\n' | '\r')))
+            .map(SharedString::from)
+            .or_else(|| map_key_code(Keycode::from(key_code)));
+        let Some(event) =
+            text.and_then(|text| key_window_event(text, KeyAction::from(action), repeat))
+        else {
+            return;
+        };
+        if let Ok(WindowEventDispatchResult::Accepted) =
+            self.window.dispatch_event_with_result(event)
+        {
+            self.show_cursor_handles.set(false);
         }
     }
 
@@ -972,6 +1257,17 @@ enum LayoutKey {
     Consumed,
     /// The layout has no Unicode for this key; use [`map_key_code`] instead.
     Fallback,
+}
+
+fn key_window_event(text: SharedString, action: KeyAction, repeat: bool) -> Option<WindowEvent> {
+    match action {
+        KeyAction::Down if repeat => Some(WindowEvent::KeyPressRepeated { text }),
+        KeyAction::Down => Some(WindowEvent::KeyPressed { text }),
+        KeyAction::Up => Some(WindowEvent::KeyReleased { text }),
+        KeyAction::Multiple if repeat => Some(WindowEvent::KeyPressRepeated { text }),
+        KeyAction::Multiple => Some(WindowEvent::KeyPressed { text }),
+        _ => None,
+    }
 }
 
 fn map_key_code(code: android_activity::input::Keycode) -> Option<SharedString> {

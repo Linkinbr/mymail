@@ -41,14 +41,17 @@ fn mobile_oauth_source(target_os: &str, name: &str) -> Option<&'static str> {
 }
 
 fn main() {
-    // Keep `mobile` identical to the application's build.rs; see
-    // platform/README.md.
+    // Keep `mobile` and `background_checks` identical to the application's
+    // build.rs; see platform/README.md.
     cfg_aliases! {
         mobile: { any(target_os = "android", target_os = "ios") },
         desktop: { not(mobile) },
+        // The system suspends the app in the background and wakes it to
+        // check for new mail.
+        background_checks: { any(target_os = "ios", target_os = "android") },
         // rustix exposes renameat2/renameatx_np with RENAME_NOREPLACE here.
         rename_noreplace: { any(target_os = "linux", target_os = "android", target_os = "ios") },
-        // keyring stores secrets through the freedesktop Secret Service.
+        // Secrets are kept in the freedesktop Secret Service.
         secret_service: { any(target_os = "linux", target_os = "freebsd", target_os = "openbsd") },
         // The platform layer checks server certificates with the system
         // (net::tls::use_platform_trust). On Android, rustls-platform-verifier
@@ -60,6 +63,11 @@ fn main() {
         android_resolver: { target_os = "android" },
         apple_resolver: { target_vendor = "apple" },
         res_query: { all(unix, not(any(android_resolver, apple_resolver))) },
+        // Exchange accounts can sign in with the Kerberos ticket of the
+        // person signed in to the computer: through SSPI on Windows and MIT
+        // Kerberos's libgssapi_krb5 on Linux. Phones give apps no ticket to
+        // use.
+        device_kerberos: { any(windows, target_os = "linux") },
     }
 
     let workspace_env = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.env");

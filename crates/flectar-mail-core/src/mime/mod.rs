@@ -3,10 +3,12 @@
 
 use crate::error::{CoreError, Result};
 use crate::models::{Address, Importance, SenderVerification};
+use authentication::{AuthenticationResult, AuthenticationResults};
 use mail_parser::MimeHeaders;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 
+mod authentication;
 mod calendar_files;
 mod embedded;
 pub mod flowed;
@@ -24,7 +26,7 @@ pub use embedded::{
     EmbeddedHeaders, EmbeddedMessage, is_message_type, message_file_name, message_file_stem,
 };
 pub(crate) use embedded::{message_text, planned_messages, with_messages};
-pub(crate) use html_text::{html_description, html_to_text};
+pub(crate) use html_text::{description_is_html, html_description, html_to_text};
 
 /// Retains our submission identity when a provider replaces Message-ID.
 pub const SUBMISSION_ID_HEADER: &str = "X-Flectar-Submission-ID";
@@ -38,7 +40,15 @@ pub struct ParsedHeaders {
     pub to: Vec<Address>,
     pub cc: Vec<Address>,
     pub bcc: Vec<Address>,
+    /// Where the author asks replies to go (RFC 5322 section 3.6.2), in
+    /// place of From. Empty when the message names none.
+    pub reply_to: Vec<Address>,
     pub date_ms: Option<i64>,
+    /// The date of the topmost Received field: when the last server on the
+    /// way, normally the recipient's own, took the message in (RFC 5322
+    /// section 3.6.7). It is the closest the message comes to recording its
+    /// arrival, as that server adds it on top of any a sender wrote.
+    pub received_ms: Option<i64>,
     /// The Message-IDs of In-Reply-To, then those of References it lacks, in
     /// the order threading looks for them.
     pub references: Vec<String>,
@@ -61,12 +71,12 @@ pub struct ParsedHeaders {
     /// Sender:, the receiver-stamped Return-Path, and the DKIM d= domain;
     /// None when everything aligns with From:.
     pub via: Option<String>,
-    /// Strongest authentication result reported by the receiving MTA.
+    /// Strongest authentication result in the topmost Authentication-Results
+    /// field, whoever wrote it.
     pub sender_verification: SenderVerification,
-    /// The message carries an Authentication-Results field at all. Whether
-    /// its receiving server adds one to every message decides whether the
-    /// topmost one is the server's (see `repo::messages::vouched`).
-    pub authentication_results: bool,
+    /// That field, which counts only once `repo::messages::vouches` finds
+    /// that the account's server wrote it.
+    pub authentication_stamp: Option<AuthenticationStamp>,
     /// Where a read receipt was asked to go (RFC 8098
     /// Disposition-Notification-To). Empty when the message asks for none,
     /// or for one this client must not send.
@@ -81,6 +91,30 @@ pub struct ParsedHeaders {
     pub disposition_report: bool,
     /// How important the sender marked the message.
     pub importance: Importance,
+}
+
+/// A message's topmost Authentication-Results field. A server that adds one
+/// to every message it receives puts its own there, above any the sender
+/// wrote (RFC 8601 section 4.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthenticationStamp {
+    /// Who says they wrote it: the authserv-id (RFC 8601 section 2.2),
+    /// lowercase. None when the field opens with a result instead, as
+    /// Microsoft's servers long wrote theirs, and empty, which names no
+    /// server, when the field doesn't read.
+    pub authserv_id: Option<String>,
+    /// What to note when this app puts the message in an account, to know the
+    /// field again there: SHA-256 digests of the field, without comments or
+    /// whitespace, together with the Message-ID, together with the Date, and
+    /// as one that some message had. Microsoft writes the same field on much
+    /// of a sender's mail, so the field alone would stand for all of it. It
+    /// is noted alone only when the message lacks a plain Message-ID or Date,
+    /// as a server may add its own.
+    pub as_copied: Vec<[u8; 32]>,
+    /// The notes that show the message may be such a copy: its Message-ID or
+    /// its Date is enough, in case the server replaced the other. When it
+    /// lacks one, the field on any copy is.
+    pub known_by: Vec<[u8; 32]>,
 }
 
 #[derive(Debug, Clone)]
@@ -443,15 +477,11 @@ impl PlannedAttachment {
     }
 }
 
-/// Build the selective-fetch plan directly from an IMAP BODYSTRUCTURE tree.
-/// Only readable body parts (plain text, HTML, and calendars) enter
-/// `text_sections`; PDFs, images, and other files are descriptors only.
-pub fn plan_bodystructure(bs: &async_imap::imap_proto::BodyStructure<'_>) -> MimePlan {
-    use async_imap::imap_proto::{
-        BodyContentCommon, BodyContentSinglePart, BodyStructure, ContentEncoding,
-    };
-
-    fn param<'a>(params: &'a async_imap::imap_proto::BodyParams<'_>, key: &str) -> Option<&'a str> {
+mod parameters {
+    pub(super) fn param<'a>(
+        params: &'a async_imap::imap_proto::BodyParams<'_>,
+        key: &str,
+    ) -> Option<&'a str> {
         params.as_ref().and_then(|items| {
             items
                 .iter()
@@ -600,6 +630,148 @@ pub fn plan_bodystructure(bs: &async_imap::imap_proto::BodyStructure<'_>) -> Mim
         }
     }
 
+    /// A part's name: the filename of Content-Disposition, else the name of
+    /// Content-Type, each read in its RFC 2231 form before its plain one, and
+    /// with any RFC 2047 encoded-words in it decoded.
+    pub(super) fn part_name(
+        disposition: Option<&async_imap::imap_proto::BodyParams<'_>>,
+        content_type: &async_imap::imap_proto::BodyParams<'_>,
+    ) -> Option<String> {
+        disposition
+            .and_then(|params| {
+                extended_param(params, "filename").or_else(|| plain_param(params, "filename"))
+            })
+            .or_else(|| {
+                extended_param(content_type, "name").or_else(|| plain_param(content_type, "name"))
+            })
+            .map(|name| super::decode_encoded_words(&name))
+    }
+
+    /// A file's name in a whole message. mail-parser 0.11 converts the
+    /// sections of an RFC 2231 parameter one at a time and reads all but the
+    /// first as UTF-8, so a character split between two sections, or a later
+    /// section in another charset, comes out wrong. When the field mail-parser
+    /// names the part from is split into numbered sections, the part is named
+    /// from the fields as written, the way a BODYSTRUCTURE plan names it.
+    /// mail-parser 1.0 joins the sections before it converts them, so this
+    /// can go with the move to it.
+    pub(super) fn attachment_name(
+        message: &mail_parser::Message<'_>,
+        part: &mail_parser::MessagePart<'_>,
+    ) -> Option<String> {
+        use mail_parser::MimeHeaders;
+
+        sectioned_name(message, part).or_else(|| part.attachment_name().map(str::to_owned))
+    }
+
+    /// The name of a part named by a field split into numbered sections. One
+    /// that comes out with a control or replacement character in it is left
+    /// to mail-parser.
+    fn sectioned_name(
+        message: &mail_parser::Message<'_>,
+        part: &mail_parser::MessagePart<'_>,
+    ) -> Option<String> {
+        use mail_parser::MimeHeaders;
+
+        // A field's parameters as written, from its last copy, the one
+        // mail-parser reads.
+        let params = |field: &str| {
+            let header = part
+                .headers()
+                .iter()
+                .rev()
+                .find(|header| header.name().eq_ignore_ascii_case(field))?;
+            let range = header.offset_start() as usize..header.offset_end() as usize;
+            written_params(std::str::from_utf8(message.raw_message.get(range)?).ok()?)
+        };
+        // mail-parser names a part from Content-Disposition when that has a
+        // filename, and from Content-Type otherwise.
+        let name = if part
+            .content_disposition()
+            .is_some_and(|value| value.has_attribute("filename"))
+        {
+            let disposition =
+                params("Content-Disposition").filter(|params| has_sections(params, "filename"))?;
+            part_name(
+                Some(&disposition),
+                &params("Content-Type").unwrap_or_default(),
+            )
+        } else {
+            let content_type =
+                params("Content-Type").filter(|params| has_sections(params, "name"))?;
+            part_name(None, &content_type)
+        };
+        name.filter(|name| {
+            !name.contains(|c: char| c.is_control() || c == char::REPLACEMENT_CHARACTER)
+        })
+    }
+
+    /// Whether `key` is split into numbered RFC 2231 sections in `params`.
+    fn has_sections(params: &async_imap::imap_proto::BodyParams<'_>, key: &str) -> bool {
+        params.iter().flatten().any(|(name, _)| {
+            name.get(..key.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(key))
+                && name
+                    .get(key.len()..)
+                    .is_some_and(|rest| rest != "*" && rest_2231(rest).is_some())
+        })
+    }
+
+    /// The parameters of a header field as written: `name=value` after each
+    /// `;` that follows the field's value, the value a token or a quoted
+    /// string. Comments, quoted pairs, folds inside a value, a quote left
+    /// open and other shapes give `None`, and leave the name to mail-parser.
+    fn written_params(field: &str) -> Option<async_imap::imap_proto::BodyParams<'_>> {
+        // A token as RFC 2045 defines it.
+        let token = |text: &str| {
+            !text.is_empty()
+                && text
+                    .bytes()
+                    .all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?=".contains(&byte))
+        };
+        if field.contains('\\') {
+            return None;
+        }
+        let mut quoted = false;
+        let mut params = Vec::new();
+        for param in field
+            .split(|c| {
+                quoted ^= c == '"';
+                !quoted && c == ';'
+            })
+            .skip(1)
+        {
+            let param = param.trim();
+            if param.is_empty() {
+                continue;
+            }
+            let (name, value) = param.split_once('=')?;
+            let (name, value) = (name.trim(), value.trim());
+            let value = match value.strip_prefix('"') {
+                Some(text) => text
+                    .strip_suffix('"')
+                    .filter(|text| !text.contains(|c: char| c == '"' || c.is_control()))?,
+                None => Some(value).filter(|value| token(value))?,
+            };
+            if !token(name) {
+                return None;
+            }
+            params.push((name.into(), value.into()));
+        }
+        (!quoted).then_some(Some(params))
+    }
+}
+
+/// Build the selective-fetch plan directly from an IMAP BODYSTRUCTURE tree.
+/// Only readable body parts (plain text, HTML, and calendars) enter
+/// `text_sections`; PDFs, images, and other files are descriptors only.
+pub fn plan_bodystructure(bs: &async_imap::imap_proto::BodyStructure<'_>) -> MimePlan {
+    use async_imap::imap_proto::{
+        BodyContentCommon, BodyContentSinglePart, BodyStructure, ContentEncoding,
+    };
+
+    use parameters::{param, part_name};
+
     fn encoding(value: &ContentEncoding<'_>) -> String {
         match value {
             ContentEncoding::SevenBit => "7bit".into(),
@@ -643,18 +815,10 @@ pub fn plan_bodystructure(bs: &async_imap::imap_proto::BodyStructure<'_>) -> Mim
         // A type stored for a part can end up in the reader's markup.
         let mime_type = media_type(common.ty.ty.as_ref(), Some(common.ty.subtype.as_ref()))
             .unwrap_or_else(|| "application/octet-stream".to_owned());
-        let filename = common
-            .disposition
-            .as_ref()
-            .and_then(|value| {
-                extended_param(&value.params, "filename")
-                    .or_else(|| plain_param(&value.params, "filename"))
-            })
-            .or_else(|| {
-                extended_param(&common.ty.params, "name")
-                    .or_else(|| plain_param(&common.ty.params, "name"))
-            })
-            .map(|filename| decode_encoded_words(&filename));
+        let filename = part_name(
+            common.disposition.as_ref().map(|value| &value.params),
+            &common.ty.params,
+        );
         let disposition = common.disposition.as_ref().map(|value| value.ty.as_ref());
         let explicit_attachment = disposition
             .is_some_and(|value| value.eq_ignore_ascii_case("attachment"))
@@ -3593,30 +3757,22 @@ fn raw_header(msg: &mail_parser::Message, name: &str) -> Option<String> {
     (!unfolded.is_empty()).then_some(unfolded)
 }
 
-/// The first occurrence of a repeated field in wire order. `mail-parser`'s
-/// single-header accessor intentionally returns the last occurrence, which is
-/// appropriate for many ordinary fields but unsafe for Authentication-Results:
-/// a receiving MTA prepends its trusted result above any older field.
-fn first_raw_header(msg: &mail_parser::Message, name: &str) -> Option<String> {
-    let raw = msg
-        .header_as(name, mail_parser::HeaderForm::Raw)
+/// The topmost Authentication-Results field as it was written, folds and
+/// all, or nothing. `mail-parser`'s single-header accessor intentionally
+/// returns the last occurrence, which is appropriate for many ordinary fields
+/// but unsafe for this one: a receiving MTA prepends its trusted result above
+/// any older field.
+fn topmost_authentication_results(msg: &mail_parser::Message) -> String {
+    msg.header_as("Authentication-Results", mail_parser::HeaderForm::Raw)
         .into_iter()
-        .next()?
-        .into_text()?;
-    let unfolded = collapse_whitespace(&raw, None);
-    (!unfolded.is_empty()).then_some(unfolded)
+        .next()
+        .and_then(|field| field.into_text())
+        .unwrap_or_default()
+        .into_owned()
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct AuthenticationResult<'a> {
-    method: &'a str,
-    result: &'a str,
-    properties: Vec<(&'a str, &'a str)>,
-}
-
-/// Remove RFC-style comments before tokenizing an Authentication-Results
-/// clause. This prevents text such as `(upstream said bimi=pass)` from being
-/// mistaken for a receiver-authenticated result.
+/// Remove RFC-style comments. Nothing a trust decision rests on is read this
+/// way, as it knows no quoted strings (see [`authentication`]).
 fn without_comments(value: &str) -> std::borrow::Cow<'_, str> {
     if !value.contains(['(', '\\']) {
         return std::borrow::Cow::Borrowed(value);
@@ -3646,79 +3802,95 @@ fn without_comments(value: &str) -> std::borrow::Cow<'_, str> {
     std::borrow::Cow::Owned(output)
 }
 
-/// Tokenize an unfolded Authentication-Results field after removing comments.
-/// The caller selects the topmost field and keeps its storage alive so these
-/// method/property slices can remain borrowed through classification.
-fn authentication_results(results: &str) -> Vec<AuthenticationResult<'_>> {
-    results
-        .split(';')
-        .filter_map(|clause| {
-            let mut tokens = clause.split_ascii_whitespace();
-            let (method, result) = tokens.next()?.split_once('=')?;
-            if method.contains('.') {
-                // Property names (header.d, policy.authority, ...) cannot
-                // begin a result clause.
-                return None;
-            }
-            if !["bimi", "dmarc", "dkim", "compauth"]
-                .iter()
-                .any(|known| method.eq_ignore_ascii_case(known))
-            {
-                return None;
-            }
-            let properties = tokens
-                .filter_map(|token| token.split_once('='))
-                .filter(|(name, _)| {
-                    [
-                        "policy.authority",
-                        "header.from",
-                        "header.d",
-                        "header.i",
-                        "header.b",
-                    ]
-                    .iter()
-                    .any(|known| name.trim().eq_ignore_ascii_case(known))
-                })
-                .map(|(name, value)| {
-                    (
-                        name.trim(),
-                        value
-                            .trim_matches(|ch: char| ch == '"' || ch == '\'')
-                            .trim_end_matches(','),
-                    )
-                })
-                .collect();
-            Some(AuthenticationResult {
-                method,
-                result: result.trim_end_matches(','),
-                properties,
-            })
-        })
-        .collect()
+/// The stamp of `msg`, whose topmost Authentication-Results field is `field`
+/// and reads as `read`, or None when there is no field.
+fn authentication_stamp(
+    msg: &mail_parser::Message,
+    field: &str,
+    read: Option<&AuthenticationResults>,
+) -> Option<AuthenticationStamp> {
+    use sha2::Digest as _;
+    let field = without_comments(field);
+    // Without whitespace or case, a server that refolds the field on its way
+    // into an account leaves it the same.
+    let mut normalized: Vec<u8> = field
+        .bytes()
+        .filter(|byte| !byte.is_ascii_whitespace())
+        .collect();
+    if normalized.is_empty() {
+        return None;
+    }
+    normalized.make_ascii_lowercase();
+    let field: [u8; 32] = sha2::Sha256::digest(&normalized).into();
+    let with = |kind: &str, value: &str| -> [u8; 32] {
+        let digest = sha2::Sha256::new().chain_update(field);
+        digest
+            .chain_update(kind)
+            .chain_update(value)
+            .finalize()
+            .into()
+    };
+    let id = sole_message_id(msg).map(|id| with("message-id", &id));
+    let date = sole_date(msg).map(|date| with("date", &date.to_string()));
+    let of_some_message = with("message", "");
+    let (as_copied, known_by) = match (id, date) {
+        (Some(id), Some(date)) => (vec![id, date, of_some_message], vec![field, id, date]),
+        _ => {
+            let known_by = [Some(field), Some(of_some_message), id, date];
+            (vec![field], known_by.into_iter().flatten().collect())
+        }
+    };
+    Some(AuthenticationStamp {
+        authserv_id: match read {
+            Some(read) => read.authserv_id.as_deref().map(str::to_ascii_lowercase),
+            None => Some(String::new()),
+        },
+        as_copied,
+        known_by,
+    })
 }
 
-fn auth_property<'a>(result: &AuthenticationResult<'a>, name: &str) -> Option<&'a str> {
-    result
-        .properties
-        .iter()
-        .find(|(candidate, _)| candidate.eq_ignore_ascii_case(name))
-        .map(|(_, value)| *value)
+/// The Message-ID of a message that has exactly one, in the plain form every
+/// server leaves alone, lowercase. One that a server might replace, add or
+/// write differently is none.
+fn sole_message_id(msg: &mail_parser::Message) -> Option<String> {
+    let fields = msg.header_as("Message-ID", mail_parser::HeaderForm::Raw);
+    let [field] = fields.as_slice() else {
+        return None;
+    };
+    let id = field.as_text()?.trim();
+    let (local, domain) = id.strip_prefix('<')?.strip_suffix('>')?.split_once('@')?;
+    let plain = |part: &str| {
+        let odd = |byte: u8| !byte.is_ascii_graphic() || b"<>()[]\\\",;:@".contains(&byte);
+        !part.is_empty() && !part.bytes().any(odd)
+    };
+    (id.len() <= 250 && plain(local) && plain(domain)).then(|| id.to_ascii_lowercase())
+}
+
+/// The Date of a message that has exactly one, as a Unix time.
+fn sole_date(msg: &mail_parser::Message) -> Option<i64> {
+    let fields = msg.header_as("Date", mail_parser::HeaderForm::Raw);
+    let date = msg.date().filter(|date| date.is_valid())?;
+    (fields.len() == 1).then(|| date.to_timestamp())
 }
 
 /// The domain a passing DKIM result names its signature by: the signing
 /// domain (header.d), else the domain of the signature's identity
 /// (header.i), which is the signing domain or a subdomain of it (RFC 6376
 /// section 3.5). Gmail reports only the identity.
-fn dkim_domain<'a>(result: &AuthenticationResult<'a>) -> Option<&'a str> {
-    auth_property(result, "header.d")
-        .or_else(|| auth_property(result, "header.i").map(domain_of))
+fn dkim_domain<'a>(result: &'a AuthenticationResult) -> Option<&'a str> {
+    result
+        .property("header.d")
+        .or_else(|| result.property("header.i").map(domain_of))
         .filter(|domain| !domain.is_empty())
 }
 
 /// Classify only strong, receiver-reported authentication. SPF alone never
 /// qualifies: it authenticates the envelope sender and survives neither From
-/// spoofing nor many forwarding paths. Standard domain authentication needs
-/// both DMARC and a DKIM signature aligned with the visible From domain.
+/// spoofing nor many forwarding paths. Every result needs both DMARC and a
+/// DKIM signature aligned with the visible From domain, a logo too: DMARC
+/// also passes on an aligned SPF result alone (RFC 7489 section 4.2), which
+/// anyone sending through the same servers may get.
 fn sender_verification(
     results: &[AuthenticationResult<'_>],
     from: Option<&Address>,
@@ -3731,23 +3903,29 @@ fn sender_verification(
     };
 
     let dmarc_pass = results.iter().any(|result| {
-        result.method.eq_ignore_ascii_case("dmarc")
-            && result.result.eq_ignore_ascii_case("pass")
-            && auth_property(result, "header.from")
+        result.passed("dmarc")
+            && result
+                .property("header.from")
                 .is_some_and(|domain| domains_aligned(domain, from_domain))
+    });
+    let aligned_dkim_pass = results.iter().any(|result| {
+        result.passed("dkim")
+            && dkim_domain(result).is_some_and(|domain| domains_aligned(domain, from_domain))
     });
     // A logo means something only for mail that passed DMARC for its From
     // domain, which BIMI asks receivers to check before they look for one.
     // A bimi=pass on its own is anyone's claim.
     if dmarc_pass
+        && aligned_dkim_pass
         && let Some(bimi) = results.iter().find(|result| {
-            result.method.eq_ignore_ascii_case("bimi")
-                && result.result.eq_ignore_ascii_case("pass")
-                && auth_property(result, "header.d")
+            result.passed("bimi")
+                && result
+                    .property("header.d")
                     .is_none_or(|domain| domains_aligned(domain, from_domain))
         })
     {
-        return if auth_property(bimi, "policy.authority")
+        return if bimi
+            .property("policy.authority")
             .is_some_and(|value| value.eq_ignore_ascii_case("pass"))
         {
             SenderVerification::Brand
@@ -3755,18 +3933,11 @@ fn sender_verification(
             SenderVerification::Bimi
         };
     }
-    let aligned_dkim_pass = results.iter().any(|result| {
-        result.method.eq_ignore_ascii_case("dkim")
-            && result.result.eq_ignore_ascii_case("pass")
-            && dkim_domain(result).is_some_and(|domain| domains_aligned(domain, from_domain))
-    });
     if dmarc_pass && aligned_dkim_pass {
         return SenderVerification::Domain;
     }
 
-    if results.iter().any(|result| {
-        result.method.eq_ignore_ascii_case("compauth") && result.result.eq_ignore_ascii_case("pass")
-    }) {
+    if results.iter().any(|result| result.passed("compauth")) {
         return SenderVerification::Microsoft;
     }
 
@@ -3815,8 +3986,9 @@ pub fn is_one_click_post(raw: &str) -> bool {
 /// List-Unsubscribe-Post; without one, receivers should not offer one-click.
 ///
 /// Signatures are not verified here. As with the verified-sender badge, the
-/// result the receiving server put in the topmost Authentication-Results
-/// field (RFC 8601) decides, and its header.b (RFC 6008) tells which
+/// result in the topmost Authentication-Results field (RFC 8601) decides,
+/// once the caller knows the account's server wrote it
+/// (`repo::messages::vouches`), and its header.b (RFC 6008) tells which
 /// signature passed. When a server reports only the signing domain, every
 /// signature of that domain has to cover both fields. Each field has to
 /// appear exactly once: RFC 2369 allows no more, and a signature that covers
@@ -3837,13 +4009,11 @@ pub fn one_click_signed(raw: &[u8]) -> bool {
         .iter()
         .filter_map(|value| value.as_text().and_then(DkimSignature::parse))
         .collect();
-    let authentication = first_raw_header(&msg, "Authentication-Results").unwrap_or_default();
-    let authentication = without_comments(&authentication);
-    authentication_results(&authentication)
+    let field = topmost_authentication_results(&msg);
+    let read = AuthenticationResults::read(&field).unwrap_or_default();
+    read.results
         .iter()
-        .filter(|result| {
-            result.method.eq_ignore_ascii_case("dkim") && result.result.eq_ignore_ascii_case("pass")
-        })
+        .filter(|result| result.passed("dkim"))
         .any(|result| {
             let mut reported = signatures
                 .iter()
@@ -3897,16 +4067,16 @@ impl DkimSignature {
     /// its b= value (matched case-sensitively, RFC 6008), else by the domain
     /// it reports. An i= identity names the signing domain or a subdomain.
     fn reported_by(&self, result: &AuthenticationResult<'_>) -> bool {
-        if let Some(signature) = auth_property(result, "header.b") {
+        if let Some(signature) = result.property("header.b") {
             return !signature.is_empty() && self.signature.starts_with(signature);
         }
-        if let Some(domain) = auth_property(result, "header.d") {
+        if let Some(domain) = result.property("header.d") {
             return self
                 .domain
                 .trim_end_matches('.')
                 .eq_ignore_ascii_case(domain.trim_end_matches('.'));
         }
-        auth_property(result, "header.i").is_some_and(|identity| {
+        result.property("header.i").is_some_and(|identity| {
             let identity = domain_of(identity).trim_end_matches('.');
             let domain = self.domain.trim_end_matches('.');
             identity.eq_ignore_ascii_case(domain)
@@ -3947,13 +4117,10 @@ fn parse_headers(msg: &mail_parser::Message) -> ParsedHeaders {
     let from = msg.from().and_then(|f| f.first()).and_then(addr_from);
     let via = resolve_via(msg, from.as_ref());
     // Receiving MTAs prepend their result; older fields may be untrusted.
-    // Remove comments before splitting clauses because they may contain
-    // semicolons and text resembling method=result authentication claims.
-    let authentication_header = first_raw_header(msg, "Authentication-Results").unwrap_or_default();
-    let authentication_results_field = !authentication_header.is_empty();
-    let authentication_header = without_comments(&authentication_header);
-    let authentication_results = authentication_results(&authentication_header);
-    let sender_verification = sender_verification(&authentication_results, from.as_ref());
+    let field = topmost_authentication_results(msg);
+    let read = AuthenticationResults::read(&field);
+    let authentication_stamp = authentication_stamp(msg, &field, read.as_ref());
+    let sender_verification = sender_verification(&read.unwrap_or_default().results, from.as_ref());
     let (receipt_to, receipt_confirm) = receipt_request(msg);
 
     // multipart/report is the DSN/MDN envelope: bounces and read receipts.
@@ -4010,7 +4177,13 @@ fn parse_headers(msg: &mail_parser::Message) -> ParsedHeaders {
         to: collect_addrs(msg.to()),
         cc: collect_addrs(msg.cc()),
         bcc: collect_addrs(msg.bcc()),
+        reply_to: collect_addrs(msg.reply_to()),
         date_ms: msg.date().map(|d| d.to_timestamp() * 1000),
+        received_ms: msg
+            .received_all()
+            .next()
+            .and_then(|received| received.date.as_ref())
+            .map(|date| date.to_timestamp() * 1000),
         references: refs,
         reference_chain,
         is_automated,
@@ -4021,7 +4194,7 @@ fn parse_headers(msg: &mail_parser::Message) -> ParsedHeaders {
         list_id: raw_header(msg, "List-Id").and_then(|raw| list_id(&raw)),
         via,
         sender_verification,
-        authentication_results: authentication_results_field,
+        authentication_stamp,
         receipt_to,
         receipt_confirm,
         disposition_report,
@@ -4422,8 +4595,9 @@ fn collect_attachments(
     for (i, part) in message.attachments().enumerate() {
         let part_id = format!("{prefix}{i}");
         let media_type = embedded::part_media_type(part);
+        let filename = parameters::attachment_name(message, part);
         if let Some(calendars) = calendars.as_deref_mut()
-            && let Some(calendar) = calendar_part(&media_type, part.attachment_name())
+            && let Some(calendar) = calendar_part(&media_type, filename.as_deref())
             && calendar.reads(part.contents().len() as u64)
         {
             calendars.add(
@@ -4436,7 +4610,7 @@ fn collect_attachments(
         let is_inline = part_is_inline(embedded::disposition(part), content_id.is_some());
         let inner = part.message();
         // A message without a name of its own is named by its subject.
-        let filename = part.attachment_name().map(|s| s.to_string()).or_else(|| {
+        let filename = filename.or_else(|| {
             inner.and_then(|inner| message_file_name(inner.subject().unwrap_or_default()))
         });
         let shown = inner.filter(|_| {
@@ -4548,7 +4722,7 @@ pub fn extract_attachment(raw: &[u8], part_id: &str) -> Result<(Vec<u8>, Option<
         if indexes.peek().is_none() {
             return Ok((
                 part.contents().to_vec(),
-                part.attachment_name().map(|s| s.to_string()),
+                parameters::attachment_name(message, part),
             ));
         }
         message = part
@@ -4692,25 +4866,87 @@ pub(crate) struct EmbeddedImages {
     pub(crate) image_bytes: usize,
 }
 
-/// Measures the `src="data:image/...;base64,..."` images of `html` without
-/// decoding them.
-pub(crate) fn embedded_images(html: &str) -> EmbeddedImages {
-    const MARKER: &str = "src=\"data:image/";
-    let mut found = EmbeddedImages::default();
-    let mut rest = html;
-    while let Some(pos) = rest.find(MARKER) {
-        let after = &rest[pos + 5..];
-        let Some(end) = after.find('"') else {
-            break;
-        };
-        let uri = &after[..end];
-        if let Some((_, data)) = uri.split_once(";base64,") {
-            found.source_bytes = found.source_bytes.saturating_add(uri.len());
-            found.image_bytes = found.image_bytes.saturating_add(data.trim().len() / 4 * 3);
+/// The `src="data:image/...;base64,..."` images of `html`: where each one's
+/// address is, its media type and its base64 data, not decoded.
+fn data_uri_images(html: &str) -> impl Iterator<Item = (std::ops::Range<usize>, &str, &str)> {
+    const SRC: &str = "src=\"";
+    let mut offset = 0;
+    std::iter::from_fn(move || {
+        loop {
+            let start = offset + html[offset..].find("src=\"data:image/")? + SRC.len();
+            let uri = start..start + html[start..].find('"')?;
+            offset = uri.end + 1;
+            let address = &html[uri.start + "data:".len()..uri.end];
+            if let Some((media_type, data)) = address.split_once(";base64,") {
+                return Some((uri, media_type, data));
+            }
         }
-        rest = &after[end + 1..];
+    })
+}
+
+/// The `data:` images of `html` that [`build_message`] sends as parts of their
+/// own, numbered as they go out: where each one's address is, its file name,
+/// its media type and its bytes.
+fn images_to_send(
+    html: &str,
+) -> impl Iterator<Item = (std::ops::Range<usize>, String, String, Vec<u8>)> {
+    use base64::Engine;
+
+    data_uri_images(html)
+        .filter_map(|(uri, media_type, data)| {
+            let mime_type = image_media_type(media_type)?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data.trim())
+                .ok()?;
+            Some((uri, mime_type, bytes))
+        })
+        .enumerate()
+        .map(|(index, (uri, mime_type, bytes))| {
+            let filename = inline_image_filename(index + 1, &mime_type);
+            (uri, filename, mime_type, bytes)
+        })
+}
+
+/// Measures the `data:` images of `html` without decoding them.
+pub(crate) fn embedded_images(html: &str) -> EmbeddedImages {
+    let mut found = EmbeddedImages::default();
+    for (uri, _, data) in data_uri_images(html) {
+        found.source_bytes = found.source_bytes.saturating_add(uri.len());
+        found.image_bytes = found.image_bytes.saturating_add(data.trim().len() / 4 * 3);
     }
     found
+}
+
+/// Which of a sent message's own parts, `parts` by file name, the images in
+/// `html`, its local copy, are: that keeps them as `data:` addresses. With
+/// `mark`, each image's `src` then names its part
+/// ([`IMAGE_ATTACHMENT_ATTRIBUTE`]).
+pub(crate) fn sent_images_shown(
+    html: &mut String,
+    parts: &std::collections::HashMap<String, i64>,
+    mark: bool,
+) -> std::collections::HashSet<i64> {
+    // Where each image's `src` ends, and the part it is.
+    let images = images_to_send(html)
+        .filter_map(|(uri, filename, ..)| Some((uri.end + 1, *parts.get(&filename)?)))
+        .collect::<Vec<_>>();
+    if mark && !images.is_empty() {
+        let marks = images
+            .iter()
+            .map(|(_, id)| format!(" {IMAGE_ATTACHMENT_ATTRIBUTE}=\"{id}\""))
+            .collect::<Vec<_>>();
+        let marks_len = marks.iter().map(String::len).sum::<usize>();
+        let mut marked = String::with_capacity(html.len() + marks_len);
+        let mut copied = 0;
+        for ((src_end, _), mark) in images.iter().zip(&marks) {
+            marked.push_str(&html[copied..*src_end]);
+            marked.push_str(mark);
+            copied = *src_end;
+        }
+        marked.push_str(&html[copied..]);
+        *html = marked;
+    }
+    images.into_iter().map(|(_, id)| id).collect()
 }
 
 /// Replace `src="data:image/...;base64,..."` with `src="cid:..."` and return
@@ -4721,58 +4957,27 @@ fn extract_data_uri_images<'h>(
     html: &'h str,
     domain: &str,
 ) -> (std::borrow::Cow<'h, str>, Vec<InlineImage>) {
-    use base64::Engine;
-    const MARKER: &str = "src=\"data:image/";
-
-    if !html.contains(MARKER) {
-        return (std::borrow::Cow::Borrowed(html), Vec::new());
-    }
-    let mut out: Option<String> = None;
+    let mut out = String::new();
     let mut images = Vec::new();
-    let mut rest = html;
     let mut copied = 0;
-    while let Some(pos) = rest.find(MARKER) {
-        let source_start = html.len() - rest.len() + pos;
-        let after = &rest[pos + 5..]; // past `src="`, starts at `data:image/`
-        let Some(endq) = after.find('"') else {
-            break;
-        };
-        let uri = &after[..endq];
-        let decoded = uri
-            .strip_prefix("data:")
-            .and_then(|u| u.split_once(";base64,"))
-            .and_then(|(mime, b64)| {
-                let mime_type = image_media_type(mime)?;
-                base64::engine::general_purpose::STANDARD
-                    .decode(b64.trim())
-                    .ok()
-                    .map(|bytes| (mime_type, bytes))
-            });
-        if let Some((mime_type, bytes)) = decoded {
-            let index = images.len() + 1;
-            let cid = format!("img{index}.{}@{domain}", rand_token());
-            let output = out.get_or_insert_with(String::new);
-            output.push_str(&html[copied..source_start]);
-            output.push_str("src=\"cid:");
-            output.push_str(&cid);
-            output.push('"');
-            copied = source_start + 5 + endq + 1;
-            images.push(InlineImage {
-                filename: inline_image_filename(index, &mime_type),
-                mime_type,
-                cid,
-                bytes,
-            });
-        }
-        rest = &after[endq + 1..];
+    for (uri, filename, mime_type, bytes) in images_to_send(html) {
+        let cid = format!("img{}.{}@{domain}", images.len() + 1, rand_token());
+        out.push_str(&html[copied..uri.start]);
+        out.push_str("cid:");
+        out.push_str(&cid);
+        copied = uri.end;
+        images.push(InlineImage {
+            filename,
+            mime_type,
+            cid,
+            bytes,
+        });
     }
-    match out {
-        Some(mut output) => {
-            output.push_str(&html[copied..]);
-            (std::borrow::Cow::Owned(output), images)
-        }
-        None => (std::borrow::Cow::Borrowed(html), images),
+    if images.is_empty() {
+        return (std::borrow::Cow::Borrowed(html), images);
     }
+    out.push_str(&html[copied..]);
+    (std::borrow::Cow::Owned(out), images)
 }
 
 /// The HTML part of a message with the images it shows: on their own, the
@@ -4897,7 +5102,9 @@ fn plain_text_part(text: &str) -> mail_builder::mime::MimePart<'static> {
 /// `bytes` in base64, in lines of 76 characters.
 pub(crate) fn base64_lines(bytes: &[u8]) -> String {
     let mut encoded = Vec::with_capacity(bytes.len() / 3 * 4 + bytes.len() / 57 * 2 + 4);
-    mail_builder::encoders::base64::base64_encode_mime(bytes, &mut encoded, false)
+    mail_builder::encoders::Base64Encoder::new()
+        .wrap_lines()
+        .encode_to_writer(bytes, &mut encoded)
         .expect("writing to a Vec doesn't fail");
     String::from_utf8(encoded).expect("base64 is ASCII")
 }
@@ -5391,34 +5598,71 @@ fn plain_message_id(value: &str) -> Option<&str> {
 }
 
 /// Whether `email` can go between `<` and `>` as it is. A control character
-/// would end the header line, and outside a quoted local part a bracket,
-/// comma, semicolon, quote or space would end the address or start another.
-/// Some addresses come straight from received mail, such as where a read
-/// receipt goes.
-fn plain_address(email: &str) -> bool {
+/// would end the header line, and one of RFC 5322's specials or a space would
+/// end the address or start something else, except in a quoted local part
+/// or in the brackets of a domain that is an IP address. Dots may stand
+/// anywhere, as real addresses have two in a row. Some addresses come straight
+/// from received mail, such as where a read receipt goes.
+pub(crate) fn plain_address(email: &str) -> bool {
     let Some((local, domain)) = email.rsplit_once('@') else {
         return false;
     };
-    let quoted = local.len() >= 2 && local.starts_with('"') && local.ends_with('"');
-    !local.is_empty()
-        && !domain.is_empty()
-        && !email.chars().any(char::is_control)
-        && !(if quoted { domain } else { email })
-            .chars()
-            .any(|character| {
-                character.is_whitespace() || matches!(character, '<' | '>' | ',' | ';' | '"')
-            })
+    let quoted = local
+        .strip_prefix('"')
+        .and_then(|local| local.strip_suffix('"'));
+    let literal = domain
+        .strip_prefix('[')
+        .and_then(|domain| domain.strip_suffix(']'));
+    !email.chars().any(char::is_control)
+        && quoted.map_or_else(|| plain_atoms(local), plain_quoted)
+        && literal.map_or_else(
+            || plain_atoms(domain),
+            |literal| plain_atoms(&literal.replace(':', "")),
+        )
+}
+
+/// Whether `part` of an address has only characters that need no quotation
+/// marks (RFC 5322 section 3.2.3), or dots.
+fn plain_atoms(part: &str) -> bool {
+    !part.is_empty()
+        && !part.chars().any(|character| {
+            character.is_whitespace()
+                || matches!(
+                    character,
+                    '<' | '>' | ',' | ';' | '"' | '(' | ')' | '[' | ']' | ':' | '\\' | '@'
+                )
+        })
+}
+
+/// Whether `inner` can stand between quotation marks as it is: one in it
+/// needs a backslash before it, and a backslash a character after it (RFC
+/// 5321 section 4.1.2). Angle brackets and parentheses can't, with a backslash
+/// or without: signs that some programs read as the end of the address.
+fn plain_quoted(inner: &str) -> bool {
+    if inner.is_empty() || inner.contains(['<', '>', '(', ')']) {
+        return false;
+    }
+    let mut characters = inner.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '"' => return false,
+            '\\' if characters.next().is_none() => return false,
+            _ => {}
+        }
+    }
+    true
 }
 
 /// Fails unless every address can go into the message's headers as it is.
-fn check_addresses<'a>(addresses: impl IntoIterator<Item = &'a Address>) -> Result<()> {
+pub fn check_addresses<'a>(addresses: impl IntoIterator<Item = &'a Address>) -> Result<()> {
     match addresses
         .into_iter()
         .find(|address| !plain_address(&address.email))
     {
-        Some(address) => Err(CoreError::Mime(format!(
-            "{:?} is not an address a message can go to",
-            address.email
+        // The sender of a message that isn't sent reads this.
+        Some(address) => Err(CoreError::Other(format!(
+            "{} is not an address a message can go to",
+            address.email.replace(char::is_control, " ")
         ))),
         None => Ok(()),
     }
@@ -6127,6 +6371,190 @@ mod tests {
         assert!(parsed.text.unwrap().contains("Hello Bob"));
     }
 
+    /// A message carrying one file under `headers`, after a text part.
+    fn with_file(headers: &str) -> String {
+        format!(
+            "Content-Type: multipart/mixed; boundary=b\r\n\r\n\
+             --b\r\nContent-Type: text/plain\r\n\r\nHello\r\n\
+             --b\r\n{headers}\r\n\r\nPDF\r\n--b--\r\n"
+        )
+    }
+
+    #[test]
+    fn whole_message_joins_rfc2231_sections_before_decoding() {
+        let file = "Content-Type: application/octet-stream\r\nContent-Disposition: attachment;";
+        for (headers, expected) in [
+            (
+                "Content-Type: application/pdf; name*0*=UTF-8''%E8%AB;\r\n name*1*=%8B.pdf\r\n\
+                 Content-Disposition: attachment"
+                    .to_owned(),
+                "請.pdf",
+            ),
+            (
+                "Content-Type: application/pdf; name*0*=UTF-8''%E8%AB; name*1*=%8B.pdf".to_owned(),
+                "請.pdf",
+            ),
+            (
+                "Content-Type: application/pdf; name=fallback.pdf\r\n\
+                 Content-Disposition: attachment; FILENAME*0*=UTF-8''%E8;\r\n filename*1*=%AB%8B; filename*2=.pdf"
+                    .to_owned(),
+                "請.pdf",
+            ),
+            (
+                "Content-Type: application/pdf; name*0*=UTF-8''%E8%AB; name*1*=%8B.pdf\r\n\
+                 Content-Disposition: attachment; filename=\"selected;name.pdf\""
+                    .to_owned(),
+                "selected;name.pdf",
+            ),
+            // The example in RFC 2231 section 4.1.
+            (
+                format!(
+                    "{file} filename*0*=us-ascii'en'This%20is%20even%20more%20;\r\n \
+                     filename*1*=%2A%2A%2Afun%2A%2A%2A%20;\r\n filename*2=\"isn't it!\""
+                ),
+                "This is even more ***fun*** isn't it!",
+            ),
+            // Every section is in the charset of the first.
+            (
+                format!("{file} filename*0*=iso-8859-1''caf%E9; filename*1*=%20d%E9j%E0.txt"),
+                "café déjà.txt",
+            ),
+            (
+                format!("{file} filename*0*=shift_jis''%82; filename*1*=%A0.txt"),
+                "あ.txt",
+            ),
+            (
+                format!(
+                    "{file} filename*0*=iso-2022-jp''%1B%24B%24%22%24;\r\n \
+                     filename*1*=%24%1B%28B.txt"
+                ),
+                "あい.txt",
+            ),
+            // A later section in a 7-bit charset reads as ASCII on its own.
+            (
+                format!(
+                    "{file} filename*0*=iso-2022-jp''%1B%24B%24%22;\r\n \
+                     filename*1*=%24%24%1B%28B.txt"
+                ),
+                "あい.txt",
+            ),
+            // Sections come before a plain parameter of the same name.
+            (
+                format!(
+                    "{file} filename=\"request.pdf\"; filename*0*=UTF-8''%E8%AB%8B; filename*1*=.pdf"
+                ),
+                "請.pdf",
+            ),
+            // Encoded-words are decoded once the sections are joined.
+            (
+                format!("{file} filename*0=\"=?UTF-8?B?6KuL?=\"; filename*1=\"=?UTF-8?B?5rGC?=.pdf\""),
+                "請求.pdf",
+            ),
+            // Sections join up to the first one missing.
+            (
+                format!("{file} filename*0*=UTF-8''first; filename*2*=last"),
+                "first",
+            ),
+            // mail-parser reads the last copy of a field.
+            (
+                format!(
+                    "{file} filename*0*=UTF-8''first; filename*1*=.pdf\r\n\
+                     Content-Disposition: attachment; filename*0*=UTF-8''%E8%AB; filename*1*=%8B.pdf"
+                ),
+                "請.pdf",
+            ),
+            // A quoted value is one value, whatever it holds.
+            (
+                "Content-Type: application/octet-stream; other=\"x; name*0*=UTF-8''a; y\";\r\n \
+                 name*0*=UTF-8''%E8%AB; name*1*=%8B.pdf"
+                    .to_owned(),
+                "請.pdf",
+            ),
+            // A filename that doesn't decode leaves the name to Content-Type.
+            (
+                "Content-Type: application/octet-stream; name=plain.pdf\r\n\
+                 Content-Disposition: attachment; filename*0*=UTF-8''%E8; filename*1*=%AB"
+                    .to_owned(),
+                "plain.pdf",
+            ),
+        ] {
+            let raw = with_file(&headers);
+            let parsed = parse_message(raw.as_bytes()).unwrap();
+            let file = &parsed.attachments[0];
+            assert_eq!(file.filename.as_deref(), Some(expected), "{headers}");
+            let (bytes, name) = extract_attachment(raw.as_bytes(), &file.part_id).unwrap();
+            assert_eq!(name.as_deref(), Some(expected), "{headers}");
+            assert_eq!(bytes, b"PDF");
+        }
+    }
+
+    #[test]
+    fn whole_message_leaves_unusual_rfc2231_sections_to_mail_parser() {
+        use mail_parser::MimeHeaders;
+
+        let file = "Content-Type: application/octet-stream\r\nContent-Disposition: attachment;";
+        for params in [
+            // Bytes that aren't UTF-8, and no other name.
+            "filename*0*=UTF-8''%E8; filename*1*=%AB",
+            // A control character.
+            "filename*0*=UTF-8''%E8%AB%8B%00; filename*1*=.pdf",
+            // A comment.
+            "filename*0*=UTF-8''%E8%AB; (note) filename*1*=%8B.pdf",
+        ] {
+            let raw = with_file(&format!("{file} {params}"));
+            let message = mail_parser::MessageParser::default()
+                .parse(raw.as_bytes())
+                .unwrap();
+            let expected = message
+                .attachments()
+                .next()
+                .and_then(|part| part.attachment_name());
+            assert!(expected.is_some(), "{params}");
+            let parsed = parse_message(raw.as_bytes()).unwrap();
+            assert_eq!(
+                parsed.attachments[0].filename.as_deref(),
+                expected,
+                "{params}"
+            );
+            let (_, name) = extract_attachment(raw.as_bytes(), "0").unwrap();
+            assert_eq!(name.as_deref(), expected, "{params}");
+        }
+    }
+
+    #[test]
+    fn a_forwarded_message_joins_rfc2231_sections_too() {
+        use base64::Engine;
+
+        let inner = "Content-Type: multipart/mixed; boundary=i\r\n\r\n\
+                     --i\r\nContent-Type: text/plain\r\n\r\nInside\r\n\
+                     --i\r\nContent-Type: application/octet-stream; name*0*=UTF-8''%E8%AB;\r\n \
+                     name*1*=%8B.pdf\r\n\r\nPDF\r\n--i--\r\n";
+        for (encoding, body) in [
+            ("7bit", inner.to_owned()),
+            (
+                "base64",
+                base64::engine::general_purpose::STANDARD.encode(inner),
+            ),
+        ] {
+            let raw = format!(
+                "Content-Type: multipart/mixed; boundary=b\r\n\r\n\
+                 --b\r\nContent-Type: text/plain\r\n\r\nHello\r\n\
+                 --b\r\nContent-Type: message/rfc822\r\nContent-Transfer-Encoding: {encoding}\r\n\r\n\
+                 {body}\r\n--b--\r\n"
+            );
+            let parsed = parse_message(raw.as_bytes()).unwrap();
+            let file = parsed
+                .attachments
+                .iter()
+                .find(|file| file.part_id == "0.0")
+                .unwrap();
+            assert_eq!(file.filename.as_deref(), Some("請.pdf"), "{encoding}");
+            let (bytes, name) = extract_attachment(raw.as_bytes(), "0.0").unwrap();
+            assert_eq!(name.as_deref(), Some("請.pdf"), "{encoding}");
+            assert_eq!(bytes, b"PDF");
+        }
+    }
+
     #[test]
     fn attachment_with_content_id_is_not_inline() {
         let raw = b"From: alice@example.com\r\nTo: bob@example.com\r\nSubject: Raport\r\nContent-Type: multipart/mixed; boundary=b1\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nHi\r\n--b1\r\nContent-Type: application/msword; name=\"raport.docx\"\r\nContent-Disposition: attachment; filename=\"raport.docx\"\r\nContent-ID: <f_mqkxxopb0>\r\nContent-Transfer-Encoding: base64\r\n\r\nAAAA\r\n--b1--\r\n";
@@ -6289,12 +6717,36 @@ mod tests {
     #[test]
     fn bimi_authority_pass_is_a_verified_brand() {
         let raw = concat!(
-            "Authentication-Results: mx.example; dmarc=pass header.from=brand.example; ",
+            "Authentication-Results: mx.example; dkim=pass header.d=brand.example; ",
+            "dmarc=pass header.from=brand.example; ",
             "bimi=pass header.d=brand.example header.selector=default policy.authority=pass\r\n",
             "From: Brand <hello@brand.example>\r\nSubject: hi\r\n\r\nbody"
         );
         let headers = parse_message(raw.as_bytes()).unwrap().headers;
         assert_eq!(headers.sender_verification, SenderVerification::Brand);
+    }
+
+    /// DMARC passes on an aligned SPF result too, which a sender using the
+    /// same servers as the brand may get. A logo needs the brand's DKIM
+    /// signature as well.
+    #[test]
+    fn bimi_without_an_aligned_dkim_pass_verifies_nothing() {
+        for dkim in ["", "dkim=none; ", "dkim=pass header.d=attacker.example; "] {
+            let raw = format!(
+                "Authentication-Results: mx.example; {dkim}spf=pass smtp.mailfrom=brand.example; \
+                 dmarc=pass header.from=brand.example; \
+                 bimi=pass header.d=brand.example policy.authority=pass\r\n\
+                 From: Brand <hello@brand.example>\r\nSubject: hi\r\n\r\nbody"
+            );
+            assert_eq!(
+                parse_message(raw.as_bytes())
+                    .unwrap()
+                    .headers
+                    .sender_verification,
+                SenderVerification::None,
+                "{dkim}"
+            );
+        }
     }
 
     #[test]
@@ -6316,14 +6768,16 @@ mod tests {
                 ),
                 "{results}"
             );
-            assert!(headers.authentication_results);
+            let stamp = headers.authentication_stamp.unwrap();
+            assert_eq!(stamp.authserv_id.as_deref(), Some("attacker.example"));
         }
         let raw = "From: Brand <hello@brand.example>\r\nSubject: hi\r\n\r\nbody";
         assert!(
-            !parse_message(raw.as_bytes())
+            parse_message(raw.as_bytes())
                 .unwrap()
                 .headers
-                .authentication_results
+                .authentication_stamp
+                .is_none()
         );
     }
 
@@ -6421,6 +6875,65 @@ mod tests {
         );
         let headers = parse_message(raw.as_bytes()).unwrap().headers;
         assert_eq!(headers.sender_verification, SenderVerification::None);
+    }
+
+    /// The topmost field of a message with `field` above another one.
+    fn topmost_stamp(field: &str) -> AuthenticationStamp {
+        let raw = format!(
+            "Authentication-Results: {field}\r\n\
+             Authentication-Results: below.example; dkim=pass header.d=example.com\r\n\
+             From: a@example.com\r\nSubject: hi\r\n\r\nbody"
+        );
+        parse_message(raw.as_bytes())
+            .unwrap()
+            .headers
+            .authentication_stamp
+            .unwrap()
+    }
+
+    #[test]
+    fn names_the_server_of_the_topmost_authentication_results_field() {
+        let id = |field: &str| topmost_stamp(field).authserv_id;
+        let named = |id: &str| Some(id.to_owned());
+        assert_eq!(
+            id("mx.google.com;\r\n       dkim=pass header.i=@example.com"),
+            named("mx.google.com")
+        );
+        // A version may follow the name (RFC 8601 section 2.2).
+        assert_eq!(
+            id("MX.Microsoft.com 1; spf=pass smtp.mailfrom=example.com"),
+            named("mx.microsoft.com")
+        );
+        assert_eq!(
+            id("(the receiver) \"mx.example\"; dkim=pass"),
+            named("mx.example")
+        );
+        // Microsoft's servers long opened theirs with a result.
+        assert_eq!(
+            id("spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=example.com; dmarc=pass"),
+            None
+        );
+        // A field that doesn't read names no server.
+        assert_eq!(id("mx.google.com example; dkim=pass"), named(""));
+        assert_eq!(id("; dkim=pass"), named(""));
+        assert_eq!(id("mx.google.com; dkim=pass (a"), named(""));
+    }
+
+    #[test]
+    fn a_refolded_authentication_results_field_keeps_its_digests() {
+        let digests = |field: &str| topmost_stamp(field).as_copied;
+        let field = digests("mx.google.com; dkim=pass header.i=@example.com; dmarc=pass");
+        assert_eq!(
+            digests(concat!(
+                "MX.Google.com;\r\n\tdkim=pass (good signature)\r\n",
+                "  header.i=@Example.com; dmarc=pass"
+            )),
+            field
+        );
+        assert_ne!(
+            digests("mx.google.com; dkim=pass header.i=@example.org; dmarc=pass"),
+            field
+        );
     }
 
     #[test]
@@ -6797,6 +7310,24 @@ mod tests {
     }
 
     #[test]
+    fn the_topmost_received_field_dates_the_arrival() {
+        let headers = parse_header_block(
+            b"Received: from mx.example.net by mail.example.org with LMTP;\r\n \
+              Tue, 15 Dec 2026 10:00:05 +0100\r\n\
+              Received: from sender.example.com by mx.example.net;\r\n \
+              Mon, 14 Dec 2026 09:00:00 +0000\r\n\
+              Date: Sun, 13 Dec 2026 08:00:00 +0000\r\n\
+              Subject: Late\r\n\r\n",
+        )
+        .unwrap();
+        assert_eq!(headers.received_ms, Some(1_797_325_205_000));
+        assert_eq!(headers.date_ms, Some(1_797_148_800_000));
+        // A message that never passed a server records no arrival.
+        let headers = parse_header_block(b"Subject: Draft\r\n\r\n").unwrap();
+        assert_eq!(headers.received_ms, None);
+    }
+
+    #[test]
     fn importance_goes_out_for_outlook_and_thunderbird_alike() {
         let high = OutgoingMessage {
             importance: Importance::High,
@@ -6837,6 +7368,161 @@ mod tests {
             !String::from_utf8(raw)
                 .unwrap()
                 .contains("Disposition-Notification-To")
+        );
+    }
+
+    #[test]
+    fn an_address_goes_out_only_when_each_part_is_whole() {
+        for email in [
+            "a@x.test",
+            "a..b@x.test",
+            "a.@x.test",
+            "o'neil+list=x@x.test",
+            "zoë@bücher.test",
+            r#""a b"@x.test"#,
+            r#""a\"b"@x.test"#,
+            r#""a\\"@x.test"#,
+            r#""a@b"@x.test"#,
+            r#""a,b"@x.test"#,
+            r#""a;b:c"@x.test"#,
+            "a@[192.0.2.1]",
+            "a@[IPv6:2001:db8::1]",
+        ] {
+            assert!(super::plain_address(email), "{email}");
+        }
+        for email in [
+            r#""a"b"@x.test"#,
+            r#""a\"@x.test"#,
+            r#"""@x.test"#,
+            r#"""""@x.test"#,
+            r#""a>b"@x.test"#,
+            r#""a\>b"@x.test"#,
+            r#""a<b"@x.test"#,
+            r#""a(b"@x.test"#,
+            r#""a\(b"@x.test"#,
+            r#""a)b"@x.test"#,
+            r#""a@x.test"#,
+            r#"a"@x.test"#,
+            r#"a"b"@x.test"#,
+            "a(b@x.test",
+            "a)b@x.test",
+            "a[b@x.test",
+            "a]b@x.test",
+            "a:b@x.test",
+            r"a\b@x.test",
+            "a@b@x.test",
+            "a b@x.test",
+            "a@x.test(b",
+            "a@x:test",
+            "a@[192.0.2.1",
+            "a@[]",
+            "a@",
+            "@x.test",
+            "a",
+        ] {
+            assert!(!super::plain_address(email), "{email}");
+        }
+    }
+
+    /// Names with letters outside ASCII and punctuation.
+    const NAMES: [&str; 3] = [
+        "Jörg \"JJ\" Bücher",
+        "Müller, Anna (Büro)",
+        "Zoë \"Zo\" Smith, Sales (Berlin)",
+    ];
+
+    /// Each address in the header field `field` of `raw` has its name in one
+    /// encoded word, without quotation marks around it or signs in it that
+    /// RFC 2047 section 5 (3) doesn't allow in a name.
+    fn assert_encoded_names(raw: &[u8], field: &str, count: usize) {
+        let text = String::from_utf8(raw.to_vec()).unwrap();
+        let (headers, _) = text.split_once("\r\n\r\n").unwrap();
+        let headers = headers.replace("\r\n\t", " ").replace("\r\n ", " ");
+        let start = format!("{field}: ");
+        let value = headers
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .unwrap_or_else(|| panic!("no {field} in {headers}"));
+        let entries: Vec<_> = value.split(',').map(str::trim).collect();
+        assert_eq!(entries.len(), count, "{field}: {value}");
+        for entry in entries {
+            let (name, address) = entry.split_once(' ').unwrap();
+            assert!(
+                address.starts_with('<') && address.ends_with("@example.com>"),
+                "{field}: {value}"
+            );
+            let word = name
+                .strip_prefix("=?utf-8?")
+                .and_then(|word| word.strip_suffix("?="))
+                .unwrap_or_else(|| panic!("{field}: {value}"));
+            assert!(!word.contains(['"', '<', '>', ',', '(', ')']), "{value}");
+        }
+    }
+
+    #[test]
+    fn names_with_accents_and_signs_go_out_as_encoded_words() {
+        let people = NAMES.map(|name| Address {
+            name: Some(name.into()),
+            email: "someone@example.com".into(),
+        });
+        for person in &people {
+            let one = std::slice::from_ref(person);
+            let (_, raw) = build_message(&OutgoingMessage {
+                from: person.clone(),
+                reply_to: Some(person.clone()),
+                to: &people,
+                cc: one,
+                bcc: one,
+                receipt_to: one,
+                ..outgoing("Hi", None)
+            })
+            .unwrap();
+            assert_encoded_names(&raw, "To", NAMES.len());
+            for field in [
+                "From",
+                "Reply-To",
+                "Cc",
+                "Bcc",
+                "Disposition-Notification-To",
+            ] {
+                assert_encoded_names(&raw, field, 1);
+            }
+            let headers = parse_header_block(&raw).unwrap();
+            assert_eq!(headers.from.as_ref(), Some(person));
+            assert_eq!(headers.to, people);
+            for read in [&headers.reply_to, &headers.cc, &headers.bcc] {
+                assert_eq!(read, one);
+            }
+
+            let (_, raw) = build_read_receipt(&ReadReceipt {
+                recipient: person,
+                to: one,
+                original_subject: "Plan",
+                original_message_id: None,
+                user_agreed: true,
+                reporting_domain: "example.com",
+            })
+            .unwrap();
+            assert_encoded_names(&raw, "From", 1);
+            assert_encoded_names(&raw, "To", 1);
+            let headers = parse_header_block(&raw).unwrap();
+            assert_eq!(headers.from.as_ref(), Some(person));
+            assert_eq!(headers.to, one);
+        }
+    }
+
+    #[test]
+    fn base64_goes_in_lines_of_76_characters() {
+        use base64::Engine as _;
+        let bytes: Vec<u8> = (0..=255).cycle().take(200).collect();
+        let lines = base64_lines(&bytes);
+        assert!(lines.lines().all(|line| line.len() <= 76), "{lines}");
+        assert!(lines.lines().count() > 1 && !lines.replace("\r\n", "").contains('\n'));
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(lines.replace("\r\n", ""))
+                .unwrap(),
+            bytes
         );
     }
 
@@ -7592,6 +8278,40 @@ mod tests {
             }
         );
         assert_eq!(embedded_images("<p>none</p>"), EmbeddedImages::default());
+    }
+
+    /// The images in a sent message's own copy name the parts they went out
+    /// as. An image that didn't go out doesn't count.
+    #[test]
+    fn embedded_images_name_the_parts_they_are_sent_as() {
+        let html = concat!(
+            r#"<img src="data:image/png;base64,AQID"><img src="data:image/;base64,AQID">"#,
+            r#"<img src="data:image/png;base64,invalid!"><img src="https://example.com/x.png">"#,
+            r#"<img src="data:image/JPEG;base64,/9j/" alt="é">"#,
+        );
+        let (_, images) = extract_data_uri_images(html, "example.com");
+        let sent = Vec::from_iter(images.into_iter().map(|image| image.filename));
+        assert_eq!(sent, ["image1.png", "image2.jpg"]);
+
+        let parts = std::collections::HashMap::from_iter(sent.into_iter().zip([7, 8]));
+        let both = std::collections::HashSet::from([7, 8]);
+        let mut unmarked = html.to_owned();
+        assert_eq!(sent_images_shown(&mut unmarked, &parts, false), both);
+        assert_eq!(unmarked, html);
+        let mut marked = html.to_owned();
+        assert_eq!(sent_images_shown(&mut marked, &parts, true), both);
+        assert_eq!(
+            marked,
+            concat!(
+                r#"<img src="data:image/png;base64,AQID" data-attachment="7">"#,
+                r#"<img src="data:image/;base64,AQID">"#,
+                r#"<img src="data:image/png;base64,invalid!"><img src="https://example.com/x.png">"#,
+                r#"<img src="data:image/JPEG;base64,/9j/" data-attachment="8" alt="é">"#,
+            )
+        );
+        let mut other = html.to_owned();
+        assert!(sent_images_shown(&mut other, &Default::default(), true).is_empty());
+        assert_eq!(other, html);
     }
 
     #[test]

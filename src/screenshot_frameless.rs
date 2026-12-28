@@ -25,35 +25,6 @@ fn frameless_screenshots() {
     let screen = ScreenshotWindow::new(SCALE);
     let app = &screen.app;
 
-    let subject = |index: usize| {
-        app.get_emails()
-            .row_data(index)
-            .map(|row| row.subject)
-            .unwrap_or_default()
-    };
-    app.global::<TabsUi>()
-        .set_rows(ModelRc::new(VecModel::from(vec![
-            TabRow {
-                id: 1,
-                workspace: "mail".into(),
-                active: true,
-                ..Default::default()
-            },
-            TabRow {
-                id: 2,
-                workspace: "mail".into(),
-                title: subject(1),
-                active: false,
-                ..Default::default()
-            },
-            TabRow {
-                id: 3,
-                workspace: "calendar".into(),
-                active: false,
-                ..Default::default()
-            },
-        ])));
-
     let draw = |name: &str, width: u32, height: u32| {
         // Lay out at this size first so the body matches the reader's width
         // and the message colors of the current theme.

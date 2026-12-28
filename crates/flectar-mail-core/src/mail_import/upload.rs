@@ -126,6 +126,12 @@ impl crate::Core {
                 uploader: Box::new(sync::gmail::Uploader::new(self.sync_ctx(), config.clone())?),
                 insert: false,
             },
+            MailProtocol::Graph => {
+                return Err(CoreError::Other(
+                    "Importing existing messages into a Microsoft Graph mailbox isn't supported."
+                        .into(),
+                ));
+            }
             MailProtocol::Exchange => Remote::Exchange { client: None },
             MailProtocol::Pop3 | MailProtocol::Local => {
                 return Err(CoreError::Other(
@@ -306,6 +312,11 @@ impl crate::Core {
                         )?),
                         insert: true,
                     },
+                    MailProtocol::Graph => {
+                        return Err(CoreError::Other(
+                            "Importing existing messages into a Microsoft Graph mailbox isn't supported.".into(),
+                        ));
+                    }
                     MailProtocol::Exchange => Remote::Exchange { client: None },
                     MailProtocol::Pop3 | MailProtocol::Local => {
                         return Err(CoreError::Other(
@@ -498,6 +509,15 @@ impl crate::Core {
                 return Ok(Outcome::Present);
             }
         }
+        // Before the server has the copy, which the account's sync may
+        // fetch at once.
+        let account_id = config.id;
+        let stamp = message.parsed.headers.authentication_stamp.clone();
+        self.db
+            .write(move |conn| {
+                repo::messages::note_copied_authentication_results(conn, account_id, stamp.as_ref())
+            })
+            .await?;
         let seen = message.recorded.read.unwrap_or(true);
         let flagged = message.recorded.starred;
         let date_ms = message.parsed.headers.date_ms.or(message.stored_at);
@@ -843,13 +863,9 @@ impl crate::Core {
         client: &'a mut Option<Box<jmap::client::ConnectedClient>>,
     ) -> Result<&'a mut jmap::client::ConnectedClient> {
         if client.is_none() {
-            let secret = crate::accounts::credentials::load_async(
-                self.credentials.clone(),
-                config.id,
-                crate::accounts::credentials::Slot::Password,
-            )
-            .await?;
-            *client = Some(Box::new(jmap::client::connect(config, &secret).await?));
+            *client = Some(Box::new(
+                jmap::client::connect_signed_in(&self.db, &self.credentials, config).await?,
+            ));
         }
         client
             .as_deref_mut()
@@ -934,7 +950,10 @@ async fn gmail_upload(
 /// asked to slow down.
 fn retryable(error: &CoreError) -> bool {
     match error {
-        CoreError::Network(_) | CoreError::Offline | CoreError::RateLimited { .. } => true,
+        CoreError::Network(_)
+        | CoreError::NotConnected(_)
+        | CoreError::Offline
+        | CoreError::RateLimited { .. } => true,
         CoreError::Imap(reason) | CoreError::Jmap(reason) => queue::is_connection_failure(reason),
         _ => false,
     }

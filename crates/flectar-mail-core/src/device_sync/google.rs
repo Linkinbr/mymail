@@ -119,7 +119,7 @@ impl Google {
             // Android signs in to Google through Play services, which renews
             // the token itself.
             let given = platform
-                .authorize_platform(Provider::Gmail, &SCOPES, false)
+                .authorize_platform(Provider::Gmail, &SCOPES, Some(&self.account), false)
                 .await
                 .ok_or(CoreError::NeedsReauth)??;
             RefreshedToken::new(given.access_token, given.expires_in)

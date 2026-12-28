@@ -15,7 +15,7 @@
 
 use crate::error::{CoreError, LimitKind};
 use crate::models::{AccountSettings, CheckInterval, now_ms};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -25,6 +25,11 @@ use tokio::time::Instant;
 const FAILURE_FIRST: Duration = Duration::from_secs(1);
 /// The longest wait after such failures.
 const FAILURE_MOST: Duration = Duration::from_secs(5 * 60);
+/// The longest wait before mail that couldn't reach its server is sent again.
+const SEND_MOST: Duration = Duration::from_secs(30);
+/// A message whose last try is longer ago than this starts over with the
+/// first wait, as after a night's sleep. Longer than a try and its wait take.
+const SEND_FORGOTTEN_MS: i64 = 10 * 60 * 1000;
 /// The first wait when a server asked to wait without saying how long.
 const LIMIT_FIRST: Duration = Duration::from_secs(60);
 /// The longest wait for a server that keeps asking to wait.
@@ -53,8 +58,8 @@ const QUOTA_WINDOW: Duration = Duration::from_secs(60);
 /// to [`REFUSED_MOST`]. The same sign-in won't work if tried again unchanged
 /// (RFC 9051 7.1), and fail2ban bans an address after 5 failures in 10
 /// minutes by default.
-const REFUSED_FIRST: Duration = Duration::from_secs(5 * 60);
-const REFUSED_MOST: Duration = Duration::from_secs(5 * 60 * 60);
+pub(crate) const REFUSED_FIRST: Duration = Duration::from_secs(5 * 60);
+pub(crate) const REFUSED_MOST: Duration = Duration::from_secs(5 * 60 * 60);
 
 /// Accounts that start together connect at once up to this many; the rest
 /// take turns.
@@ -138,14 +143,14 @@ impl Backoff {
 }
 
 /// `first`, doubled `times` times, at most `most`.
-fn doubled(first: Duration, most: Duration, times: u32) -> Duration {
+pub(crate) fn doubled(first: Duration, most: Duration, times: u32) -> Duration {
     first
         .checked_mul(1u32.checked_shl(times.min(31)).unwrap_or(u32::MAX))
         .map_or(most, |wait| wait.min(most))
 }
 
 /// `wait`, longer or shorter by up to a quarter.
-fn spread(wait: Duration, random: f64) -> Duration {
+pub(crate) fn spread(wait: Duration, random: f64) -> Duration {
     wait.mul_f64(1.0 - SPREAD + 2.0 * SPREAD * random.clamp(0.0, 1.0))
 }
 
@@ -202,8 +207,8 @@ pub(crate) fn check_interval(settings: &AccountSettings, app: Duration) -> Optio
 }
 
 /// Whether the server tells the account of new mail as it arrives (IMAP
-/// IDLE, JMAP's event source). An account that checks only when asked
-/// doesn't listen either.
+/// IDLE, JMAP's event source, Exchange's streaming notifications). An
+/// account that checks only when asked doesn't listen either.
 pub(crate) fn push(settings: &AccountSettings) -> bool {
     settings.push && settings.check_interval != CheckInterval::Manual
 }
@@ -288,6 +293,12 @@ struct PaceState {
     /// How waits grow while the server keeps asking to wait.
     limits: Backoff,
     pause: Option<Pause>,
+    /// Messages whose last try reached no server, by action: how many tries
+    /// in a row, and when the last one was by the wall clock, which goes on
+    /// while the device sleeps.
+    unsent: HashMap<i64, (u32, i64)>,
+    /// Messages someone wanted back while a try was under way.
+    wanted_back: HashSet<i64>,
     /// Connections allowed for background work, and permits to retire when
     /// they come back.
     bulk_allowed: usize,
@@ -309,6 +320,8 @@ impl AccountPace {
             state: Mutex::new(PaceState {
                 limits: Backoff::default(),
                 pause: None,
+                unsent: HashMap::new(),
+                wanted_back: HashSet::new(),
                 bulk_allowed: BULK_CONNECTIONS,
                 bulk_owed: 0,
                 start: None,
@@ -362,6 +375,13 @@ impl AccountPace {
         state.pause = None;
     }
 
+    /// The server answered a request of the account: when it next asks to
+    /// wait, the wait starts over from the first. A wait it asked for
+    /// meanwhile, of the account's other tasks, goes on.
+    pub(crate) fn answered(&self) {
+        lock(&self.state).limits.reset();
+    }
+
     /// The wait the server asked for, while it lasts.
     pub(crate) fn paused(&self) -> Option<Pause> {
         let mut state = lock(&self.state);
@@ -373,6 +393,52 @@ impl AccountPace {
             state.pause = None;
         }
         state.pause.clone()
+    }
+
+    /// The message of `action` couldn't reach the server it goes out through:
+    /// how long it waits before it's sent again. Short at first, as the
+    /// network is often back a moment after a device wakes, then longer each
+    /// time.
+    pub(crate) fn send_unreached(&self, action: i64) -> Duration {
+        self.send_unreached_with(action, now_ms(), rand::random::<f64>())
+    }
+
+    pub(crate) fn send_unreached_with(&self, action: i64, now: i64, random: f64) -> Duration {
+        let mut state = lock(&self.state);
+        state
+            .unsent
+            .retain(|_, (_, last)| (0..SEND_FORGOTTEN_MS).contains(&(now - *last)));
+        let (tries, last) = state.unsent.entry(action).or_insert((0, now));
+        let wait = doubled(FAILURE_FIRST, SEND_MOST, *tries);
+        *tries = tries.saturating_add(1);
+        *last = now;
+        // The longest wait doesn't vary, so it's never a shorter one.
+        if wait == SEND_MOST {
+            wait
+        } else {
+            spread(wait, random)
+        }
+    }
+
+    /// The message of `action` reached the server it goes out through,
+    /// whatever came of it, or was taken back: its waits start over.
+    pub(crate) fn forget_send(&self, action: i64) {
+        let mut state = lock(&self.state);
+        state.unsent.remove(&action);
+        state.wanted_back.remove(&action);
+    }
+
+    /// Someone wants the message of `action` back while a try is under way,
+    /// which nothing can stop: it gets no other try.
+    pub(crate) fn want_send_back(&self, action: i64) {
+        lock(&self.state).wanted_back.insert(action);
+    }
+
+    /// Whether the last try of `action` reached no server and it may be tried
+    /// again.
+    pub(crate) fn is_send_unreached(&self, action: i64) -> bool {
+        let state = lock(&self.state);
+        state.unsent.contains_key(&action) && !state.wanted_back.contains(&action)
     }
 
     /// Someone asked for a check: a wait sync chose ends, one the server
@@ -608,6 +674,31 @@ mod tests {
             Duration::from_secs(12)
         );
         assert!(high.after_with(&failure, 0.999_999).duration > Duration::from_millis(19_999));
+    }
+
+    #[test]
+    fn sends_that_reach_no_server_wait_from_a_second_to_half_a_minute() {
+        let pace = Pace::default();
+        let account = pace.account(1);
+        let wait = |action, now, random| account.send_unreached_with(action, now, random);
+        for seconds in [1, 2, 4, 8, 16, 30, 30] {
+            assert_eq!(wait(1, 0, 0.5), Duration::from_secs(seconds));
+        }
+        // The longest wait is never cut short.
+        assert_eq!([wait(1, 0, 0.0), wait(1, 0, 1.0)], [SEND_MOST; 2]);
+
+        // Another message has waits of its own.
+        assert!(!account.is_send_unreached(2));
+        assert_eq!(wait(2, 0, 0.5), FAILURE_FIRST);
+        account.forget_send(2);
+        assert!(account.is_send_unreached(1) && !account.is_send_unreached(2));
+        assert_eq!(wait(2, 0, 0.5), FAILURE_FIRST);
+
+        // The waits start over a while after the last try, and when the clock
+        // was set back.
+        assert_eq!(wait(1, SEND_FORGOTTEN_MS - 1, 0.5), SEND_MOST);
+        assert_eq!(wait(1, 2 * SEND_FORGOTTEN_MS, 0.5), FAILURE_FIRST);
+        assert_eq!(wait(1, 0, 0.5), FAILURE_FIRST);
     }
 
     #[test]

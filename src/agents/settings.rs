@@ -50,12 +50,14 @@ pub(crate) fn register(app: &AppWindow, state: &Rc<RefCell<InboxState>>, runtime
     });
     let ui = app.global::<AccessUi>();
     ui.set_available(true);
-    let clients = Client::ALL
-        .iter()
-        .map(|client| SharedString::from(client.label(app)))
-        .collect::<Vec<_>>();
-    ui.set_clients(ModelRc::new(VecModel::from(clients)));
-    page.choose_client(0);
+    {
+        let clients = Client::ALL
+            .iter()
+            .map(|client| SharedString::from(client.label(app)))
+            .collect::<Vec<_>>();
+        ui.set_clients(ModelRc::new(VecModel::from(clients)));
+        page.choose_client(0);
+    }
 
     let callbacks = Rc::clone(&page);
     ui.on_page_shown(move |shown| {
@@ -140,10 +142,12 @@ pub(crate) fn register(app: &AppWindow, state: &Rc<RefCell<InboxState>>, runtime
             }
         });
     });
-    let callbacks = Rc::clone(&page);
-    ui.on_choose_client(move |index| callbacks.choose_client(index));
-    let callbacks = Rc::clone(&page);
-    ui.on_install(move || callbacks.install());
+    {
+        let callbacks = Rc::clone(&page);
+        ui.on_choose_client(move |index| callbacks.choose_client(index));
+        let callbacks = Rc::clone(&page);
+        ui.on_install(move || callbacks.install());
+    }
     let callbacks = Rc::clone(&page);
     ui.on_undo_activity(move |activity_id| {
         let (Some(app), Some(core)) = (callbacks.app.upgrade(), callbacks.core()) else {
@@ -177,6 +181,19 @@ pub(crate) fn register(app: &AppWindow, state: &Rc<RefCell<InboxState>>, runtime
                     page.refresh();
                 }
             });
+        });
+    });
+}
+
+/// Refreshes the page if it is open, after the endpoint starts or stops.
+pub(super) fn refresh_soon() {
+    let _ = slint::invoke_from_event_loop(|| {
+        PAGE.with(|slot| {
+            if let Some(page) = slot.borrow().as_ref()
+                && page.open.get()
+            {
+                page.refresh();
+            }
         });
     });
 }
@@ -857,6 +874,7 @@ mod tests {
             can_create_children: true,
             can_rename: true,
             can_delete: true,
+            mail_rights: Default::default(),
         }
     }
 

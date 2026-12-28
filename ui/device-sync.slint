@@ -2,7 +2,8 @@
 // through a hidden folder in their own Google Drive. Rust keeps `SyncUi` up
 // to date and handles its callbacks.
 
-import { HorizontalBox, ScrollView, VerticalBox } from "std-widgets.slint";
+import { VerticalBox } from "std-widgets.slint";
+import { ScrollView } from "scroll-view.slint";
 import { Button } from "components/button.slint";
 import { LineEdit, Switch } from "components/controls.slint";
 import { OAuthBrowserHelp } from "components/oauth-browser-help.slint";
@@ -11,6 +12,8 @@ import { AppTheme, LayoutMetrics } from "design-system.slint";
 import { TypeScale } from "typography.slint";
 import { Badge } from "components/badge.slint";
 import { DialogBack } from "dialog-back.slint";
+import { DialogSurface, FormTitle, Icons } from "look.slint";
+import { FormAnswers } from "look-parts.slint";
 
 export struct SyncDeviceRow {
     id: string,
@@ -130,7 +133,7 @@ component DeviceRow inherits Rectangle {
             height: LayoutMetrics.small-control-height;
             y: (parent.height - self.height) / 2;
             text: @tr("Remove");
-            icon: @image-url("icons/lucide/outline/trash.svg");
+            icon: Icons.trash;
             has-icon: true;
             enabled: !root.busy;
             clicked => { root.remove(); }
@@ -152,12 +155,11 @@ component ActionCard inherits Rectangle {
     in property <color> heading;
     in property <color> secondary-text;
     in property <color> faint-text;
-    // Width of the buttons area beside the note, when not compact.
+    // Width of the buttons area beside the note, when not compact. A button
+    // whose label needs more makes it wider.
     in property <length> actions-width: 190px;
-    // Height of the buttons area: one row, or a stack below a compact note.
-    in property <length> actions-height: 32px;
 
-    height: note-text.y + note-text.height + (root.compact ? root.actions-height + 42px : 22px);
+    height: note-text.y + note-text.height + (root.compact ? actions.height + 42px : 22px);
     vertical-stretch: 0;
 
     card := SettingsCard {
@@ -181,20 +183,24 @@ component ActionCard inherits Rectangle {
     note-text := Text {
         x: 48px;
         y: card.content-y + 14px;
-        width: root.compact ? parent.width - 68px : parent.width - root.actions-width - 90px;
-        height: max(42px, self.preferred-height);
+        width: root.compact ? parent.width - 68px : parent.width - actions.width - 90px;
+        height: max(42px, self.preferred-height, root.compact ? 0px : actions.height);
         text: root.note;
         color: root.secondary-text;
         font-size: TypeScale.caption;
         wrap: word-wrap;
         vertical-alignment: center;
     }
-    HorizontalLayout {
+    // The buttons fill a row, and those that don't fit on it wrap onto the
+    // next, so each one's `min-width` is the room its label needs. The rows
+    // are measured from the `height` set on the buttons here.
+    actions := FlexboxLayout {
         x: root.compact ? 20px : parent.width - self.width - 20px;
         y: root.compact ? note-text.y + note-text.height + 25px : note-text.y + (note-text.height - self.height) / 2;
-        width: root.compact ? parent.width - 40px : root.actions-width;
-        height: root.actions-height;
+        width: root.compact ? parent.width - 40px : max(root.actions-width, self.min-width);
+        height: self.preferred-height;
         spacing: 8px;
+        alignment: stretch;
         @children
     }
 }
@@ -290,7 +296,7 @@ export component SyncSettingsPage inherits VerticalBox {
         note: root.needs-app-keys
             ? @tr("Signing in to Google needs your own app keys. Add them in Sign-in settings first, and enable the Google Drive API in the same project.")
             : @tr("Flectar Mail keeps one encrypted folder in your Drive, hidden from your files, and can see nothing else there. A password you choose protects it.");
-        icon: @image-url("icons/lucide/filled/cloud-sync.svg");
+        icon: Icons.cloud-sync-filled;
         icon-color: root.accent;
         actions-width: 220px;
         surface: root.surface;
@@ -299,11 +305,15 @@ export component SyncSettingsPage inherits VerticalBox {
         secondary-text: root.secondary-text;
         faint-text: root.faint-text;
         if root.needs-app-keys : Button {
+            height: LayoutMetrics.medium-control-height;
+            min-width: self.content-width;
             text: @tr("Sign-in settings");
             primary: true;
             clicked => { root.open-app-keys(); }
         }
         if !root.needs-app-keys : Button {
+            height: LayoutMetrics.medium-control-height;
+            min-width: self.content-width;
             text: @tr("Connect Google Drive");
             primary: true;
             enabled: !SyncUi.busy && !root.signing-in;
@@ -322,7 +332,7 @@ export component SyncSettingsPage inherits VerticalBox {
             : SyncUi.last-synced == "" ? @tr("Not synced yet.")
             : SyncUi.last-synced-today ? @tr("Last synced at {}.", SyncUi.last-synced)
             : @tr("Last synced on {}.", SyncUi.last-synced);
-        icon: SyncUi.state == "error" || root.signed-out ? @image-url("icons/lucide/outline/alert.svg") : @image-url("icons/lucide/filled/cloud-sync.svg");
+        icon: SyncUi.state == "error" || root.signed-out ? Icons.alert : Icons.cloud-sync-filled;
         icon-color: SyncUi.state == "error" || root.signed-out ? AppTheme.destructive : root.accent;
         surface: root.surface;
         card-border-color: root.card-border-color;
@@ -330,14 +340,18 @@ export component SyncSettingsPage inherits VerticalBox {
         secondary-text: root.secondary-text;
         faint-text: root.faint-text;
         if root.signed-out : Button {
+            height: LayoutMetrics.medium-control-height;
+            min-width: self.content-width;
             text: @tr("Sign in again");
             primary: true;
             enabled: !SyncUi.busy && !root.signing-in;
             clicked => { SyncUi.connect(); }
         }
         if !root.signed-out : Button {
+            height: LayoutMetrics.medium-control-height;
+            min-width: self.content-width;
             text: @tr("Sync now");
-            icon: @image-url("icons/lucide/outline/sync.svg");
+            icon: Icons.sync;
             has-icon: true;
             enabled: SyncUi.state != "syncing";
             clicked => { SyncUi.sync-now(); }
@@ -377,10 +391,9 @@ export component SyncSettingsPage inherits VerticalBox {
         title: @tr("Passwords and sign-ins");
         description: @tr("Encrypted with your sync password before they leave this device.");
         note: @tr("Mail passwords go to all your devices. Google and Microsoft sign-ins and your own app keys go to your devices of the same kind.");
-        icon: @image-url("icons/lucide/outline/key.svg");
+        icon: Icons.key;
         icon-color: root.accent;
         actions-width: 38px;
-        actions-height: 22px;
         surface: root.surface;
         card-border-color: root.card-border-color;
         heading: root.heading;
@@ -399,7 +412,7 @@ export component SyncSettingsPage inherits VerticalBox {
         title: @tr("Sync password");
         description: @tr("Asked for once on each device you connect.");
         note: @tr("Keep it somewhere safe: without it nobody can read the sync data. The devices that already sync go on when it changes.");
-        icon: @image-url("icons/lucide/outline/lock.svg");
+        icon: Icons.lock;
         icon-color: root.accent;
         surface: root.surface;
         card-border-color: root.card-border-color;
@@ -407,6 +420,8 @@ export component SyncSettingsPage inherits VerticalBox {
         secondary-text: root.secondary-text;
         faint-text: root.faint-text;
         Button {
+            height: LayoutMetrics.medium-control-height;
+            min-width: self.content-width;
             text: @tr("Change password");
             enabled: !SyncUi.busy;
             clicked => {
@@ -421,7 +436,7 @@ export component SyncSettingsPage inherits VerticalBox {
         title: @tr("Turn off sync");
         description: @tr("Stop syncing on this device, or delete sync for every device.");
         note: @tr("Turning off keeps this device's accounts and settings. Deleting also removes the encrypted copy from your Google Drive; each device keeps its own.");
-        icon: @image-url("icons/lucide/outline/trash.svg");
+        icon: Icons.trash;
         icon-color: AppTheme.destructive;
         actions-width: 264px;
         surface: root.surface;
@@ -429,8 +444,8 @@ export component SyncSettingsPage inherits VerticalBox {
         heading: root.heading;
         secondary-text: root.secondary-text;
         faint-text: root.faint-text;
-        Button { text: @tr("Turn off"); enabled: !SyncUi.busy; clicked => { SyncUi.turn-off(); } }
-        Button { text: @tr("Delete…"); destructive: true; enabled: !SyncUi.busy; clicked => { root.confirm-delete(); } }
+        Button { height: LayoutMetrics.medium-control-height; min-width: max(122px, self.content-width); text: @tr("Turn off"); enabled: !SyncUi.busy; clicked => { SyncUi.turn-off(); } }
+        Button { height: LayoutMetrics.medium-control-height; min-width: max(122px, self.content-width); text: @tr("Delete…"); destructive: true; enabled: !SyncUi.busy; clicked => { root.confirm-delete(); } }
     }
 }
 
@@ -438,12 +453,13 @@ export component SyncSettingsPage inherits VerticalBox {
 component SyncModal inherits Rectangle {
     in property <bool> open;
     in property <string> title;
-    in property <color> surface;
     in property <color> panel-border-color;
     in property <color> title-color;
     in property <length> panel-width: 480px;
     // Phones pan the content by dragging where it is taller than the screen.
     in property <bool> compact;
+    // How much of its end belongs to the buttons it ends with.
+    in property <length> answers-foot;
     callback dismissed();
 
     // The dialog takes the focus as it opens, so keys don't go to whatever
@@ -486,18 +502,14 @@ component SyncModal inherits Rectangle {
         }
     }
 
-    Rectangle {
+    DialogSurface {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: min(root.panel-width, parent.width - 32px);
         height: min(content.preferred-height, parent.height - 32px);
-        border-radius: LayoutMetrics.corner-base * 1.2;
-        border-width: 1px;
-        border-color: root.panel-border-color;
-        background: root.surface;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-y: 8px;
-        drop-shadow-color: #00000055;
+        // It scrolls with them.
+        foot: max(0px, root.answers-foot + self.height - content.preferred-height - scroll.content-y);
+        edge: root.panel-border-color;
 
         // The scope wraps the content so Escape reaches it from any control
         // inside. It takes focus only when the dialog gives it, not as a Tab
@@ -522,11 +534,11 @@ component SyncModal inherits Rectangle {
                     width: scroll.visible-width;
                     padding: 22px;
                     spacing: 14px;
-                    Text {
+                    FormTitle {
                         text: root.title;
                         color: root.title-color;
-                        font-size: TypeScale.title;
-                        font-weight: 600;
+                        size: TypeScale.title;
+                        weight: 600;
                         wrap: word-wrap;
                     }
                     @children
@@ -556,6 +568,25 @@ component SyncModal inherits Rectangle {
     }
 }
 
+// The way on for someone who lost the sync password: first to the step that
+// tells what starting over does, and there to do it.
+component OtherAnswer inherits Button {
+    private property <bool> starts-over: SyncUi.dialog == "start-over";
+    height: LayoutMetrics.small-control-height;
+    text: self.starts-over ? @tr("Delete and start over") : @tr("Forgot it?");
+    destructive: self.starts-over;
+    enabled: !SyncUi.busy;
+    clicked => {
+        if self.starts-over {
+            SyncUi.start-over();
+        } else {
+            SyncUi.wrong-password = false;
+            SyncUi.dialog-error = "";
+            SyncUi.dialog = "start-over";
+        }
+    }
+}
+
 // Turning sync on step by step, and changing its password. The settings page
 // and the welcome screen show it while `SyncUi.dialog` names a step.
 export component SyncDialog inherits SyncModal {
@@ -573,6 +604,8 @@ export component SyncDialog inherits SyncModal {
     // A new password, typed twice.
     private property <bool> choosing: root.step == "create" || root.step == "change";
     private property <bool> asking: root.choosing || root.step == "enter";
+    // Besides the buttons that go on and leave, this step has OtherAnswer.
+    private property <bool> has-other: root.step == "enter" || root.step == "start-over";
     private property <bool> long-enough: root.password.character-count >= SyncUi.min-password-length;
     private property <bool> ready: !SyncUi.busy && (root.choosing ? root.long-enough && root.password == root.again : root.password != "");
     // What keeps this step from going on. The first one says it in its text.
@@ -606,6 +639,7 @@ export component SyncDialog inherits SyncModal {
         : root.step == "change" ? @tr("Change the sync password")
         : @tr("This device is connected");
     panel-width: 520px;
+    answers-foot: answers.foot;
     dismissed => { SyncUi.dismiss(); }
 
     Text {
@@ -647,56 +681,54 @@ export component SyncDialog inherits SyncModal {
     }
     if root.problem != "" : Text {
         text: root.problem;
-        color: AppTheme.destructive;
+        color: AppTheme.destructive-text;
         font-size: TypeScale.secondary;
         wrap: word-wrap;
     }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: end;
-        if root.step == "enter" : Button {
-            width: max(110px, self.content-width);
-            height: LayoutMetrics.small-control-height;
-            text: @tr("Forgot it?");
-            enabled: !SyncUi.busy;
-            clicked => {
-                SyncUi.wrong-password = false;
-                SyncUi.dialog-error = "";
-                SyncUi.dialog = "start-over";
-            }
-        }
-        if root.step == "start-over" : Button {
-            width: max(110px, self.content-width);
-            height: LayoutMetrics.small-control-height;
-            text: @tr("Back");
-            enabled: !SyncUi.busy;
-            clicked => {
+    // A phone's dialog is too narrow for every button in one row, so the
+    // step's own button gets a row of its own.
+    if root.compact && root.has-other : HorizontalLayout {
+        OtherAnswer { horizontal-stretch: 1; }
+    }
+    answers := FormAnswers {
+        above: 14px;
+        below: 22px;
+        has-others: root.has-other && !root.compact;
+        others-beside: true;
+        button-height: LayoutMetrics.small-control-height;
+        can-confirm: root.step == "done" || root.ready;
+        can-cancel: root.step != "start-over" || !SyncUi.busy;
+        cancel-label: root.step == "done" ? ""
+            : root.step == "start-over" ? @tr("Back")
+            : root.step == "connect" && SyncUi.dialog-error != "" ? @tr("Close")
+            : @tr("Cancel");
+        cancel-room: 110px;
+        confirm-label: root.step == "done" ? @tr("Done")
+            : root.step == "enter" ? @tr("Connect")
+            : root.step == "change" ? @tr("Change password")
+            : root.step == "create" ? @tr("Turn on sync")
+            : "";
+        confirm-room: root.step == "done" ? 110px : 120px;
+        cancelled => {
+            if root.step == "start-over" {
                 SyncUi.dialog-error = "";
                 SyncUi.dialog = "enter";
+            } else {
+                SyncUi.dismiss();
             }
         }
-        if root.step == "start-over" : Button {
-            width: max(150px, self.content-width);
-            height: LayoutMetrics.small-control-height;
-            text: @tr("Delete and start over");
-            destructive: true;
-            enabled: !SyncUi.busy;
-            clicked => { SyncUi.start-over(); }
+        confirmed => {
+            if root.step == "done" {
+                SyncUi.dismiss();
+            } else {
+                root.submit();
+            }
         }
-        if root.step != "start-over" : Button {
+
+        if root.has-other && !root.compact : OtherAnswer {
+            dialog-answer: true;
             width: max(110px, self.content-width);
-            height: LayoutMetrics.small-control-height;
-            text: root.step == "done" ? @tr("Done") : root.step == "connect" && SyncUi.dialog-error != "" ? @tr("Close") : @tr("Cancel");
-            primary: root.step == "done";
-            clicked => { SyncUi.dismiss(); }
-        }
-        if root.asking : Button {
-            width: max(120px, self.content-width);
-            height: LayoutMetrics.small-control-height;
-            text: root.step == "enter" ? @tr("Connect") : root.step == "change" ? @tr("Change password") : @tr("Turn on sync");
-            primary: true;
-            enabled: root.ready;
-            clicked => { root.submit(); }
+            height: answers.row-height;
         }
     }
 }

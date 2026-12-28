@@ -226,8 +226,12 @@ impl EmailRenderer {
     pub fn selection_active(&self) -> bool {
         self.pointer_down || self.handle_drags_anchor.is_some()
     }
+    /// The scroll follows the zoom, so the view keeps its top. It stays as
+    /// large, and so shows less of a message zoomed in.
     pub fn set_zoom(&mut self, zoom: f32) {
-        self.zoom = zoom.clamp(0.5, 3.0);
+        let zoom = zoom.clamp(0.5, 3.0);
+        self.visible_height *= self.zoom / zoom;
+        self.zoom = zoom;
         self.last_size = None;
         self.dirty = true;
     }

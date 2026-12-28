@@ -1,7 +1,8 @@
 import { VerticalBox } from "std-widgets.slint";
 import { SettingsSwitchRow } from "components/settings-components.slint";
 import { TypeScale } from "typography.slint";
-import { LayoutMetrics } from "design-system.slint";
+import { AppTheme, SettingsMetrics } from "design-system.slint";
+import { CardSurface } from "look.slint";
 
 // What a metered connection holds back (#253, src/metered_downloads.rs).
 export global MeteredDownloads {
@@ -19,7 +20,7 @@ export global MeteredDownloads {
 }
 
 // Settings → Storage: whether downloads wait on a metered connection.
-export component MeteredDownloadsCard inherits Rectangle {
+export component MeteredDownloadsCard inherits CardSurface {
     in property <bool> compact: false;
     in property <color> surface;
     in property <color> border-subtle;
@@ -34,10 +35,8 @@ export component MeteredDownloadsCard inherits Rectangle {
 
     height: max(80px, box.preferred-height);
     vertical-stretch: 0;
-    background: root.surface;
-    border-radius: LayoutMetrics.corner-radius;
-    border-width: 1px;
-    border-color: root.border-subtle;
+    fill: root.surface;
+    edge: root.border-subtle;
     box := VerticalBox {
         padding-top: 15px;
         padding-right: 20px;
@@ -45,7 +44,7 @@ export component MeteredDownloadsCard inherits Rectangle {
         padding-left: 20px;
         spacing: 8px;
 
-        Text { text: @tr("Metered connections"); color: root.heading; font-size: TypeScale.subtitle; font-weight: 700; wrap: word-wrap; }
+        Text { text: @tr("Metered connections"); color: SettingsMetrics.accent-headings ? AppTheme.accent-text : root.heading; font-size: TypeScale.subtitle; font-weight: SettingsMetrics.card-title-weight; letter-spacing: SettingsMetrics.card-title-tracking; wrap: word-wrap; }
         SettingsSwitchRow {
             compact: root.compact;
             compact-description-height: 51px;

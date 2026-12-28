@@ -26,7 +26,7 @@
     <a href="https://discord.gg/Jk5TUhwdUx"><img src="https://img.shields.io/badge/chat-Discord-5865f2?style=flat&logo=discord&labelColor=white" alt="الدردشة على Discord"></a>
   </p>
   <p>
-    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="اللغة: Rust 1.95+"></a>
+    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.97%2B-dea584?style=flat" alt="اللغة: Rust 1.97+"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="المنصات: Windows وLinux وAndroid وiOS">
   </p>
 </div>
@@ -39,6 +39,105 @@
 
 يُعد Flectar Mail تطبيقًا أصيلًا وخفيفًا لبريدك الإلكتروني وتقويماتك وجهات اتصالك. صُمم ليفتح فورًا ويحافظ على سرعة الاستجابة، مع استهلاك جزء صغير من الذاكرة التي يحتاج إليها عميل بريد تقليدي مبني على تقنيات الويب.
 
+## 🎨 الأنماط
+
+لـ Flectar Mail نمط خاص به، وهو الظاهر في الصورة أعلاه وفي بقية صور هذه الصفحة. على Omarchy يمكنه أن يتبع سمة النظام، من **النمط** في [إعدادات المظهر](../features.md#appearance). ابتداءً من الإصدار 0.1.0-beta.2، تتضمن تنزيلات Windows وmacOS وiOS وAndroid أيضًا نمط نظامها نفسه، بتصميم Windows 11 أو أنظمة Apple أو Android، كلٌّ بخط ذلك النظام وأيقوناته ونافذته. ويُختار من **النمط** هناك أيضًا، ويبقى نمط Flectar Mail الخاص هو الافتراضي. أما البناء من الشيفرة المصدرية ففيه نمط واحد يحدده [خيار بناء](../design-system.md#looks).
+
+<div dir="rtl">
+<table>
+  <thead>
+    <tr>
+      <th width="50%">نمط Windows</th>
+      <th width="50%">نمط Material</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/windows-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/windows-light.png">
+          <img src="../../resources/screenshots/looks/windows-light.png" alt="Flectar Mail بنمط Windows على خامة Mica في Windows 11" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/material-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/material-light.png">
+          <img src="../../resources/screenshots/looks/material-light.png" alt="Flectar Mail بنمط Material" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div dir="rtl">
+<table>
+  <thead>
+    <tr>
+      <th width="50%">نمط Apple</th>
+      <th width="50%">Omarchy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/apple-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/apple-light.png">
+          <img src="../../resources/screenshots/looks/apple-light.png" alt="Flectar Mail بنمط Apple على macOS" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/omarchy-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/omarchy-light.png">
+          <img src="../../resources/screenshots/looks/omarchy-light.png" alt="Flectar Mail بألوان سمة من Omarchy" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div dir="rtl">
+<table>
+  <thead>
+    <tr>
+      <th width="33.33%">نمط Flectar Mail الخاص، على الهاتف</th>
+      <th width="33.33%">نمط Material، على الهاتف</th>
+      <th width="33.33%">نمط Apple، على الهاتف</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/mobile-light.png">
+          <img src="../../resources/screenshots/mobile-light.png" alt="Flectar Mail على الهاتف بنمطه الخاص" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/material-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/material-mobile-light.png">
+          <img src="../../resources/screenshots/looks/material-mobile-light.png" alt="Flectar Mail على الهاتف بنمط Material" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/apple-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/apple-mobile-light.png">
+          <img src="../../resources/screenshots/looks/apple-mobile-light.png" alt="Flectar Mail على الهاتف بنمط Apple" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
 ## ❓ لماذا Flectar Mail؟
 
 <div dir="rtl">
@@ -46,7 +145,7 @@
 | الميزة | التفاصيل |
 | --- | --- |
 | **سريع من النقرة الأولى** | توصلك الواجهة الأصيلة والوصول إلى البيانات الذي يعطي الأولوية للتخزين المحلي إلى صندوق الوارد دون انتظار بيئة تشغيل متصفح. |
-| **نحو 20 MB من الذاكرة الخاصة في وضع الخمول** | نحو 110 MB مع احتساب الشيفرة والمكتبات، وما يعادل جزءًا من اثني عشر من الذاكرة الخاصة التي يستهلكها Thunderbird مع صندوق البريد نفسه. راجع [الأداء](#-الأداء). |
+| **نحو 20 MB من الذاكرة الخاصة في وضع الخمول** | نحو 60 MB مع احتساب الشيفرة والمكتبات، وأقل من جزء من اثني عشر من الذاكرة الخاصة التي يستهلكها Thunderbird مع صندوق البريد نفسه. راجع [الأداء](#-الأداء). |
 | **كل شيء في مكان واحد** | انتقل بين البريد والتقويمات وجهات الاتصال دون الحاجة إلى تجميع تطبيقات منفصلة. |
 | **مصمم للعمل دون اتصال** | يُخزّن صندوق البريد والتقويم محليًا، فتبقى بياناتك المتزامنة مفيدة دون اتصال بالإنترنت. |
 | **يعمل مع حساباتك** | اربط Gmail وOutlook وMicrosoft 365، أو خدمات تعتمد معايير IMAP وPOP3 وSMTP وJMAP وCalDAV وCardDAV. |
@@ -60,21 +159,15 @@
 
 ## ⚡ الأداء
 
-<div dir="rtl">
+<picture>
+  <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="../../resources/charts/performance-dark.svg">
+  <source media="(prefers-color-scheme: light) and (min-width: 768px)" srcset="../../resources/charts/performance-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../../resources/charts/performance-narrow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="../../resources/charts/performance-narrow-light.svg">
+  <img src="../../resources/charts/performance-light.svg" alt="رسوم بيانية شريطية للذاكرة الخاصة وبدء التشغيل وفتح رسالة ووقت المعالج في وضع الخمول لتسعة من عملاء البريد، وFlectar Mail هو الأقل في كل منها">
+</picture>
 
-| في وضع الخمول، بصندوق البريد نفسه | الذاكرة الخاصة | مع احتساب الشيفرة والمكتبات (PSS) | يعرض البريد عبر |
-| --- | ---: | ---: | --- |
-| **Flectar Mail** | **18.2 – 18.3 MiB** | **102.9 – 102.9 MiB** | Blitz |
-| Geary 46 | 126.1 – 126.2 MiB (+592%) | 309.6 – 311.4 MiB (+202%) | WebKitGTK |
-| Evolution 3.56 | 191.0 – 192.2 MiB (+952%) | 395.0 – 395.9 MiB (+284%) | WebKitGTK |
-| Thunderbird 159 | 244.1 – 248.1 MiB (+1,251%) | 424.4 – 427.1 MiB (+314%) | Gecko |
-| Betterbird 153 | 243.9 – 247.8 MiB (+1,249%) | 411.9 – 419.7 MiB (+304%) | Gecko |
-| Mailspring 1.26 | 311.4 – 314.9 MiB (+1,619%) | 551.1 – 551.7 MiB (+436%) | Chromium |
-| Aerion 0.3.6 | 421.9 – 437.3 MiB (+2,258%) | 660.4 – 678.0 MiB (+550%) | WebKitGTK |
-
-</div>
-
-قيست هذه الأرقام على Linux بحساب IMAP واحد (860 رسالة)، مع فتح صندوق الوارد وعرض نشرة بريدية بتنسيق HTML، بعد 60 ثانية من التشغيل، وباستخدام محرّك العرض الافتراضي القائم على CPU. ويغطي كل نطاق قياسين، وتُبيّن كل نسبة مئوية مقدار الذاكرة الإضافية التي يستخدمها التطبيق مقارنةً بـ Flectar Mail، محسوبةً من متوسط هذين القياسين. وتُحتسب كل العمليات التي يشغّلها التطبيق. والذاكرة الخاصة هي القيمة التي تعرضها إدارة المهام في Windows ضمن عمود **الذاكرة**. وعلى Windows، مع 7 حسابات حقيقية ونحو 69,000 رسالة غير مقروءة، عرضت إدارة المهام 37.8 MiB والنافذة مفتوحة، و4.2 MiB بعد إغلاقها إلى علبة النظام. راجع [طريقة قياسنا وكيف تتحقق من النتائج بنفسك](../performance.md).
+تقارن الرسوم البيانية تسعة من عملاء البريد على حاسوب Linux نفسه وبصندوق البريد نفسه من حيث الذاكرة الخاصة، والوقت من التشغيل حتى ظهور قائمة الرسائل، والوقت من النقر حتى ظهور الرسالة كاملة، ووقت المعالج في وضع الخمول. والشريط الأقصر أفضل، وتُبيّن كل نسبة مئوية مقدار ما يحتاج إليه التطبيق من ذاكرة أو وقت إضافي مقارنةً بـ Flectar Mail. ووقتا التشغيل والنقر وسيط لعدة محاولات. وتعرض [صفحة الأداء](../performance.md) جميع الأرقام في جداول قابلة للنسخ، وتشرح طريقة قياسنا.
 
 ### مقارنة بعملاء البريد الآخرين
 
@@ -343,7 +436,7 @@
 | 🌍 **الترجمة** | ترجم التطبيق، أو حسّن ترجمة موجودة، أو راجع النصوص المترجمة عبر [Weblate](https://translate.flectar.com/)؛ لا تحتاج إلى خبرة بالبرمجة أو GitHub. تصل الترجمات إلى هذا المستودع كطلبات سحب، وتُنسب المساهمات إلى أصحابها على GitHub. تُصان ترجمات README في هذا المستودع؛ راجع [المساهمة في الترجمات](../../CONTRIBUTING.md#translations). |
 | ♿ **إمكانية الوصول** | يوفر Flectar Mail التنقل بلوحة المفاتيح والسمات الفاتحة والداكنة والتخطيطات المرنة، ويستمر العمل على إمكانية الوصول. راجع [ACCESSIBILITY.md](../../ACCESSIBILITY.md) للاطلاع على الميزات الحالية وحدود الاختبار وكيفية الإبلاغ عن عائق. |
 | 🔒 **الأمان** | للإبلاغ عن ثغرة بصورة خاصة، اتبع [SECURITY.md](../../SECURITY.md). يرجى عدم نشر تفاصيل الثغرات في البلاغات العامة. |
-| 🌐 **مفتوح المصدر** | Flectar Mail تطبيق واحد مفتوح المصدر، ولا توجد نسخة مجتمعية منفصلة. وهو مرخّص بموجب [GNU Affero General Public License v3](../../LICENSE). اقرأ [نظرة عامة على الترخيص](../../LICENSING.md) للتفاصيل العملية. |
+| 🌐 **مفتوح المصدر** | Flectar Mail تطبيق واحد مفتوح المصدر، ولا توجد نسخة مجتمعية منفصلة. وهو مرخّص بموجب [GNU Affero General Public License v3](../../LICENSE)، مع [أذونات إضافية](../../LICENSING.md#additional-permissions) لمتجر App Store من Apple ولـ Slint. اقرأ [نظرة عامة على الترخيص](../../LICENSING.md) للتفاصيل العملية. |
 | 🛠️ **المساهمة** | راجع [CONTRIBUTING.md](../../CONTRIBUTING.md) للمساعدة في تطوير المشروع. |
 | 💬 **الدردشة** | اطرح أسئلتك، وشارك أفكارك، وتحدّث مع فريق التطوير والمجتمع عبر [Discord](https://discord.gg/Jk5TUhwdUx). |
 

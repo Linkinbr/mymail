@@ -19,6 +19,12 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
+mod bulk;
+pub use bulk::{
+    CommandLimits, Moved, Named, store_flag_of_many, uid_copy_many, uid_expunge_many,
+    uid_fetch_kept, uid_fetch_message_ids, uid_fetch_sizes, uid_move_many, uid_search_among,
+};
+
 // async-imap with runtime-tokio speaks tokio's AsyncRead/AsyncWrite natively.
 pub type Session = async_imap::Session<MailStream>;
 
@@ -236,6 +242,30 @@ fn leading_response_code(text: &str) -> Option<String> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
     .then(|| atom.to_ascii_uppercase())
+}
+
+/// The response code of a refusal, as [`CoreError::ImapRefused`] quotes it.
+fn refusal_code(reply: &str) -> Option<String> {
+    leading_response_code(reply.split_once(' ')?.1)
+}
+
+/// Whether a server refused a command only for now: with UNAVAILABLE, as part
+/// of it is down, or INUSE, as something else holds the mailbox (RFC 5530).
+pub(crate) fn refused_for_now(reply: &str) -> bool {
+    matches!(
+        refusal_code(reply).as_deref(),
+        Some("UNAVAILABLE" | "INUSE")
+    )
+}
+
+/// Whether a server refused a command over a mailbox, and so for all messages
+/// it names: there is no such mailbox, or the user may not do that there (RFC
+/// 9051's TRYCREATE, RFC 5530's NONEXISTENT and NOPERM).
+pub(crate) fn refused_mailbox(reply: &str) -> bool {
+    matches!(
+        refusal_code(reply).as_deref(),
+        Some("TRYCREATE" | "NONEXISTENT" | "NOPERM")
+    )
 }
 
 /// Read back a string written with `{:?}`.
@@ -635,7 +665,13 @@ async fn connect_inner(
             "OAuth sign-in needs an encrypted connection.".into(),
         ));
     }
-    let connector = net::tls::connector(&settings.trusted_certificate_pem)?;
+    let connector = net::tls::connector(
+        &settings.trusted_certificate_pem,
+        &settings.certificate_exceptions,
+        &settings.dhe_servers,
+        host,
+        port,
+    )?;
     let tcp = net::connect_tcp(host, port)
         .await
         .map_err(|e| CoreError::Imap(format!("connect {host}:{port}: {e}")))?;
@@ -703,12 +739,7 @@ async fn tls_handshake(
 ) -> Result<MailStream> {
     let tls = net::tls::handshake(connector, tcp, host)
         .await
-        .map_err(|e| {
-            CoreError::Tls(format!(
-                "IMAP {host}:{port}: {e}. {}",
-                net::tls::handshake_advice(&e)
-            ))
-        })?;
+        .map_err(|e| net::tls::handshake_error("IMAP", host, port, &e))?;
     Ok(MailStream::Tls(Box::new(tls)))
 }
 
@@ -1157,6 +1188,19 @@ async fn select_inner(session: &mut Session, folder: &str) -> Result<SelectedFol
     })
 }
 
+/// Open `folder` read-only (EXAMINE, RFC 9051 6.3.3): nothing done on the
+/// connection can change the mailbox, and opening it marks nothing as seen.
+pub async fn examine(session: &mut Session, folder: &str) -> Result<()> {
+    with_deadline("EXAMINE", METADATA_TIMEOUT, async {
+        session
+            .examine(folder)
+            .await
+            .map(drop)
+            .map_err(command_error)
+    })
+    .await
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct FetchedFlags {
     pub seen: bool,
@@ -1212,7 +1256,7 @@ fn fetched_flags(attributes: &[AttributeValue<'_>]) -> FetchedFlags {
 /// The keyword recording that a read receipt was sent or declined (RFC 3503).
 pub const MDN_SENT: &str = "$MDNSent";
 
-const HEADER_FIELDS: &str = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID X-FLECTAR-SUBMISSION-ID IN-REPLY-TO REFERENCES SUBJECT FROM TO CC BCC DATE LIST-ID LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST PRECEDENCE AUTO-SUBMITTED AUTHENTICATION-RESULTS RETURN-PATH DISPOSITION-NOTIFICATION-TO DISPOSITION-NOTIFICATION-OPTIONS IMPORTANCE X-PRIORITY X-MSMAIL-PRIORITY PRIORITY)]";
+const HEADER_FIELDS: &str = "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID X-FLECTAR-SUBMISSION-ID IN-REPLY-TO REFERENCES SUBJECT FROM REPLY-TO TO CC BCC DATE LIST-ID LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST PRECEDENCE AUTO-SUBMITTED AUTHENTICATION-RESULTS RETURN-PATH DISPOSITION-NOTIFICATION-TO DISPOSITION-NOTIFICATION-OPTIONS IMPORTANCE X-PRIORITY X-MSMAIL-PRIORITY PRIORITY)]";
 
 /// Fetch envelope headers + flags for a UID set (e.g. "100:200" or "5,7,9").
 pub async fn fetch_headers(session: &mut Session, uid_set: &str) -> Result<Vec<FetchedHeader>> {
@@ -2277,12 +2321,15 @@ pub async fn mark_seen_through(session: &mut Session, through: u32) -> Result<()
     }
 }
 
-async fn store_flag_set_inner(
-    session: &mut Session,
+async fn store_flag_set_inner<T>(
+    session: &mut async_imap::Session<T>,
     uid_set: &str,
     flag: &str,
     add: bool,
-) -> Result<()> {
+) -> Result<()>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let op = if add {
         "+FLAGS.SILENT"
     } else {
@@ -2296,28 +2343,44 @@ async fn store_flag_set_inner(
         .map_err(command_error)
 }
 
+/// Why a move or deletion failed that a server said OK to without doing it.
+pub const KEPT: &str = "The server said OK, but the message is still in the mailbox";
+
 /// Move one UID without guessing at unsupported server extensions.
 ///
 /// RFC 6851 only permits `UID MOVE` when `MOVE` is advertised. Legacy IMAP
-/// servers use COPY + \Deleted instead. Prefer UID EXPUNGE for that fallback;
-/// without UIDPLUS, leave the source marked \Deleted because mailbox-wide
-/// EXPUNGE could remove another client's deleted mail.
-pub async fn uid_move(session: &mut Session, uid: u32, target: &str) -> Result<()> {
+/// servers use COPY + \Deleted instead. Prefer UID EXPUNGE for that fallback,
+/// if COPYUID shows that there is a copy. Otherwise leave the source marked
+/// \Deleted. So it stays without UIDPLUS too, because mailbox-wide EXPUNGE
+/// could remove another client's deleted mail.
+pub async fn uid_move(
+    session: &mut Session,
+    server: ServerCapabilities,
+    uid: u32,
+    target: &str,
+) -> Result<()> {
     with_deadline(
         "UID MOVE",
         METADATA_TIMEOUT,
-        uid_move_inner(session, uid, target),
+        uid_move_inner(session, server, uid, target),
     )
     .await
 }
 
-async fn uid_move_inner(session: &mut Session, uid: u32, target: &str) -> Result<()> {
+async fn uid_move_inner<T>(
+    session: &mut async_imap::Session<T>,
+    server: ServerCapabilities,
+    uid: u32,
+    target: &str,
+) -> Result<()>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     if uid == 0 {
         return Err(CoreError::Imap("IMAP UID must be greater than zero".into()));
     }
 
-    let capabilities = session.capabilities().await.map_err(command_error)?;
-    if capabilities.has_str("MOVE") {
+    if server.moves {
         // A failed RFC 6851 MOVE may already have moved this UID. Falling back
         // after such a failure can duplicate the message, so propagate it and
         // let the durable action reconcile before retrying.
@@ -2327,16 +2390,16 @@ async fn uid_move_inner(session: &mut Session, uid: u32, target: &str) -> Result
             .map_err(command_error);
     }
 
-    session
-        .uid_copy(uid.to_string(), target)
-        .await
-        .map_err(command_error)?;
+    let copied = bulk::transfer(session, "UID COPY", &[uid], target).await?;
+    if let Some(refused) = copied.refused {
+        return Err(refused);
+    }
     store_flag_set_inner(session, &uid.to_string(), "\\Deleted", true).await?;
 
-    if capabilities.has_str("UIDPLUS") {
+    if server.uidplus && copied.uids.contains_key(&uid) {
         // The copy is in place by now, so a move tried again would copy it
         // twice. A refused expunge leaves the source marked deleted, as a
-        // server without UIDPLUS does below.
+        // server without UIDPLUS does.
         match uid_expunge_checked(session, uid).await {
             Ok(()) => {}
             Err(error @ (CoreError::ImapRefused(_) | CoreError::RateLimited { .. })) => {
@@ -2344,17 +2407,16 @@ async fn uid_move_inner(session: &mut Session, uid: u32, target: &str) -> Result
             }
             Err(error) => return Err(error),
         }
-        return Ok(());
     }
-
-    // There is no race-free way to expunge one UID in base IMAP. Even a
-    // SEARCH immediately before EXPUNGE cannot prevent another client from
-    // marking a different message \Deleted between those commands.
-    tracing::debug!(
-        uid,
-        "legacy IMAP move left source marked deleted because UIDPLUS is unavailable"
-    );
-    Ok(())
+    // Some servers say OK to what they didn't do.
+    match bulk::fetch_kept(session, &[uid]).await?.get(&uid) {
+        Some(false) => Err(CoreError::ImapRefused(KEPT.into())),
+        Some(true) => {
+            tracing::debug!(uid, "legacy IMAP move left the source marked deleted");
+            Ok(())
+        }
+        None => Ok(()),
+    }
 }
 
 /// UIDPLUS receipt; a UID is meaningful only within this UIDVALIDITY.
@@ -2575,15 +2637,18 @@ pub async fn uid_delete_permanently(session: &mut Session, uid: u32) -> Result<(
     }).await
 }
 
-/// Expunges `uid` from the selected folder. async-imap's expunge streams end
-/// at the tagged reply without reading its status, so one the server turned
-/// down looked done (#968). Here a NO or BAD is an error.
-async fn uid_expunge_checked<T>(session: &mut async_imap::Session<T>, uid: u32) -> Result<()>
+/// Expunges the UID set `uids` from the selected folder. async-imap's expunge
+/// streams end at the tagged reply without reading its status, so one the
+/// server turned down looked done (#968). Here a NO or BAD is an error.
+async fn uid_expunge_checked<T>(
+    session: &mut async_imap::Session<T>,
+    uids: impl std::fmt::Display,
+) -> Result<()>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
 {
     session
-        .run_command_and_check_ok(format!("UID EXPUNGE {uid}"))
+        .run_command_and_check_ok(format!("UID EXPUNGE {uids}"))
         .await
         .map_err(command_error)
 }
@@ -2638,6 +2703,12 @@ pub struct ServerCapabilities {
     pub list_status: bool,
     /// Which literals the server takes without waiting (RFC 7888).
     pub literals: Literals,
+    /// MOVE (RFC 6851): one command moves messages.
+    pub moves: bool,
+    /// UIDPLUS (RFC 4315): expunges the messages a command names, and no
+    /// others.
+    pub uidplus: bool,
+    pub limits: CommandLimits,
 }
 
 pub async fn capabilities(session: &mut Session) -> Result<ServerCapabilities> {
@@ -2646,14 +2717,19 @@ pub async fn capabilities(session: &mut Session) -> Result<ServerCapabilities> {
 
 async fn capabilities_inner(session: &mut Session) -> Result<ServerCapabilities> {
     let caps = session.capabilities().await.map_err(command_error)?;
+    // IMAP4rev2 includes these, but a server that also speaks IMAP4rev1
+    // enables only the IMAP4rev1 base until ENABLE IMAP4rev2 (RFC 9051,
+    // section 6.1.1), so it must name the extensions.
+    let has = |extension: &str| {
+        caps.has_str(extension) || (caps.has_str("IMAP4rev2") && !caps.has_str("IMAP4rev1"))
+    };
     Ok(ServerCapabilities {
         idle: caps.has_str("IDLE"),
-        // IMAP4rev2 includes LIST-STATUS, but a server that also speaks
-        // IMAP4rev1 enables only the IMAP4rev1 base until ENABLE IMAP4rev2
-        // (RFC 9051, section 6.1.1), so it must name the extension.
-        list_status: caps.has_str("LIST-STATUS")
-            || (caps.has_str("IMAP4rev2") && !caps.has_str("IMAP4rev1")),
+        list_status: has("LIST-STATUS"),
         literals: Literals::offered(&caps),
+        moves: has("MOVE"),
+        uidplus: has("UIDPLUS"),
+        limits: CommandLimits::offered(&caps),
     })
 }
 
@@ -2973,6 +3049,18 @@ mod tests {
     use crate::error::{CoreError, LimitKind};
     use base64::Engine as _;
     use std::time::Duration;
+
+    /// The headers fetched carry Reply-To, which a reply answers (#767),
+    /// also with the headers rules ask for after it.
+    #[test]
+    fn header_fetches_ask_for_reply_to() {
+        for section in [
+            super::header_section(&[]),
+            super::header_section(&["X-Spam".to_owned()]),
+        ] {
+            assert!(section.contains(" FROM REPLY-TO TO "), "{section}");
+        }
+    }
 
     #[test]
     fn idle_pushes_name_what_changed() {
@@ -3383,7 +3471,7 @@ mod tests {
     }
 
     /// The server side of a scripted IMAP conversation.
-    struct ScriptedServer {
+    pub(super) struct ScriptedServer {
         read: tokio::io::BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>,
         write: tokio::io::WriteHalf<tokio::io::DuplexStream>,
     }
@@ -3404,7 +3492,7 @@ mod tests {
         }
 
         /// Expect a command, returning its tag.
-        async fn expect(&mut self, command: &str) -> String {
+        pub(super) async fn expect(&mut self, command: &str) -> String {
             let line = self.next_line().await.expect("the client hung up");
             let (tag, rest) = line.split_once(' ').unwrap();
             assert!(
@@ -3414,7 +3502,7 @@ mod tests {
             tag.to_owned()
         }
 
-        async fn send(&mut self, line: &str) {
+        pub(super) async fn send(&mut self, line: &str) {
             use tokio::io::AsyncWriteExt;
             self.write
                 .write_all(format!("{line}\r\n").as_bytes())
@@ -4008,7 +4096,8 @@ mod tests {
     }
 
     /// A session signed in to a scripted server.
-    async fn scripted_session() -> (async_imap::Session<tokio::io::DuplexStream>, ScriptedServer) {
+    pub(super) async fn scripted_session()
+    -> (async_imap::Session<tokio::io::DuplexStream>, ScriptedServer) {
         let (client, mut server) = ScriptedServer::start();
         let script = tokio::spawn(async move {
             let tag = server.expect("LOGIN").await;
@@ -4322,5 +4411,75 @@ mod tests {
         );
         session.noop().await.unwrap();
         script.await.unwrap();
+    }
+
+    /// What a move of the UID 5 without MOVE comes to on a server that answers
+    /// each command this way.
+    async fn legacy_move(
+        steps: &'static [(&'static str, &'static [&'static str])],
+    ) -> crate::error::Result<()> {
+        let (mut session, mut server) = scripted_session().await;
+        let script = tokio::spawn(async move {
+            for (command, replies) in steps {
+                let tag = server.expect(command).await;
+                for reply in *replies {
+                    server.send(&reply.replace("TAG", &tag)).await;
+                }
+            }
+            let tag = server.expect("NOOP").await;
+            server.send(&format!("{tag} OK")).await;
+        });
+        let offers = super::ServerCapabilities {
+            uidplus: true,
+            ..Default::default()
+        };
+        let moved = super::uid_move_inner(&mut session, offers, 5, "Archive").await;
+        session.noop().await.unwrap();
+        script.await.unwrap();
+        moved
+    }
+
+    /// Some servers say OK to marking a message and don't.
+    #[tokio::test]
+    async fn a_legacy_move_whose_deleted_flag_is_ignored_is_not_done() {
+        let moved = legacy_move(&[
+            (
+                "UID COPY 5 \"Archive\"\r\n",
+                &["TAG OK [COPYUID 9 5 9] COPY completed"],
+            ),
+            (
+                "UID STORE 5 +FLAGS.SILENT (\\Deleted)\r\n",
+                &["TAG OK STORE completed"],
+            ),
+            ("UID EXPUNGE 5\r\n", &["TAG OK EXPUNGE completed"]),
+            (
+                "UID FETCH 5 (UID FLAGS)\r\n",
+                &["* 1 FETCH (UID 5 FLAGS (\\Seen))", "TAG OK done"],
+            ),
+        ])
+        .await;
+        assert!(
+            matches!(&moved, Err(CoreError::ImapRefused(reply)) if reply == super::KEPT),
+            "{moved:?}"
+        );
+    }
+
+    /// Nothing shows then that there is a copy, so the original isn't
+    /// expunged.
+    #[tokio::test]
+    async fn a_legacy_move_without_copyuid_leaves_the_source_marked() {
+        legacy_move(&[
+            ("UID COPY 5 \"Archive\"\r\n", &["TAG OK COPY completed"]),
+            (
+                "UID STORE 5 +FLAGS.SILENT (\\Deleted)\r\n",
+                &["TAG OK STORE completed"],
+            ),
+            (
+                "UID FETCH 5 (UID FLAGS)\r\n",
+                &["* 1 FETCH (UID 5 FLAGS (\\Deleted))", "TAG OK done"],
+            ),
+        ])
+        .await
+        .unwrap();
     }
 }

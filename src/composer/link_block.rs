@@ -89,7 +89,7 @@ pub(super) fn block_text(
 
 /// A link's size, and until when it works.
 fn details(link: &SharedLink, until: &impl Fn(&str) -> String) -> String {
-    let mut details = vec![crate::compose_controller::format_file_size(link.size)];
+    let mut details = vec![crate::number_format::bytes(link.size)];
     if let Some(date) = &link.expires_on {
         details.push(until(date));
     }
@@ -211,16 +211,16 @@ mod tests {
         assert!(sent.contains(
             "<a href=\"https://cloud.example.com/s/Q3 &lt;report&gt;.zip?a=1&amp;b=2\">Q3 &lt;report&gt;.zip</a>"
         ));
-        assert!(sent.contains("(1.5 GB, available until [2026-12-14])"));
-        assert!(sent.contains("(1.5 GB)"));
+        assert!(sent.contains("(1.5\u{a0}GB, available until [2026-12-14])"));
+        assert!(sent.contains("(1.5\u{a0}GB)"));
         // A sent message keeps no mark and no details.
         assert!(!sent.contains("data-flectar"));
         assert_eq!(take_block(&sent).1.len(), 0);
         assert_eq!(
             block_text(&[&report, &video], HEADER, until),
-            "2 files shared by link:\n  * Q3 <report>.zip (1.5 GB, available until [2026-12-14]): \
+            "2 files shared by link:\n  * Q3 <report>.zip (1.5\u{a0}GB, available until [2026-12-14]): \
              https://cloud.example.com/s/Q3 <report>.zip?a=1&b=2\n  * \
-             video.mp4 (1.5 GB): https://cloud.example.com/s/video.mp4?a=1&b=2\n"
+             video.mp4 (1.5\u{a0}GB): https://cloud.example.com/s/video.mp4?a=1&b=2\n"
         );
 
         // A draft's block reopens as the files, and leaves what's around it as it was.

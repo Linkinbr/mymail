@@ -325,6 +325,8 @@ async fn account(
                 smtp_username: None,
                 server_timeout_secs: None,
                 oauth_login_email: None,
+                certificate_exceptions: Vec::new(),
+                dhe_servers: Vec::new(),
             };
             let (provider, auth_kind) = match protocol {
                 MailProtocol::Gmail => (Provider::Gmail, AuthKind::Oauth2),

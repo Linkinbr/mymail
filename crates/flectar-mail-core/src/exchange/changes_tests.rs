@@ -32,6 +32,17 @@ fn ids(ids: &[&str]) -> Vec<String> {
     ids.iter().map(|id| (*id).to_owned()).collect()
 }
 
+fn marked(ids: &[&str], marks: Marks) -> Vec<(String, Marks)> {
+    ids.iter().map(|id| ((*id).to_owned(), marks)).collect()
+}
+
+fn with_flag(flagged: bool) -> Marks {
+    Marks {
+        flagged: Some(flagged),
+        ..Marks::default()
+    }
+}
+
 /// A message whose sender asked for a read receipt.
 fn asking(id: &str, subject: &str) -> Mail {
     Mail {
@@ -49,7 +60,7 @@ async fn marking_read_or_deleting_never_has_the_server_send_a_receipt() {
     let (_server, client) = start(&mailbox).await;
 
     let outcomes = client
-        .update_items(&ids(&["m-1", "m-2", "gone"]), ItemUpdate::Read(true))
+        .mark_items(&marked(&["m-1", "m-2", "gone"], Marks::READ))
         .await
         .unwrap();
     assert!(outcomes[0].is_ok() && outcomes[1].is_ok(), "{outcomes:?}");
@@ -80,6 +91,33 @@ async fn marking_read_or_deleting_never_has_the_server_send_a_receipt() {
 }
 
 #[tokio::test]
+async fn one_request_marks_each_message_in_its_own_way() {
+    let mailbox = Mailbox::new();
+    for id in ["m-1", "m-2", "m-3"] {
+        mailbox.add_item(Mail::message(id, "f-inbox", "Plan", &ago(1)));
+    }
+    let (_server, client) = start(&mailbox).await;
+    let both = Marks {
+        read: Some(true),
+        flagged: Some(true),
+    };
+    let marks = [
+        ("m-1", both),
+        ("m-2", with_flag(true)),
+        ("m-3", Marks::READ),
+    ];
+    let marks = marks.map(|(id, marks)| (id.to_owned(), marks));
+    let outcomes = client.mark_items(&marks).await.unwrap();
+    assert!(outcomes.iter().all(|it| it.is_ok()), "{outcomes:?}");
+    let now = ["m-1", "m-2", "m-3"].map(|id| {
+        let item = mailbox.item(id).unwrap();
+        (item.is_read, item.flagged)
+    });
+    assert_eq!(now, [(true, true), (false, true), (true, false)]);
+    assert_eq!(mailbox.operations(), ["UpdateItem"]);
+}
+
+#[tokio::test]
 async fn an_update_that_needs_the_change_key_reads_it_and_goes_again() {
     let mailbox = Mailbox::new();
     mailbox.add_item(Mail::message("m-1", "f-inbox", "Plan", &ago(1)));
@@ -88,7 +126,7 @@ async fn an_update_that_needs_the_change_key_reads_it_and_goes_again() {
     let (_server, client) = start(&mailbox).await;
 
     let outcomes = client
-        .update_items(&ids(&["m-1"]), ItemUpdate::Flagged(true))
+        .mark_items(&marked(&["m-1"], with_flag(true)))
         .await
         .unwrap();
     assert!(outcomes[0].is_ok(), "{outcomes:?}");
@@ -107,7 +145,7 @@ async fn an_update_that_needs_the_change_key_reads_it_and_goes_again() {
     // Clearing it deletes the property, which a message that isn't flagged
     // doesn't have.
     let outcomes = client
-        .update_items(&ids(&["m-1"]), ItemUpdate::Flagged(false))
+        .mark_items(&marked(&["m-1"], with_flag(false)))
         .await
         .unwrap();
     assert!(outcomes[0].is_ok(), "{outcomes:?}");
@@ -438,7 +476,7 @@ async fn refusals_tell_what_passes_from_what_answers_the_same_again() {
         mailbox.refuse("UpdateItem", code);
         let problem = first(
             client
-                .update_items(&ids(&["m-1"]), ItemUpdate::Read(true))
+                .mark_items(&marked(&["m-1"], Marks::READ))
                 .await
                 .unwrap(),
         )
@@ -453,7 +491,7 @@ async fn refusals_tell_what_passes_from_what_answers_the_same_again() {
     mailbox.refuse("UpdateItem", "ErrorServerBusy");
     let problem = first(
         client
-            .update_items(&ids(&["m-1"]), ItemUpdate::Read(true))
+            .mark_items(&marked(&["m-1"], Marks::READ))
             .await
             .unwrap(),
     )

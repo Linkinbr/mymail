@@ -1358,14 +1358,60 @@ impl Node {
             .any(|image| !matches!(image, GenericImage::None))
     }
 
+    /// Whether this element's `overflow` applies to the viewport instead of
+    /// to the element, which then clips nothing (css-overflow-3 §3.3): the
+    /// root element's always, and that of the root's first `<body>` child
+    /// when the root is `<html>` with `overflow: visible` on both axes. Any
+    /// containment on either element keeps the body's own (css-contain-2 §2).
+    pub fn overflow_applies_to_viewport(&self) -> bool {
+        use style::values::specified::box_::Overflow;
+        let is_root = |node: &Node| {
+            node.is_element()
+                && node
+                    .parent
+                    .and_then(|id| self.tree().get(id))
+                    .is_some_and(|parent| matches!(parent.data, NodeData::Document(_)))
+        };
+        if is_root(self) {
+            return true;
+        }
+        if !self.data.is_element_with_tag_name(&local_name!("body")) {
+            return false;
+        }
+        let Some(root) = self.parent.and_then(|id| self.tree().get(id)) else {
+            return false;
+        };
+        if !is_root(root) || !root.data.is_element_with_tag_name(&local_name!("html")) {
+            return false;
+        }
+        let first_body = root.children.iter().find(|&&id| {
+            self.tree()
+                .get(id)
+                .is_some_and(|child| child.data.is_element_with_tag_name(&local_name!("body")))
+        });
+        if first_body != Some(&self.id) {
+            return false;
+        }
+        let contained = |node: &Node| {
+            node.primary_styles()
+                .is_some_and(|styles| !styles.get_box().clone_contain().is_empty())
+        };
+        let root_visible = root.primary_styles().is_some_and(|styles| {
+            matches!(styles.get_box().overflow_x, Overflow::Visible)
+                && matches!(styles.get_box().overflow_y, Overflow::Visible)
+        });
+        root_visible && !contained(root) && !contained(self)
+    }
+
     /// Match the content clipping boundary used by the painter. The root
-    /// element propagates its overflow to the host viewport.
+    /// element, and in turn an HTML document's body, propagate their
+    /// overflow to the host viewport.
     pub fn clips_content(&self) -> bool {
         use style::values::specified::box_::{Contain, Overflow};
         let Some(styles) = self.primary_styles() else {
             return false;
         };
-        if self.data.is_element_with_tag_name(&local_name!("html")) {
+        if self.overflow_applies_to_viewport() {
             return false;
         }
         // `overflow` and paint containment apply to block, flex and grid containers and
@@ -1493,14 +1539,20 @@ impl Node {
             *scrollbar = Some(sb);
         }
 
-        let content_box_offset = taffy::Point {
-            x: self.final_layout().padding.left + self.final_layout().border.left,
-            y: self.final_layout().padding.top + self.final_layout().border.top,
+        // Text clusters and callers of the returned coordinates work in the
+        // inline root's content box, but embedded boxes store border-box
+        // relative locations like every other child; apply the offset only
+        // where content-box coordinates are wanted, or atomic inlines in a
+        // padded inline root are hit one padding down and right of where
+        // they are painted.
+        let content_box_offset = if self.flags.is_inline_root() {
+            taffy::Point {
+                x: self.final_layout().padding.left + self.final_layout().border.left,
+                y: self.final_layout().padding.top + self.final_layout().border.top,
+            }
+        } else {
+            taffy::Point { x: 0.0, y: 0.0 }
         };
-        if self.flags.is_inline_root() {
-            x -= content_box_offset.x;
-            y -= content_box_offset.y;
-        }
 
         // Positive z_index hoisted children
         if matches_hoisted_content {
@@ -1526,12 +1578,6 @@ impl Node {
             let mut child_x = x;
             let mut child_y = y;
             if child_position.is_out_of_flow() {
-                // Out-of-flow children's layout location is relative to this node's
-                // border box, so undo the inline-root content-box offset applied above
-                if self.flags.is_inline_root() {
-                    child_x += content_box_offset.x;
-                    child_y += content_box_offset.y;
-                }
                 // Fixed-position children of the root element are positioned
                 // against the viewport and do not scroll with it. (A fixed box
                 // whose containing block is a transformed ancestor scrolls with
@@ -1568,6 +1614,8 @@ impl Node {
 
         // Inline children
         if self.flags.is_inline_root() {
+            let x = x - content_box_offset.x;
+            let y = y - content_box_offset.y;
             let element_data = &self.element_data().unwrap();
             if let Some(ild) = element_data.inline_layout_data.as_ref() {
                 let layout = &ild.layout;
@@ -1598,8 +1646,8 @@ impl Node {
         if matches_self && !pointer_events_none {
             return Some(HitResult {
                 node_id: self.id,
-                x,
-                y,
+                x: x - content_box_offset.x,
+                y: y - content_box_offset.y,
                 is_text: false,
             });
         }

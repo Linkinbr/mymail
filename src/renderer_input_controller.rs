@@ -1,6 +1,6 @@
 //! One document input route for links, selection and reader controls.
 use super::*;
-use crate::renderer::InputModifiers;
+use crate::renderer::{InputModifiers, PaintExtent};
 /// The room the banner for blocked remote images takes over the body, which
 /// the pane measures since its text wraps with the width.
 fn banner_height(host: &ReaderRef) -> f32 {
@@ -15,36 +15,106 @@ fn banner_height(host: &ReaderRef) -> f32 {
     }
 }
 
-fn repaint_reader(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) {
-    repaint_reader_inner(host, renderer, false);
+/// Scroll a message to `y` of its body. The pane stops at the message's end,
+/// so it alone knows what shows there. It tells before the next frame, with
+/// `email-scroll`, which paints that. Returns whether there is a scroll.
+fn scroll_to(host: &ReaderRef, y: f32) -> bool {
+    let scroll = -y - banner_height(host);
+    let moves = host.ui().get_email_scroll_y() != scroll;
+    host.ui().set_email_scroll_y(scroll);
+    moves
 }
 
-fn repaint_reader_inner(
+/// How long a reader rests before the tiles around the part in view are
+/// painted: as long as WebKit waits with them after a page has loaded.
+const MARGIN_DELAY: Duration = Duration::from_millis(500);
+
+/// How long the app is left to draw and to take input after it has painted for
+/// a scroll. A jump meanwhile, as while the scroll bar is dragged, waits for the
+/// next step.
+const SCROLL_REST: Duration = Duration::from_millis(8);
+
+/// How many scrolls it paints for before it rests, if each brings no more into
+/// view than one pass paints, as every frame of a flick does.
+const SCROLLS_PAINTED: u32 = 2;
+
+/// Paint what a reader shows of its message on the CPU, and the tiles around
+/// that once it has been at rest.
+pub(super) fn paint_reader(
     host: &ReaderRef,
     renderer: &Rc<RefCell<EmailRenderer>>,
-    incremental: bool,
-) {
+) -> Result<(), String> {
+    paint_reader_extent(host, renderer, PaintExtent::InView)?;
+    paint_margin_later(host, renderer);
+    Ok(())
+}
+
+fn paint_reader_extent(
+    host: &ReaderRef,
+    renderer: &Rc<RefCell<EmailRenderer>>,
+    extent: PaintExtent,
+) -> Result<(), String> {
     let (width, height) = email_viewport_size(host);
-    let result = if incremental {
-        renderer.borrow_mut().render_cpu_scroll_step(
-            width,
-            height,
-            host.window().scale_factor(),
-        )
-    } else {
-        renderer
-            .borrow_mut()
-            .render_cpu_if_needed(width, height, host.window().scale_factor())
-    };
-    match result {
-        Ok(Some(frame)) => apply_cpu_frame(host, frame),
-        Ok(None) => {}
-        Err(error) => {
-            host.email().set_notice(error.into());
-            host.email().set_reader_mode(false);
-            host.ui().set_text_mode(true);
-        }
+    let scale = host.window().scale_factor();
+    let frame = renderer
+        .borrow_mut()
+        .render_cpu(width, height, scale, extent)?;
+    if let Some(frame) = frame {
+        apply_cpu_frame(host, frame);
     }
+    Ok(())
+}
+
+/// Paint the tiles around the view once a reader has been at rest, and let go
+/// of the ones beyond. Each call starts the wait again, so a message that keeps
+/// changing, or a window being resized, paints only what shows.
+pub(super) fn paint_margin_later(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) {
+    if renderer.borrow().is_settled() {
+        return;
+    }
+    let reader = host.host();
+    let weak = Rc::downgrade(renderer);
+    renderer
+        .borrow()
+        .margin_timer
+        .start(slint::TimerMode::SingleShot, MARGIN_DELAY, move || {
+            if let (Some(host), Some(renderer)) = (reader.upgrade(), weak.upgrade())
+                && let Err(error) = paint_reader_extent(&host, &renderer, PaintExtent::Everything)
+            {
+                show_as_text(&host, error);
+            }
+        });
+}
+
+/// Show a message that couldn't be painted as text.
+fn show_as_text(host: &ReaderRef, error: String) {
+    host.email().set_notice(error.into());
+    host.email().set_reader_mode(false);
+    host.ui().set_text_mode(true);
+}
+
+fn repaint_reader(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) {
+    if let Err(error) = paint_reader(host, renderer) {
+        show_as_text(host, error);
+    }
+    finish_repaint(host, renderer);
+}
+
+/// Paint a step of a scroll. Returns whether it left something to paint.
+fn repaint_scrolled(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) -> bool {
+    let painted = paint_reader_extent(host, renderer, PaintExtent::ScrollStep)
+        .map_err(|error| show_as_text(host, error))
+        .is_ok();
+    finish_repaint(host, renderer);
+    painted && needs_scroll_step(renderer)
+}
+
+fn needs_scroll_step(renderer: &Rc<RefCell<EmailRenderer>>) -> bool {
+    let renderer = renderer.borrow();
+    renderer.needs_repaint() || renderer.needs_margin()
+}
+
+fn finish_repaint(host: &ReaderRef, renderer: &Rc<RefCell<EmailRenderer>>) {
     sync_reader_metadata(host, renderer);
     if !renderer.borrow().selection_active() {
         update_email_selection(host, renderer);
@@ -65,11 +135,10 @@ fn schedule_scroll_frame(
     let pending = pending.clone();
     Timer::single_shot(Duration::from_millis(16), move || {
         pending.set(false);
-        if let (Some(host), Some(renderer)) = (reader.upgrade(), renderer.upgrade()) {
-            repaint_reader_inner(&host, &renderer, true);
-            if renderer.borrow().needs_repaint() {
-                schedule_scroll_frame(&host, &renderer, &pending);
-            }
+        if let (Some(host), Some(renderer)) = (reader.upgrade(), renderer.upgrade())
+            && repaint_scrolled(&host, &renderer)
+        {
+            schedule_scroll_frame(&host, &renderer, &pending);
         }
     });
 }
@@ -118,13 +187,9 @@ pub(super) fn register_renderer_input_callbacks(
     let r = renderer.clone();
     let open_message_link = Rc::new(move |host: &ReaderRef, url: &str, text: &str| {
         if url.starts_with('#') {
-            // The scroll below asks the renderer again, so let it go first.
             let target = r.borrow_mut().fragment_y(url);
             if let Some(y) = target {
-                let y = y + banner_height(host);
-                host.ui().set_email_scroll_y(-y);
-                host.ui()
-                    .invoke_email_scroll(y, host.ui().get_email_viewport_height());
+                scroll_to(host, y);
             }
             return;
         }
@@ -161,6 +226,9 @@ pub(super) fn register_renderer_input_callbacks(
     let r = renderer.clone();
     host.email()
         .on_link_text_at(move |x, y| r.borrow().link_text_at(x, y).into());
+    let r = renderer.clone();
+    host.email()
+        .on_text_at(move |x, y| r.borrow().text_at(x, y));
     let r = renderer.clone();
     host.email().on_link_at(move |x, y| {
         r.borrow()
@@ -237,21 +305,61 @@ pub(super) fn register_renderer_input_callbacks(
     let reader = host.host();
     let r = renderer.clone();
     let scroll_pending = Rc::new(Cell::new(false));
+    let scrolls_painted = Rc::new(Cell::new(0));
     host.ui().on_email_scroll(move |y, height| {
         let Some(host) = reader.upgrade() else {
             return;
         };
-        let dirty = r
-            .borrow_mut()
-            .set_visible_region((y - banner_height(&host)).max(0.0), height);
+        let (settled, scrolled) = {
+            let mut renderer = r.borrow_mut();
+            let (top, _) = renderer.visible_region();
+            let missing = renderer.set_visible_region(y - banner_height(&host), height);
+            (
+                !missing && !renderer.needs_repaint(),
+                renderer.visible_region().0 != top,
+            )
+        };
         if r.borrow().has_selection() {
             let rects = r.borrow().selection_rects();
             host.email()
                 .set_selection_rects(ModelRc::new(VecModel::from(rects)));
         }
-        if dirty {
+        if settled {
+            return;
+        }
+        let (outdated, quick) = {
+            let renderer = r.borrow();
+            (renderer.needs_repaint(), renderer.one_pass_fills_view())
+        };
+        if !scrolled {
+            // The pane has changed around a message that has just opened, or
+            // that got taller or shorter.
+            if outdated {
+                repaint_reader(&host, &r);
+            } else {
+                paint_margin_later(&host, &r);
+            }
+            return;
+        }
+        // What came into view shows with the scroll that brought it. The rest
+        // follows at the pace of a frame.
+        let painted = scrolls_painted.get();
+        let limit = if quick { SCROLLS_PAINTED } else { 1 };
+        let more = if outdated && painted < limit {
+            let more = repaint_scrolled(&host, &r);
+            scrolls_painted.set(painted + 1);
+            if painted == 0 {
+                let painted = scrolls_painted.clone();
+                Timer::single_shot(SCROLL_REST, move || painted.set(0));
+            }
+            more
+        } else {
+            needs_scroll_step(&r)
+        };
+        if more {
             schedule_scroll_frame(&host, &r, &scroll_pending);
         }
+        paint_margin_later(&host, &r);
     });
     let reader = host.host();
     let r = renderer.clone();
@@ -279,8 +387,7 @@ pub(super) fn register_renderer_input_callbacks(
                         } else {
                             top
                         };
-                        host.ui().set_email_scroll_y(-y - banner_height(&host));
-                        r.borrow_mut().set_visible_region(y, height);
+                        scroll_to(&host, y);
                     }
                     repaint_reader(&host, &r);
                 }
@@ -324,12 +431,10 @@ pub(super) fn register_renderer_input_callbacks(
         if let Some(host) = reader.upgrade() {
             host.email()
                 .set_find_status(format!("{index} / {count}").into());
-            if let Some(y) = y {
-                host.ui().set_email_scroll_y(-y - banner_height(&host));
-                r.borrow_mut()
-                    .set_visible_region(y, host.ui().get_email_viewport_height());
+            // The scroll to a match paints the marks along with what it shows.
+            if !y.is_some_and(|y| scroll_to(&host, y)) {
+                repaint_reader(&host, &r);
             }
-            repaint_reader(&host, &r);
         }
     });
     let reader = host.host();
@@ -358,7 +463,8 @@ pub(super) fn register_renderer_input_callbacks(
             return;
         };
         let reader = host.email();
-        let requested_zoom = crate::preview_controls::zoom(&command, r.borrow().zoom, 0.5, 3.0);
+        let requested_zoom =
+            crate::preview_controls::resolve_zoom(&command, r.borrow().zoom, 0.5, 3.0);
         let command = if command.starts_with("zoom-set:") {
             "zoom-set"
         } else {
@@ -367,10 +473,17 @@ pub(super) fn register_renderer_input_callbacks(
         match command {
             "viewport" => repaint_reader(&host, &r),
             "plain-text" => crate::plain_text_view::switch_shown(&host),
+            "reader-mode" => publish_reader_items(&host, &r.borrow()),
             "zoom-set" | "zoom-in" | "zoom-out" | "zoom-reset" | "fit" => {
                 let old = r.borrow().zoom;
                 let zoom = match command {
-                    "zoom-set" => requested_zoom,
+                    "zoom-set" => {
+                        let Some(zoom) = requested_zoom else {
+                            reader.set_zoom_revision(reader.get_zoom_revision().wrapping_add(1));
+                            return;
+                        };
+                        zoom
+                    }
                     "zoom-in" => old * 1.2,
                     "zoom-out" => old / 1.2,
                     "fit" => old / reader.get_width_ratio().max(1.0),
@@ -390,10 +503,6 @@ pub(super) fn register_renderer_input_callbacks(
                     banner + (scroll - banner) * zoom / old
                 };
                 host.ui().set_email_scroll_y(-scroll);
-                r.borrow_mut().set_visible_region(
-                    (scroll - banner).max(0.0),
-                    host.ui().get_email_viewport_height(),
-                );
                 repaint_reader(&host, &r);
             }
             "clear-selection" => {

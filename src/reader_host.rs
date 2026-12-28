@@ -356,6 +356,10 @@ impl ReaderRef {
         self.global()
     }
 
+    pub(crate) fn remote_images(&self) -> RemoteImages<'_> {
+        self.global()
+    }
+
 }
 
 /// What a module keeps for each reader, such as the message whose card a

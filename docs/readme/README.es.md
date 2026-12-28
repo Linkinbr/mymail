@@ -26,7 +26,7 @@
     <a href="https://discord.gg/Jk5TUhwdUx"><img src="https://img.shields.io/badge/chat-Discord-5865f2?style=flat&logo=discord&labelColor=white" alt="Chat en Discord"></a>
   </p>
   <p>
-    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.95%2B-dea584?style=flat" alt="Lenguaje: Rust 1.95+"></a>
+    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/language-Rust%201.97%2B-dea584?style=flat" alt="Lenguaje: Rust 1.97+"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-475569?style=flat" alt="Plataformas: Windows, Linux, Android, iOS">
   </p>
 </div>
@@ -41,12 +41,114 @@ Flectar Mail es una aplicación nativa y ligera para tu correo, calendarios y
 contactos. Está diseñada para abrirse al instante, responder con fluidez y usar
 una fracción de la memoria de un cliente de correo típico basado en tecnologías web.
 
+## 🎨 Estilos
+
+Flectar Mail tiene un estilo propio, el de la imagen de arriba y el de las demás
+imágenes de esta página. En Omarchy puede seguir el tema del sistema, desde
+**Estilo** en sus [ajustes de apariencia](../features.md#appearance). Desde la
+versión 0.1.0-beta.2, las descargas para Windows, macOS, iOS y Android incluyen
+además el estilo de su propio sistema, con el diseño de Windows 11, de los
+sistemas de Apple o de Android, cada uno con la fuente, los iconos y la ventana
+de ese sistema. **Estilo** también lo elige allí, y el estilo propio de Flectar
+Mail sigue siendo el predeterminado. Una compilación desde el código fuente
+tiene un solo estilo, que fija una
+[opción de compilación](../design-system.md#looks).
+
+<table>
+  <thead>
+    <tr>
+      <th width="50%">Estilo Windows</th>
+      <th width="50%">Estilo Material</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/windows-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/windows-light.png">
+          <img src="../../resources/screenshots/looks/windows-light.png" alt="Flectar Mail con el estilo Windows, sobre Mica de Windows 11" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/material-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/material-light.png">
+          <img src="../../resources/screenshots/looks/material-light.png" alt="Flectar Mail con el estilo Material" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th width="50%">Estilo Apple</th>
+      <th width="50%">Omarchy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/apple-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/apple-light.png">
+          <img src="../../resources/screenshots/looks/apple-light.png" alt="Flectar Mail con el estilo Apple en macOS" width="100%">
+        </picture>
+      </td>
+      <td width="50%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/omarchy-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/omarchy-light.png">
+          <img src="../../resources/screenshots/looks/omarchy-light.png" alt="Flectar Mail con los colores de un tema de Omarchy" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table>
+  <thead>
+    <tr>
+      <th width="33.33%">El estilo propio de Flectar Mail, en un móvil</th>
+      <th width="33.33%">Estilo Material, en un móvil</th>
+      <th width="33.33%">Estilo Apple, en un móvil</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/mobile-light.png">
+          <img src="../../resources/screenshots/mobile-light.png" alt="Flectar Mail en un móvil con su estilo propio" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/material-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/material-mobile-light.png">
+          <img src="../../resources/screenshots/looks/material-mobile-light.png" alt="Flectar Mail en un móvil con el estilo Material" width="100%">
+        </picture>
+      </td>
+      <td width="33.33%">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../../resources/screenshots/looks/apple-mobile-dark.png">
+          <source media="(prefers-color-scheme: light)" srcset="../../resources/screenshots/looks/apple-mobile-light.png">
+          <img src="../../resources/screenshots/looks/apple-mobile-light.png" alt="Flectar Mail en un móvil con el estilo Apple" width="100%">
+        </picture>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
 ## ❓ ¿Por qué Flectar Mail?
 
 | Ventaja | Detalles |
 | --- | --- |
 | **Rápido desde el primer clic** | Una interfaz nativa y un acceso a los datos que prioriza el almacenamiento local te llevan a tu bandeja de entrada sin esperar a que se cargue un entorno de navegador. |
-| **Unos 20 MB de memoria privada en reposo** | Unos 110 MB contando su código y bibliotecas, y la doceava parte de la memoria privada que usa Thunderbird con el mismo buzón. Consulta [Rendimiento](#-rendimiento). |
+| **Unos 20 MB de memoria privada en reposo** | Unos 60 MB contando su código y bibliotecas, y menos de la doceava parte de la memoria privada que usa Thunderbird con el mismo buzón. Consulta [Rendimiento](#-rendimiento). |
 | **Todo en un mismo lugar** | Pasa del correo a los calendarios y contactos sin tener que combinar varias aplicaciones independientes. |
 | **Sin conexión por diseño** | Tu buzón y tu calendario se guardan localmente, así que los datos sincronizados siguen siendo útiles sin conexión. |
 | **Compatible con tus cuentas** | Conecta Gmail, Outlook y Microsoft 365, o servicios basados en los estándares IMAP, POP3, SMTP, JMAP, CalDAV y CardDAV. |
@@ -58,26 +160,22 @@ una fracción de la memoria de un cliente de correo típico basado en tecnologí
 
 ## ⚡ Rendimiento
 
-| En reposo, mismo buzón | Memoria privada | Con código y bibliotecas (PSS) | Renderiza el correo con |
-| --- | ---: | ---: | --- |
-| **Flectar Mail** | **18,2 – 18,3 MiB** | **102,9 – 102,9 MiB** | Blitz |
-| Geary 46 | 126,1 – 126,2 MiB (+592 %) | 309,6 – 311,4 MiB (+202 %) | WebKitGTK |
-| Evolution 3.56 | 191,0 – 192,2 MiB (+952 %) | 395,0 – 395,9 MiB (+284 %) | WebKitGTK |
-| Thunderbird 159 | 244,1 – 248,1 MiB (+1251 %) | 424,4 – 427,1 MiB (+314 %) | Gecko |
-| Betterbird 153 | 243,9 – 247,8 MiB (+1249 %) | 411,9 – 419,7 MiB (+304 %) | Gecko |
-| Mailspring 1.26 | 311,4 – 314,9 MiB (+1619 %) | 551,1 – 551,7 MiB (+436 %) | Chromium |
-| Aerion 0.3.6 | 421,9 – 437,3 MiB (+2258 %) | 660,4 – 678,0 MiB (+550 %) | WebKitGTK |
+<picture>
+  <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="../../resources/charts/performance-dark.svg">
+  <source media="(prefers-color-scheme: light) and (min-width: 768px)" srcset="../../resources/charts/performance-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../../resources/charts/performance-narrow-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="../../resources/charts/performance-narrow-light.svg">
+  <img src="../../resources/charts/performance-light.svg" alt="Gráficos de barras de la memoria privada, el inicio, la apertura de un mensaje y el tiempo de procesador en reposo de nueve clientes de correo, con Flectar Mail como el más bajo en todos">
+</picture>
 
-Mediciones realizadas en Linux con una cuenta IMAP (860 mensajes), la bandeja de
-entrada abierta y un boletín HTML en pantalla, 60 segundos después de abrir la
-aplicación y con el renderizador por CPU, que es el predeterminado. Cada rango
-abarca dos mediciones, y cada porcentaje indica cuánta más memoria usa una
-aplicación que Flectar Mail, comparando la media de esas mediciones. Se cuentan
-todos los procesos que inicia cada aplicación. La memoria privada es lo que el
-Administrador de tareas de Windows muestra como **Memoria**. En Windows, con 7
-cuentas reales y unos 69.000 mensajes sin leer, el Administrador de tareas
-mostró 37,8 MiB con la ventana abierta y 4,2 MiB al cerrarla a la bandeja del
-sistema. Consulta [cómo lo medimos y cómo comprobarlo por tu cuenta](../performance.md).
+Los gráficos comparan nueve clientes de correo en el mismo equipo Linux y con el
+mismo buzón: memoria privada, inicio hasta que aparece la lista de mensajes,
+clic hasta que se ve el mensaje completo y tiempo de procesador en reposo. Las
+barras más cortas son mejores, y cada porcentaje indica cuánta más memoria o
+cuánto más tiempo necesita una aplicación que Flectar Mail. Los tiempos de
+inicio y de clic son la mediana de varios intentos. La
+[página de rendimiento](../performance.md) contiene todas las cifras en tablas
+para copiar y explica cómo medimos.
 
 ### Comparación con otros clientes
 
@@ -347,7 +445,7 @@ compilar desde el código fuente con `cargo run --bin flectar-mail`.
 | 🌍 **Traducir** | Traduce la aplicación, mejora una traducción o revisa textos traducidos en [Weblate](https://translate.flectar.com/), sin necesidad de saber programar ni de tener experiencia con GitHub. Las traducciones llegan a este repositorio como solicitudes de cambios, con reconocimiento en GitHub para quienes contribuyen. Las traducciones del README se mantienen aquí; consulta la [guía para contribuir traducciones](../../CONTRIBUTING.md#translations). |
 | ♿ **Accesibilidad** | Navegación con teclado, temas claros y oscuros y diseños flexibles; seguimos trabajando en la accesibilidad. [ACCESSIBILITY.md](../../ACCESSIBILITY.md) explica las funciones actuales, las limitaciones de las pruebas y cómo informar de una barrera de accesibilidad. |
 | 🔒 **Seguridad** | Informa de las vulnerabilidades de forma privada como se indica en [SECURITY.md](../../SECURITY.md) y no publiques sus detalles en informes de problemas públicos. |
-| 🌐 **Código abierto** | Una única aplicación de código abierto, sin una edición comunitaria separada, distribuida bajo la [Licencia Pública General Affero de GNU v3](../../LICENSE). La [descripción de las licencias](../../LICENSING.md) recoge los detalles prácticos. |
+| 🌐 **Código abierto** | Una única aplicación de código abierto, sin una edición comunitaria separada, distribuida bajo la [Licencia Pública General Affero de GNU v3](../../LICENSE), con [permisos adicionales](../../LICENSING.md#additional-permissions) para la App Store de Apple y Slint. La [descripción de las licencias](../../LICENSING.md) recoge los detalles prácticos. |
 | 🛠️ **Contribuir** | [CONTRIBUTING.md](../../CONTRIBUTING.md) explica cómo ayudar a dar forma al proyecto. |
 | 💬 **Chat** | Haz preguntas, comparte ideas y conversa con el equipo de desarrollo y la comunidad en [Discord](https://discord.gg/Jk5TUhwdUx). |
 

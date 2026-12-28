@@ -1,10 +1,11 @@
-import { HorizontalBox, VerticalBox } from "std-widgets.slint";
+import { HorizontalBox, StyleMetrics, VerticalBox } from "std-widgets.slint";
 import { AgentAccess } from "../agent-access.slint";
 import { Button } from "button.slint";
 import { Switch } from "controls.slint";
 import { SettingsSelectRow, SettingsSwitchRow } from "settings-components.slint";
-import { AppTheme, LayoutMetrics } from "../design-system.slint";
+import { AppTheme, LayoutMetrics, SettingsMetrics } from "../design-system.slint";
 import { TypeScale } from "../typography.slint";
+import { Icons } from "../look.slint";
 
 // A card on the page, titled like the General page's.
 component Card inherits Rectangle {
@@ -271,47 +272,51 @@ export component AgentAccessPage inherits VerticalLayout {
                 font-size: TypeScale.caption;
                 wrap: word-wrap;
             }
-            Rectangle {
-                background: root.code-background;
-                border-radius: LayoutMetrics.small-radius;
-                height: setup-text.preferred-height + 20px;
-                setup-text := TextInput {
-                    x: 12px;
-                    y: 10px;
-                    width: parent.width - 24px;
-                    text: AgentAccess.setup-text;
-                    color: root.body-text;
-                    font-size: TypeScale.caption;
-                    read-only: true;
-                    single-line: false;
-                    wrap: word-wrap;
-                    selection-background-color: AppTheme.accent;
-                    selection-foreground-color: white;
-                    accessible-label: @tr("Setup for the chosen app");
-                }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: start;
-                Button {
-                    width: max(110px, self.content-width);
-                    height: LayoutMetrics.small-control-height;
-                    text: @tr("Copy");
-                    icon: @image-url("../icons/lucide/outline/copy.svg");
-                    has-icon: true;
-                    clicked => {
-                        setup-text.select-all();
-                        setup-text.copy();
-                        setup-text.clear-selection();
+            VerticalBox {
+                padding: 0px;
+                Rectangle {
+                    background: root.code-background;
+                    border-radius: LayoutMetrics.small-radius;
+                    height: setup-text.preferred-height + 20px;
+                    setup-text := TextInput {
+                        x: 12px;
+                        y: 10px;
+                        width: parent.width - 24px;
+                        text: AgentAccess.setup-text;
+                        color: root.body-text;
+                        font-size: TypeScale.caption;
+                        read-only: true;
+                        single-line: false;
+                        wrap: word-wrap;
+                        selection-background-color: AppTheme.text-selection;
+                        selection-foreground-color: AppTheme.on-text-selection;
+                        accessible-label: @tr("Setup for the chosen app");
                     }
                 }
-                if AgentAccess.install-label != "" : Button {
-                    width: max(150px, self.content-width);
-                    height: LayoutMetrics.small-control-height;
-                    text: AgentAccess.install-label;
-                    icon: @image-url("../icons/lucide/outline/external-link.svg");
-                    has-icon: true;
-                    clicked => { AgentAccess.install(); }
+                // Buttons that don't fit side by side wrap onto the next line.
+                FlexboxLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Button {
+                        min-width: max(110px, self.content-width);
+                        height: LayoutMetrics.small-control-height;
+                        text: @tr("Copy");
+                        icon: Icons.copy;
+                        has-icon: true;
+                        clicked => {
+                            setup-text.select-all();
+                            setup-text.copy();
+                            setup-text.clear-selection();
+                        }
+                    }
+                    if AgentAccess.install-label != "" : Button {
+                        min-width: max(150px, self.content-width);
+                        height: LayoutMetrics.small-control-height;
+                        text: AgentAccess.install-label;
+                        icon: Icons.external-link;
+                        has-icon: true;
+                        clicked => { AgentAccess.install(); }
+                    }
                 }
             }
             }

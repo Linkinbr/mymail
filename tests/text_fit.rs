@@ -13,14 +13,15 @@
 // FLECTAR_TEXT_FIT_SNAPSHOTS to a directory to save a render of each state.
 
 use flectar_mail::{
-    AccountImport, AccountMailPreferences, AccountRow, AppIcon, AppTheme, AppWindow,
+    AccountImport, AccountMailPreferences, AccountRow, AgentAccess, AppIcon, AppTheme, AppWindow,
     CalendarAgendaRow, CalendarBar, CalendarConnectionRow, CalendarDay, CalendarEditorTimes,
     CalendarEventRow, CalendarSourceRow, CalendarTimedBlock, CalendarWeekDay, ComposerUi,
     ContactAccountRow, ContactRow, ContactSidebarRow, ContactSidebarRowKind, ContactSyncState,
     ContactValueRow, EmailRow, ImportAccountRow, ImportFailureRow, ImportFindingRow,
     ImportProfileRow, LocalizedMessage, MailAttachment, MailAttachments, MailLabelRow,
-    MailListEntry, MailboxRole, MailboxRow, MotionSettings, ReaderUi, SidebarRow, SidebarRowKind,
-    SidebarViewChoice, SidebarViewsUi, SidebarVisibility, StorageUsageRow, ThreadMessageRow,
+    MailListEntry, MailboxRole, MailboxRow, MessageDetails, MotionSettings, ReaderUi, SidebarRow,
+    SidebarRowKind, SidebarViewChoice, SidebarViewsUi, SidebarVisibility, StorageUsageRow,
+    SyncDeviceRow, SyncUi, TabsUi, ThreadMessageRow,
 };
 use i_slint_core::accessibility::{
     AccessibilityAction, AccessibleStringProperty, SupportedAccessibilityAction,
@@ -109,6 +110,7 @@ fn calendar(
         calendar_count,
         enabled,
         error: error.into(),
+        switches_to_jmap: false,
     }
 }
 
@@ -368,6 +370,8 @@ fn apply_fixture(app: &AppWindow) {
     // Linux shows the app icon card with its longest description and note.
     app.global::<AppIcon>().set_available(true);
     app.global::<AppIcon>().set_platform("linux".into());
+    // Phones don't have the page of AI agents.
+    app.global::<AgentAccess>().set_available(true);
     // Settings' Sidebar card, each mailbox with one of its longer choices.
     app.global::<SidebarViewsUi>().set_views(model(
         [
@@ -411,6 +415,18 @@ fn apply_fixture(app: &AppWindow) {
         "Hi Alex,\n\nHere are the notes from today, including the open questions about the launch.\n\nJamie"
             .into(),
     );
+    // Every row the message's details can have.
+    reader.set_selected_details(MessageDetails {
+        from: "Alex Morgan <alex.morgan@example.com>".into(),
+        to: model(vec![
+            "Jamie Rivera <jamie.rivera@example.com>".into(),
+            "Priya Shah <priya.shah@example.org>".into(),
+        ]),
+        cc: model(vec!["Sam Okafor <sam.okafor@example.net>".into()]),
+        date: "Monday, October 19, 2026 at 9:41 AM".into(),
+        reply_to: model(vec!["Support Team <support@example.org>".into()]),
+        ..Default::default()
+    });
     reader.set_thread_messages(model(vec![
         ThreadMessageRow {
             index: 0,
@@ -456,7 +472,7 @@ fn apply_fixture(app: &AppWindow) {
     reader.set_mail_labels(model(labels));
     reader.set_selected_mail_label_count(1);
     app.set_sync_message(message("Local data ready."));
-    app.set_app_version("0.1.0-alpha.7".into());
+    app.set_app_version("0.1.0-alpha.10 (aaca1e02)".into());
     app.set_storage_loaded(true);
     app.set_storage_total("18.42 GB".into());
     app.set_storage_usage(model(
@@ -726,6 +742,10 @@ fn reset(app: &AppWindow) {
     app.global::<ComposerUi>().set_open(false);
     app.set_calendar_editor_open(false);
     app.global::<ReaderUi>().set_rendering_info_open(false);
+    app.global::<SyncUi>().set_state("off".into());
+    // The phone goes back to the message list.
+    app.global::<TabsUi>().set_shown_conversation(false);
+    app.global::<TabsUi>().set_shown(0);
     app.set_oauth_setup_open(false);
     app.set_custom_oauth_open(false);
     app.set_account_form_open(false);
@@ -827,18 +847,22 @@ fn load_catalog(language: &str) -> BTreeMap<String, String> {
     };
     let mut catalog = BTreeMap::new();
     let (mut id, mut text, mut field) = (String::new(), String::new(), "");
-    // Slint skips fuzzy entries, so the app shows their source text.
-    let (mut fuzzy, mut next_fuzzy) = (false, false);
+    // Slint skips fuzzy entries, so the app shows their source text. Entries
+    // with a context stay out too: the labels looked up here have none, and
+    // the same words may be translated differently in a context.
+    let (mut skip, mut next_skip) = (false, false);
     for line in std::fs::read_to_string(path).unwrap().lines() {
         if let Some(rest) = line.strip_prefix("msgid ") {
-            if !id.is_empty() && !text.is_empty() && !fuzzy {
+            if !id.is_empty() && !text.is_empty() && !skip {
                 catalog.insert(std::mem::take(&mut id), std::mem::take(&mut text));
             }
             (id, text, field) = (unquote(rest), String::new(), "id");
-            fuzzy = std::mem::take(&mut next_fuzzy);
+            skip = std::mem::take(&mut next_skip);
         } else if let Some(flags) = line.strip_prefix("#,") {
-            next_fuzzy = flags.split(',').any(|flag| flag.trim() == "fuzzy");
+            next_skip |= flags.split(',').any(|flag| flag.trim() == "fuzzy");
             field = "";
+        } else if line.starts_with("msgctxt ") {
+            (next_skip, field) = (true, "");
         } else if let Some(rest) = line.strip_prefix("msgstr ") {
             (text, field) = (unquote(rest), "text");
         } else if line.starts_with('"') {
@@ -851,7 +875,7 @@ fn load_catalog(language: &str) -> BTreeMap<String, String> {
             field = "";
         }
     }
-    if !id.is_empty() && !text.is_empty() && !fuzzy {
+    if !id.is_empty() && !text.is_empty() && !skip {
         catalog.insert(id, text);
     }
     catalog
@@ -955,6 +979,14 @@ fn states() -> Vec<State> {
                 })
                 .collect(),
             ))
+        }),
+        state("message details", |app| {
+            // The phone shows the message on a page of its own.
+            app.global::<TabsUi>().set_shown_conversation(true);
+            app.global::<TabsUi>().set_shown(1);
+            slint::platform::update_timers_and_animations();
+            let label = translate("Message from {}").replace("{}", &translate("You"));
+            press_labelled(app, &format!("{label}, Thanks, I added two questions."));
         }),
         State {
             desktop_only: true,
@@ -1095,6 +1127,36 @@ fn states() -> Vec<State> {
             app.set_caldav_username("alex.morgan@example.com".into());
         }),
     ];
+    // "settings Sync" shows the page while sync is off. While it's on, the
+    // page lists the devices and what syncs, or why the last sync failed.
+    for sync_state in ["idle", "error"] {
+        states.push(state(&format!("settings Sync {sync_state}"), move |app| {
+            let sync = app.global::<SyncUi>();
+            sync.set_devices(model(vec![
+                SyncDeviceRow {
+                    id: "laptop".into(),
+                    name: "Laptop".into(),
+                    platform: "linux".into(),
+                    this_device: true,
+                },
+                SyncDeviceRow {
+                    id: "phone".into(),
+                    name: "Phone".into(),
+                    platform: "android".into(),
+                    this_device: false,
+                },
+            ]));
+            sync.set_state(sync_state.into());
+            sync.set_account("alex.morgan@example.com".into());
+            sync.set_last_synced("10:42 AM".into());
+            sync.set_last_synced_today(true);
+            if sync_state == "error" {
+                sync.set_error("Couldn't reach Google Drive.".into());
+            }
+            app.set_settings_tab("Sync".into());
+            app.invoke_open_settings();
+        }));
+    }
     // The first account's card on each tab of its mail settings. The tabs
     // are a row on a desktop and a column on a phone.
     for tab in ["Signatures", "Composing", "Automatic replies"] {
@@ -1123,13 +1185,23 @@ fn states() -> Vec<State> {
     for tab in [
         "General",
         "Accounts",
+        "Sync",
         "Contacts",
+        "Rules",
+        "Translation",
         "Notifications",
         "Shortcuts",
         "Data",
+        "Agents",
         "About",
     ] {
         states.push(state(&format!("settings {tab}"), move |app| {
+            if tab == "Agents" {
+                // With access on, the page shows all its cards.
+                let agents = app.global::<AgentAccess>();
+                agents.set_enabled(true);
+                agents.set_install_label(translate("Add to LM Studio").into());
+            }
             app.set_settings_tab(tab.into());
             app.invoke_open_settings();
         }));
