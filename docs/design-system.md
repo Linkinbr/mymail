@@ -122,9 +122,7 @@ bar's own buttons, and `selected` is for a choice that narrows what the view
 shows, which a look may mark. The keys follow the
 [WAI-ARIA menu button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/).
 Return, Space and Down open the menu on its first entry, and a press on the
-button of an open menu closes it. The profile switcher is one
-(`profile-switcher.slint`). Its profiles come from the Rust code as entries
-(`ProfileMenu`), because Slint can't make one list out of another.
+button of an open menu closes it. Nothing in this fork uses one yet.
 
 **Text field** (`LineEdit` in `controls.slint`) and **text area** (`TextEdit`
 in `controls.slint`) take typed text. A text area is at least 80 px tall.
@@ -205,8 +203,8 @@ and questions the system shows).
   sometimes is `hidden`, so one list covers every case. A line separates two
   shown entries whose `group` differs. `model` and `model-titles` add entries
   from a model after the fixed ones, and `trailing` comes after them.
-- An entry can have a `dot` of its own color where an icon would be, such as
-  a profile's, and a `detail`, a few words at its end. With `check-column` the
+- An entry can have a `dot` of its own color where an icon would be, and a
+  `detail`, a few words at its end. With `check-column` the
   checks keep the first column and the icons and dots have the next one, so an
   entry shows its check beside its dot, as WinUI's and AppKit's menus do.
 - A submenu is a page. An entry with a `submenu` opens the entries whose
@@ -1047,13 +1045,7 @@ several before their safe mode, since going back takes nothing from the user.
 
 The guard stays behind whenever the app ends within that time other than in
 order: its process is ended or dies, it panics, or it gives up with an error
-(`Start` in `src/system_look.rs`). One such error is no fault of the look. A
-GPU that doesn't start ends the app, which starts again without it, and that
-start takes the old guard along and keeps one of its own (`starting_again`).
-The same goes for a graphics driver that never returns, where the app ends
-its own process after 30 seconds and starts again (`src/gpu_start.rs`). A
-driver that ends the process outright leaves both its own guard and the
-look's, and the next launch goes back to CPU and to Flectar Mail's own look.
+(`Start` in `src/system_look.rs`).
 An app that is ended from outside within those 10 seconds, as by signing out
 of Windows, can't be told from one that failed, and the next launch goes back
 as well. So does a second launch within them where the data folder's file

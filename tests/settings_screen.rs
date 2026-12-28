@@ -1152,12 +1152,12 @@ fn account_tabs_name_their_list_and_the_panel_they_show() {
     app.hide().unwrap();
 }
 
-/// With sync off, the Sync page offers Flectar Mail Sync alone: no other
-/// server runs it yet, so there is no address to enter, on a computer or a
-/// phone (#1049).
+/// With sync off, the Sync page offers the user's own Google Drive alone, so
+/// there is no server to enter, on a computer or a phone.
 #[test]
 fn the_sync_page_has_no_server_field() {
     let (app, window) = window(1320, 800);
+    app.set_google_oauth_available(true);
     app.set_settings_tab("Sync".into());
     app.invoke_open_settings();
     for (width, height) in [(1320, 800), (390, 844)] {
@@ -1165,7 +1165,7 @@ fn the_sync_page_has_no_server_field() {
             .set_size(slint::PhysicalSize::new(width, height));
         let draw = show(&window, &app);
         draw();
-        assert!(shown(&app, "Turn on sync"), "at {width}x{height}");
+        assert!(shown(&app, "Connect Google Drive"), "at {width}x{height}");
         assert!(!shown(&app, "Sync server"), "at {width}x{height}");
     }
     app.hide().unwrap();
