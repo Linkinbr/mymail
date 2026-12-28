@@ -14,12 +14,12 @@ use flectar_mail_core::{
         ContactRecordPage, CreateEventArgs, CustomTheme, DraftAttachmentIn, FolderInfo,
         ForwardedMessage, Importance, InvitationCard, JmapAddressBooks, JmapCalendars,
         JmapContacts, KeptForSending, Label, ListOrder, ListOwner, MailGrouping, MailHistory,
-        MailProtocol, MailRights, MailRule, MailboxBadgeCounts, MessageCursor,
-        MessageDetail, MessageSearchCursor, MessageSummary, PerformActionArgs,
-        PortableAccountConfig, Provider, QueueSendArgs, QueueSendResult, RowRights, RsvpEventArgs,
-        SaveDraftArgs, ScheduledSend, SearchCursor, SenderIdentity, ServerRules, ServerRulesAnswer,
-        ServerSearchCursor, Settings, Snippet, ThreadCursor, ThreadSummary, UnsubscribeOffer,
-        UnsubscribeOutcome, View, normalized_workspace_list_pane_width, roles,
+        MailProtocol, MailRights, MailRule, MailboxBadgeCounts, MessageCursor, MessageDetail,
+        MessageSearchCursor, MessageSummary, PerformActionArgs, PortableAccountConfig, Provider,
+        QueueSendArgs, QueueSendResult, RowRights, RsvpEventArgs, SaveDraftArgs, ScheduledSend,
+        SearchCursor, SenderIdentity, ServerRules, ServerRulesAnswer, ServerSearchCursor, Settings,
+        Snippet, ThreadCursor, ThreadSummary, UnsubscribeOffer, UnsubscribeOutcome, View,
+        normalized_workspace_list_pane_width, roles,
     },
 };
 use std::pin::Pin;
@@ -1351,17 +1351,18 @@ impl CoreMailSource {
                 limit,
                 order,
             };
-            let page = self.core
-                        .list_threads(
-                            resolved.view,
-                            resolved.split_id,
-                            resolved.account_id,
-                            resolved.label_id,
-                            resolved.folder_id,
-                            page,
-                        )
-                        .await
-            .map_err(|error| error.to_string())?;
+            let page = self
+                .core
+                .list_threads(
+                    resolved.view,
+                    resolved.split_id,
+                    resolved.account_id,
+                    resolved.label_id,
+                    resolved.folder_id,
+                    page,
+                )
+                .await
+                .map_err(|error| error.to_string())?;
             (page.threads, page.next_cursor.map(MailCursor::Thread))
         } else {
             // The mail list is a timeline: search narrows it, then presents
@@ -1373,10 +1374,11 @@ impl CoreMailSource {
                 Some(_) => return Err("this cursor belongs to another list".into()),
             };
             let query = scoped_search_query(query, resolved.view);
-            let page = self.core
-                        .search_chronological_page(query, resolved.account_id, cursor, limit)
-                        .await
-            .map_err(|error| error.to_string())?;
+            let page = self
+                .core
+                .search_chronological_page(query, resolved.account_id, cursor, limit)
+                .await
+                .map_err(|error| error.to_string())?;
             (page.threads, page.next_cursor.map(MailCursor::Search))
         })
     }
@@ -1402,17 +1404,18 @@ impl CoreMailSource {
                 limit,
                 order,
             };
-            let page = self.core
-                        .list_messages(
-                            resolved.view,
-                            resolved.split_id,
-                            resolved.account_id,
-                            resolved.label_id,
-                            resolved.folder_id,
-                            page,
-                        )
-                        .await
-            .map_err(|error| error.to_string())?;
+            let page = self
+                .core
+                .list_messages(
+                    resolved.view,
+                    resolved.split_id,
+                    resolved.account_id,
+                    resolved.label_id,
+                    resolved.folder_id,
+                    page,
+                )
+                .await
+                .map_err(|error| error.to_string())?;
             return Ok((page.messages, page.next_cursor.map(MailCursor::Message)));
         }
         let cursor = match cursor {
@@ -1421,10 +1424,11 @@ impl CoreMailSource {
             Some(_) => return Err("this cursor belongs to another list".into()),
         };
         let query = scoped_search_query(query, resolved.view);
-        let page = self.core
-                    .search_messages_page(query, resolved.account_id, cursor, limit)
-                    .await
-        .map_err(|error| error.to_string())?;
+        let page = self
+            .core
+            .search_messages_page(query, resolved.account_id, cursor, limit)
+            .await
+            .map_err(|error| error.to_string())?;
         Ok((
             page.messages,
             page.next_cursor.map(MailCursor::MessageSearch),
@@ -4155,7 +4159,10 @@ fn names_folder_positively(parsed: &flectar_mail_core::search::ParsedQuery) -> b
         .filters
         .iter()
         .any(|filter| matches!(filter, Filter::In(_) | Filter::Anywhere))
-        || parsed.expression.as_ref().is_some_and(expr_names_folder_positively)
+        || parsed
+            .expression
+            .as_ref()
+            .is_some_and(expr_names_folder_positively)
 }
 
 fn expr_names_folder_positively(expr: &flectar_mail_core::search::Expr) -> bool {
@@ -5305,13 +5312,10 @@ fn detail_to_message(row: &MailMessage, message: &MessageDetail, body_loaded: bo
         in_shared_mailbox: message.in_shared_mailbox,
         sender_blocked: message.sender_blocked,
         invitation: None,
-        receipt: message
-            .receipt_request
-            .clone()
-            .map(|request| ReceiptAsk {
-                message_id: message.id,
-                request,
-            }),
+        receipt: message.receipt_request.clone().map(|request| ReceiptAsk {
+            message_id: message.id,
+            request,
+        }),
         returned_receipts: message.returned_receipts.clone(),
         verification_code: row.verification_code.clone(),
         account_uses_labels: row.account_uses_labels,

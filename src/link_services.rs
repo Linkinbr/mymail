@@ -182,24 +182,27 @@ fn refresh(
 /// The card's rows: each Gmail and Microsoft account's storage, with its service where it's
 /// on.
 fn rows(accounts: &[Account], services: &[LinkService]) -> Vec<LinkServiceRow> {
-    accounts.iter().filter_map(|account| {
-        let name = match account.provider {
-            Provider::Gmail => "Google Drive",
-            Provider::Microsoft => "OneDrive",
-            Provider::Generic => return None,
-        };
-        let service = services
-            .iter()
-            .find(|service| service.account_id == account.id);
-        Some(LinkServiceRow {
-            id: service
-                .and_then(|service| i32::try_from(service.id).ok())
-                .unwrap_or_default(),
-            account_id: i32::try_from(account.id).unwrap_or_default(),
-            name: name.into(),
-            detail: account.email.as_str().into(),
+    accounts
+        .iter()
+        .filter_map(|account| {
+            let name = match account.provider {
+                Provider::Gmail => "Google Drive",
+                Provider::Microsoft => "OneDrive",
+                Provider::Generic => return None,
+            };
+            let service = services
+                .iter()
+                .find(|service| service.account_id == account.id);
+            Some(LinkServiceRow {
+                id: service
+                    .and_then(|service| i32::try_from(service.id).ok())
+                    .unwrap_or_default(),
+                account_id: i32::try_from(account.id).unwrap_or_default(),
+                name: name.into(),
+                detail: account.email.as_str().into(),
+            })
         })
-    }).collect()
+        .collect()
 }
 
 fn save_expiry(app: &AppWindow, core: &CoreMailSource, runtime: &tokio::runtime::Handle) {

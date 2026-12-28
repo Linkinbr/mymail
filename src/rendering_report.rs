@@ -574,9 +574,8 @@ mod tests {
             "{environment}"
         );
         assert!(
-            environment.ends_with(
-                "\n85% zoom (fit to width), dark message colors, remote images blocked"
-            ),
+            environment
+                .ends_with("\n85% zoom (fit to width), dark message colors, remote images blocked"),
             "{environment}"
         );
         assert_eq!(copied, SOURCE);

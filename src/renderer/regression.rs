@@ -229,7 +229,6 @@ fn issue_342_bitmap_strikes_draw_from_outlines() {
             dark_pixels > 30,
             "{family}: the CPU renderer drew {dark_pixels} dark pixels"
         );
-
     }
 }
 

@@ -373,11 +373,7 @@ fn open_row(
 
 /// The reader's own renderer: the window shares nothing it paints with the
 /// main window.
-fn new_renderer(
-    windows: &Windows,
-    window: &ReaderWindow,
-    id: u64,
-) -> Rc<RefCell<EmailRenderer>> {
+fn new_renderer(windows: &Windows, window: &ReaderWindow, id: u64) -> Rc<RefCell<EmailRenderer>> {
     let mut renderer = EmailRenderer::default();
     renderer.set_appearance(crate::message_appearance::EmailAppearance::of(
         &window.global::<MessageColors>(),

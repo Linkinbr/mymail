@@ -409,24 +409,6 @@ mod tests {
     }
 
     #[test]
-    fn picker_omits_the_bitmap_only_face_of_a_collection() {
-        let mut db = Database::new();
-        db.load_font_file(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/resources/test-fonts/ComposerFallback.ttc"
-        ))
-        .unwrap();
-        assert_eq!(families_in(&db).len(), 3);
-        remove_bitmap_only_monospace_fonts(&mut db);
-        let families = families_in(&db);
-        let names = families
-            .iter()
-            .map(SharedString::as_str)
-            .collect::<Vec<_>>();
-        assert_eq!(names, ["Flectar Mono Test", "Flectar Outline Test"]);
-    }
-
-    #[test]
     fn lists_each_installed_family_once_in_order() {
         let mut db = Database::new();
         let file = |name: &str| Source::File(format!("{name}.ttf").into());

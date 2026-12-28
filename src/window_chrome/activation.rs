@@ -33,9 +33,9 @@ static LAUNCH_TOKEN: OnceLock<Option<String>> = OnceLock::new();
 ///
 /// Changes the environment: no other thread may be running.
 pub(crate) unsafe fn take_launch_token() {
-    let token = TOKEN_VARIABLES.into_iter().find_map(|name| {
-        std::env::var(name).ok().filter(|token| !token.is_empty())
-    });
+    let token = TOKEN_VARIABLES
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|token| !token.is_empty()));
     for name in TOKEN_VARIABLES {
         // SAFETY: the caller guarantees no other thread is running.
         unsafe { std::env::remove_var(name) };

@@ -672,7 +672,6 @@ mod tests {
                 &ReaderRef::main(&app),
                 email.clone(),
                 &renderer,
-                false,
                 images,
             )
             .unwrap();

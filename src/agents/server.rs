@@ -1094,9 +1094,7 @@ fn render_message(
     let (body, note, text_chars) = if encrypted {
         (
             None,
-            Some(
-                "This message is end-to-end encrypted, so its text is withheld.".to_owned(),
-            ),
+            Some("This message is end-to-end encrypted, so its text is withheld.".to_owned()),
             0,
         )
     } else if !is_downloaded(message) {

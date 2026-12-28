@@ -101,17 +101,13 @@ struct State {
 #[derive(Debug, PartialEq, Eq)]
 enum Applied {
     /// It is the default now.
-    #[cfg_attr(not(all(linux_desktop, not(feature = "flatpak"))),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(all(linux_desktop, not(feature = "flatpak"))), allow(dead_code))]
     Done,
     /// The system settings opened for the user to finish there.
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Settings,
     /// Nothing changed: the user kept the current app.
-    #[cfg_attr(not(all(linux_desktop, feature = "flatpak")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(all(linux_desktop, feature = "flatpak")), allow(dead_code))]
     Unchanged,
 }
 

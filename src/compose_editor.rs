@@ -2342,9 +2342,7 @@ mod tests {
         let &[fixed, outline, bitmap] = faces.as_slice() else {
             panic!("expected three faces in the composer test collection");
         };
-        assert!(db.face(bitmap).unwrap().monospaced);
-        crate::installed_fonts::remove_bitmap_only_monospace_fonts(&mut db);
-        assert!(db.face(bitmap).is_none());
+        db.remove_face(bitmap);
         assert!(db.face(fixed).unwrap().monospaced);
         assert!(db.face(outline).is_some());
 

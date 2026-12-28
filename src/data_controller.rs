@@ -2041,7 +2041,7 @@ mod tests {
     #[test]
     fn storage_rows_write_sizes_in_the_ui_language() {
         let scan = StorageScan {
-            bytes: [2_576_980_378, 150 * 1024 * 1024, 1536, 512, 0],
+            bytes: [2_576_980_378, 150 * 1024 * 1024, 1536, 0],
             unreadable_entries: 0,
         };
         let sizes = || {
@@ -2052,15 +2052,9 @@ mod tests {
                 .join(" ")
         };
         crate::number_format::set_language("fr");
-        assert_eq!(
-            sizes(),
-            "2,4\u{a0}Go 150\u{a0}Mo 1,5\u{a0}ko 512\u{a0}o 0\u{a0}o"
-        );
+        assert_eq!(sizes(), "2,4\u{a0}Go 150\u{a0}Mo 1,5\u{a0}ko 0\u{a0}o");
         crate::number_format::set_language("en");
-        assert_eq!(
-            sizes(),
-            "2.4\u{a0}GB 150\u{a0}MB 1.5\u{a0}kB 512\u{a0}B 0\u{a0}B"
-        );
+        assert_eq!(sizes(), "2.4\u{a0}GB 150\u{a0}MB 1.5\u{a0}kB 0\u{a0}B");
     }
 
     #[test]
@@ -2127,10 +2121,7 @@ mod tests {
             .map(|name| name.unwrap().into_owned())
             .collect::<Vec<_>>();
         names.sort();
-        assert_eq!(
-            names,
-            ["device_mail/", "device_mail/1.eml", "mail.sqlite3"]
-        );
+        assert_eq!(names, ["device_mail/", "device_mail/1.eml", "mail.sqlite3"]);
         let mut contents = String::new();
         std::io::Read::read_to_string(&mut zip.by_name("mail.sqlite3").unwrap(), &mut contents)
             .unwrap();

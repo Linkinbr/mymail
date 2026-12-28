@@ -847,7 +847,6 @@ impl Mailbox {
             None,
             UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
             false,
-            false,
             WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
         );
         state.core = Some(core.clone());
@@ -1295,7 +1294,6 @@ fn select_all_takes_in_the_rows_the_list_has_not_loaded() {
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
         false,
-        false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
     state.core = Some(core.clone());
@@ -1445,7 +1443,6 @@ fn a_blocked_address_shows_as_in_the_open_message() {
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
         false,
-        false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );
     state.core = Some(core.clone());
@@ -1578,7 +1575,6 @@ fn a_suggested_address_shows_as_in_the_open_message() {
         UiSender::new(favicons, UiWake::new(app.as_weak(), |_| {})),
         None,
         UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
-        false,
         false,
         WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
     );

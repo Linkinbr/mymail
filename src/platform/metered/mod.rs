@@ -40,7 +40,12 @@ pub(crate) fn watch(
     {
         polled::watch(changed, runtime)
     }
-    #[cfg(not(any(linux_desktop, target_os = "windows", target_vendor = "apple", target_os = "android")))]
+    #[cfg(not(any(
+        linux_desktop,
+        target_os = "windows",
+        target_vendor = "apple",
+        target_os = "android"
+    )))]
     {
         let _ = (changed, runtime);
         false

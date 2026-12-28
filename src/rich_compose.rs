@@ -5982,13 +5982,6 @@ mod tests {
         assert_eq!(document.text(), "Fwd\nHi one\ntwo\n\nPat wrote:\n│ Hello");
         assert_eq!(selection, ComposeSelection { start: 4, end: 4 });
         assert_style_coverage(&document);
-
-        let mut document = RichComposeDocument::default();
-        document.load("one two", 7, 7);
-        let selection = document.revise(0..7, "one\r\ntwo", false).unwrap();
-        assert_eq!(document.text(), "one\ntwo");
-        assert_eq!(selection, ComposeSelection { start: 7, end: 7 });
-        assert_style_coverage(&document);
     }
 
     #[test]

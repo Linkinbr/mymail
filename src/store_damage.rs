@@ -965,8 +965,7 @@ mod tests {
             }))),
             (
                 "repaired",
-                "repair=repaired\nrepair_tables=67\nrepair_rows=1200\n"
-                    .to_string()
+                "repair=repaired\nrepair_tables=67\nrepair_rows=1200\n".to_string()
             )
         );
         assert_eq!(

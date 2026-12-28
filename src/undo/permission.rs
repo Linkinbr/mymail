@@ -270,7 +270,6 @@ mod tests {
             None,
             UiSender::new(avatars, UiWake::new(app.as_weak(), |_| {})),
             false,
-            false,
             WarmStartCacheWriter::spawn(runtime.handle(), dir.path().join("warm.json")),
         )));
         install(&app, &state, runtime.handle(), ExternalUrlOpener::default());

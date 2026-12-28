@@ -6328,7 +6328,11 @@ mod tests {
         // A new message opens in the main window, which offers to pop it out.
         app.invoke_open_compose("first@example.com".into());
         assert!(main.get_open());
-        assert_eq!(main.get_openings(), 1, "a message that opens is counted once");
+        assert_eq!(
+            main.get_openings(),
+            1,
+            "a message that opens is counted once"
+        );
         assert!(main.get_can_pop_out());
         assert_eq!(open_windows(), 0);
         main.set_subject("Plans".into());
@@ -6910,7 +6914,6 @@ mod tests {
         session.history("undo");
         assert_eq!(document().text(), format!("{quoted}\n\n-- \nAlex"));
     }
-
 
     #[test]
     fn saving_open_messages_on_quit_checks_all_fields_and_baseline() {

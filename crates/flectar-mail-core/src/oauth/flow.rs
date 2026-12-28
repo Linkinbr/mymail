@@ -176,7 +176,7 @@ async fn authorize_scopes(
         platform_identity_matches(login_hint, &identity.email)?;
         // The marker keeps Google's spelling of the account, which is how
         // the device names it for every refresh after this one.
-        let marker = crate::oauth::tokens::platform_google_marker(&scopes, Some(&identity.email))
+        let marker = crate::oauth::tokens::platform_google_marker(scopes, Some(&identity.email))
             .map_err(|error| CoreError::Auth(error.to_string()))?;
         return Ok(OAuthOutcome {
             email: identity.email,

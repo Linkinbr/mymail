@@ -94,9 +94,9 @@ pub(super) fn response_from_call(response: Response) -> CallToolResponse {
 /// server while it's open.
 struct Lifecycle {
     runtime: Handle,
-        data_dir: PathBuf,
+    data_dir: PathBuf,
     core: Arc<Core>,
-        server: Option<server::AgentServer>,
+    server: Option<server::AgentServer>,
 }
 
 static LIFECYCLE: Mutex<Option<Lifecycle>> = Mutex::new(None);
@@ -107,7 +107,7 @@ pub(crate) fn core_ready(runtime: &Handle, data_dir: &Path, core: Arc<Core>) {
     if let Ok(mut lifecycle) = LIFECYCLE.lock() {
         *lifecycle = Some(Lifecycle {
             runtime: runtime.clone(),
-                        data_dir: data_dir.to_owned(),
+            data_dir: data_dir.to_owned(),
             core,
             server: None,
         });
@@ -200,7 +200,7 @@ impl Reviews {
         }
     }
 
-        fn listen(&self, listener: ReviewListener) {
+    fn listen(&self, listener: ReviewListener) {
         if let Ok(mut slot) = self.listener.lock() {
             *slot = Some(listener);
         }
@@ -310,7 +310,7 @@ mod tests {
         }
     }
 
-        #[test]
+    #[test]
     fn the_user_checks_one_draft_an_agent_asks_to_send_at_a_time() {
         let reviews = Reviews::new();
         assert_eq!(

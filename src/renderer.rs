@@ -1367,7 +1367,6 @@ impl EmailRenderer {
             links: email.links.clone(),
         }))
     }
-
 }
 
 fn slint_key_to_blitz_key(text: &str) -> (Key, Option<SmolStr>) {

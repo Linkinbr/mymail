@@ -10,8 +10,7 @@ use flectar_mail_core::Core;
 use flectar_mail_core::error::CoreError;
 use flectar_mail_core::models::TranslationSettings;
 use flectar_mail_core::translate::{
-    DEEPL, LIBRETRANSLATE, LanguageChoice, MessageTranslation, ReaderLanguages,
-    TranslationError,
+    DEEPL, LIBRETRANSLATE, LanguageChoice, MessageTranslation, ReaderLanguages, TranslationError,
 };
 use slint::SharedString;
 
