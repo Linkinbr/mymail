@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Close the app from its window and require a clean exit.
 
-Usage: python scripts/test-clean-exit.py target/package/windows/flectar-mail.exe [--gdi | --look]
+Usage: python scripts/test-clean-exit.py target/package/windows/flectar-mail.exe [--gdi]
 
 Starts the app with the current user's profile (a fresh one on CI), waits
 until its local data is ready, posts WM_CLOSE to its window the way the title
@@ -20,12 +20,6 @@ is ready, so the modes can be compared.
 Without --gdi it also maximizes the window and changes the display scale up a
 step and back, as Settings does. The app must keep running and the window must
 stay maximized (#777).
-
-The Windows-style look ships beside the program as a library, which the
-program loads only when that look is chosen (src/system_look.rs). With --look
-the app starts in it and must run from that library. In every other mode the
-library must stay unloaded, so that Flectar Mail's own look pays nothing for
-it.
 """
 import ctypes
 import json
@@ -43,7 +37,6 @@ DXGI_PRESENT = "Slint: Presenting software frames through DXGI"
 GDI_FALLBACK = "Presenting through DXGI"
 READY_EVENT = "core_ready_frame"
 READY_SECONDS = 180
-LOOK_LIBRARY = "flectar-mail-look.dll"
 SETTLE_SECONDS = 2
 EXIT_SECONDS = 30
 WM_CLOSE = 0x0010
@@ -93,20 +86,6 @@ def drain(lines, output, seconds):
         if line is None:
             return
         output.append(line)
-
-
-def loaded_modules(pid):
-    """The lowercase file names of the DLLs the process has loaded."""
-    listed = subprocess.run(
-        ["tasklist", "/m", "/fi", f"PID eq {pid}", "/fo", "csv", "/nh"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    names = set()
-    for line in listed.splitlines():
-        columns = line.split('","')
-        if len(columns) >= 3:
-            names.update(name.strip().lower() for name in columns[2].strip('"').split(","))
-    return names
 
 
 def app_windows(pid):
@@ -429,8 +408,6 @@ def main(binary, mode):
     environment = dict(os.environ, FLECTAR_STARTUP_METRICS="1")
     if mode == "GDI":
         environment["SLINT_SOFTWARE_GDI"] = "1"
-    # A look chosen on the machine must not decide what the other modes test.
-    environment["FLECTAR_LOOK"] = "windows" if mode == "LOOK" else "flectar"
     # Only a profile this run creates is removed, never one that was there.
     created = [path for path in profile_dirs() if not path.exists()]
     process = subprocess.Popen(
@@ -451,11 +428,6 @@ def main(binary, mode):
         if process.poll() is not None:
             drain(lines, output, 5)
             fail(f"the app exited with {exit_code(process.returncode)} before it was closed", output)
-        look_loaded = LOOK_LIBRARY in loaded_modules(process.pid)
-        if mode == "LOOK" and not look_loaded:
-            fail(f"the app did not start from {LOOK_LIBRARY}", output)
-        if mode != "LOOK" and look_loaded:
-            fail(f"Flectar Mail's own look loaded {LOOK_LIBRARY}", output)
         private, working_set = memory(process.pid)
         for window, work in windows_outside_work_area(process.pid):
             fail(f"a window at {window} reaches beyond its monitor's work area {work}", output)
@@ -492,7 +464,7 @@ def main(binary, mode):
 
 
 if __name__ == "__main__":
-    modes = {(): "DXGI", ("--gdi",): "GDI", ("--look",): "LOOK"}
+    modes = {(): "DXGI", ("--gdi",): "GDI"}
     if len(sys.argv) < 2 or tuple(sys.argv[2:]) not in modes:
         sys.exit(__doc__)
     main(sys.argv[1], modes[tuple(sys.argv[2:])])

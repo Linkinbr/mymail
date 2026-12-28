@@ -11,15 +11,6 @@ export component FromRowHarness inherits Window {
     in-out property <int> chosen-signature: -1;
     in-out property <bool> asked-for-more: false;
     in property <[string]> senders: ["Alex Rivera <alex@flectar.com>", "Alex Rivera <billing@flectar.com>"];
-    out property <bool> writing: text.has-focus;
-
-    // The message, with the cursor in it.
-    text := TextInput {
-        y: 200px;
-        width: parent.width;
-        height: 100px;
-    }
-    forward-focus: text;
 
     ComposerFromRow {
         y: 0px;

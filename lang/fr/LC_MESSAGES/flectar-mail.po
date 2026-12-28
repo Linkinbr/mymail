@@ -1557,10 +1557,6 @@ msgid "Could not save the corners: {}"
 msgstr "Impossible d'enregistrer les angles : {}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "Impossible d'enregistrer l'apparence : {}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "Impossible d'enregistrer la barre latérale : {}"
 
@@ -12206,11 +12202,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "Affichage des messages"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "Apparence"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "Interface utilisateur"
@@ -12694,44 +12685,6 @@ msgstr "À propos"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "Gérez l’apparence, la confidentialité et la synchronisation."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-"Omarchy affiche les couleurs du thème du système, avec des angles droits et "
-"des icônes de barre latérale d'une seule couleur."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr ""
-"Cette apparence n'a pas pu démarrer. Réinstallez Flectar Mail pour la "
-"réparer."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-"Flectar Mail n'a pas fini de démarrer avec l'apparence {} la dernière fois. "
-"Choisissez-la à nouveau pour réessayer."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "Les modifications prendront effet au redémarrage de Flectar Mail."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows affiche l'application dans le style de Windows 11."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material affiche l'application dans le style d'Android."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple affiche l'application dans le style de macOS et iOS."
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

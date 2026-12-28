@@ -15,10 +15,7 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
 
-    <!-- FlectarApplication loads the app's library, in the look Settings
-         chose, before anything else of the app runs. -->
     <application
-        android:name=".FlectarApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -43,7 +40,7 @@
             android:screenOrientation="unspecified">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -90,8 +87,7 @@
              enables the chosen one; resources/app-icon/generate.py checks
              that every icon has an entry. -->
         <!-- NativeActivity reads the library name from the component that
-             started it, which is the alias when the launcher opens the app.
-             That library passes the start on to the app's (entry.c). -->
+             started it, which is the alias when the launcher opens the app. -->
         <activity-alias
             android:name=".IconOrange"
             android:enabled="true"
@@ -101,7 +97,7 @@
             android:targetActivity=".FlectarActivity">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -116,7 +112,7 @@
             android:targetActivity=".FlectarActivity">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -131,7 +127,7 @@
             android:targetActivity=".FlectarActivity">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -146,7 +142,7 @@
             android:targetActivity=".FlectarActivity">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -161,7 +157,7 @@
             android:targetActivity=".FlectarActivity">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -176,7 +172,7 @@
             android:targetActivity=".FlectarActivity">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="flectar_mail_entry" />
+                android:value="flectar_mail_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

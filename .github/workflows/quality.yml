@@ -147,7 +147,6 @@ jobs:
           python3 scripts/test-store-listing.py
           python3 scripts/test-google-play.py
           python3 scripts/test-ios-privacy-manifest.py
-          python3 scripts/test-ios-look-framework.py
           python3 scripts/test-link-in-order.py
           python3 scripts/check-store-listing.py
       - name: Validate Android workspace lockfile
@@ -266,17 +265,6 @@ jobs:
         run: cargo clippy -p flectar-mail --no-default-features --locked -- -D warnings
       - name: Lint the Flatpak application profile
         run: cargo clippy -p flectar-mail --no-default-features --features remote-content,flatpak --locked -- -D warnings
-      # Every other build draws the default look, so a view that uses something
-      # another look lacks would pass them all. The other features are those of
-      # a build without them, so only the app crate compiles again for a look.
-      # The Apple-style one also turns on a part of Slint's core, so Slint
-      # compiles again for it.
-      - name: Lint the Windows-style look
-        run: cargo clippy -p flectar-mail --no-default-features --features remote-content,look-windows --locked -- -D warnings
-      - name: Lint the Material-style look
-        run: cargo clippy -p flectar-mail --no-default-features --features remote-content,look-material --locked -- -D warnings
-      - name: Lint the Apple-style look
-        run: cargo clippy -p flectar-mail --no-default-features --features remote-content,look-apple --locked -- -D warnings
 
   platforms:
     if: github.event_name != 'schedule'
@@ -353,22 +341,6 @@ jobs:
       - name: Lint without warnings
         shell: bash
         run: ${{ matrix.command }}
-      # The window's material is the only Rust code this look has for one
-      # system alone, so no other build compiles it (src/look/windows.rs). The
-      # feature turns on a part of Slint's winit backend, so Slint compiles
-      # again for it.
-      - name: Lint the Windows-style look on Windows
-        if: matrix.name == 'Windows' && (success() || failure())
-        shell: bash
-        run: cargo clippy -p flectar-mail --features look-windows --locked -- -D warnings
-      # The colors from the wallpaper are the only Rust code this look has for
-      # one system alone (src/look/material.rs, platform/android/src/wallpaper.rs).
-      - name: Lint the Material-style look on Android
-        if: matrix.name == 'Android' && (success() || failure())
-        run: >-
-          RUSTFLAGS="-D warnings"
-          cargo clippy --manifest-path platform/android/Cargo.toml --locked
-          --features look-material --target aarch64-linux-android -- -D warnings
       # Desktop builds leave out the core's code for mobile systems, so only a
       # mobile target shows a test that can't build there.
       - name: Lint the core's tests on Android

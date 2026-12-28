@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 # Cross-compile the Windows x64 executable from Linux for local testing.
-# Produces the layout of the release workflow's portable ZIP:
+# Produces the same layout as the release workflow's portable ZIP:
 #   target/windows/flectar-mail/          (run flectar-mail.exe from here)
 #   target/windows/flectar-mail-windows-x64.zip
-#
-# The Windows-style look is the app built again, as the library beside the
-# program. FLECTAR_SKIP_LOOK=1 leaves it out, which halves the build.
-# FLECTAR_APP_FEATURES=look-windows builds the program itself in that look,
-# with no library.
 #
 # One-time setup:
 #   sudo apt install clang lld llvm
@@ -42,32 +37,18 @@ done
 # VC++ redistributable. RUSTFLAGS replaces .cargo/config.toml, so retain its
 # stack setting.
 export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=/STACK:8000000"
-common_args=(--locked --release --target "$target" --manifest-path "$project_dir/Cargo.toml" --no-default-features --features remote-content)
-build_args=("${common_args[@]}" --bin flectar-mail)
-with_look=1
-if [[ "${FLECTAR_SKIP_LOOK:-0}" == "1" ]]; then
-  with_look=0
-fi
+build_args=(--locked --release --target "$target" --bin flectar-mail --manifest-path "$project_dir/Cargo.toml" --no-default-features --features remote-content)
 if [[ -n "${FLECTAR_APP_FEATURES:-}" ]]; then
   build_args+=(--features "$FLECTAR_APP_FEATURES")
-  with_look=0
 fi
 if [[ "${FLECTAR_SKIP_BUILD:-0}" != "1" ]]; then
   # Extra arguments are passed to Cargo, for example -j 4.
   cargo xwin build "${build_args[@]}" "$@"
-  if [[ "$with_look" == "1" ]]; then
-    cargo xwin rustc "${common_args[@]}" --features look-windows --lib --crate-type cdylib "$@"
-  fi
 fi
 
 executable="$project_dir/target/$target/release/flectar-mail.exe"
-look_library="$project_dir/target/$target/release/flectar_mail.dll"
 if [[ ! -f "$executable" ]]; then
   printf 'The Windows executable was not built: %s\n' "$executable" >&2
-  exit 1
-fi
-if [[ "$with_look" == "1" && ! -f "$look_library" ]]; then
-  printf 'The library of the Windows-style look was not built: %s\n' "$look_library" >&2
   exit 1
 fi
 
@@ -75,9 +56,6 @@ rm -rf "$package_dir"
 mkdir -p "$package_dir/LICENSES/Google Sans Flex" "$package_dir/LICENSES/Noto Emoji"
 python3 "$project_dir/scripts/stage-pdfium.py" win-x64 "$package_dir" --cache "$build_dir/pdfium-cache"
 cp "$executable" "$project_dir"/{README.md,LICENSE,THIRD_PARTY_NOTICES.md} "$package_dir/"
-if [[ "$with_look" == "1" ]]; then
-  cp "$look_library" "$package_dir/flectar-mail-look.dll"
-fi
 cp -R "$project_dir"/LICENSES/. "$package_dir/LICENSES/"
 cp "$project_dir"/resources/fonts/google-sans-flex/{OFL.txt,README.md} "$package_dir/LICENSES/Google Sans Flex/"
 cp "$project_dir"/resources/fonts/noto-emoji/{OFL.txt,README.md} "$package_dir/LICENSES/Noto Emoji/"

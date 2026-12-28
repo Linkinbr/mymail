@@ -77,7 +77,6 @@ mod launch_code;
 mod link_cleaning;
 mod link_services;
 mod link_warning;
-mod look;
 mod mail;
 #[cfg(test)]
 mod mail_drop_tests;
@@ -94,8 +93,6 @@ mod mail_window_tests;
 mod mail_work;
 mod mailto_links;
 mod memory;
-#[cfg(any(uikit_look, test))]
-mod menu_titles;
 mod message_appearance;
 mod message_source;
 mod motion;
@@ -150,17 +147,6 @@ mod screenshot_frameless;
 mod screenshot_fixture;
 #[cfg(test)]
 mod test_support;
-// A look's pictures are taken where its font, icons and material are.
-#[cfg(all(
-    test,
-    any(
-        all(linux_desktop, look_flectar),
-        feature = "look-material",
-        system_material,
-        system_symbols
-    )
-))]
-mod screenshot_looks;
 mod remote;
 mod renderer;
 mod renderer_input_controller;
@@ -190,7 +176,6 @@ mod store_damage;
 #[cfg(test)]
 mod svg_cache_tests;
 mod sync_controller;
-pub mod system_look;
 mod tabs;
 #[cfg(test)]
 mod tall_surface_tests;
@@ -2215,12 +2200,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         ..platform
     };
 
-    let look_choice_path = system_look::choice_file(&platform.paths.data_dir);
-    // Before anything of the window exists: a start in the system's look is
-    // guarded from here until the window has been in front of the user for a
-    // while (src/system_look/guard.rs). An error that ends the app before
-    // then leaves the guard for the next launch to find.
-    let look_start = system_look::starting(&platform.paths.data_dir);
     let tabs_path = platform.paths.data_dir.join("tabs.json");
     // Read before the backend is selected: native frame attributes are fixed
     // when the window is created. This is the same zero-wait lookup used for
@@ -2263,18 +2242,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     // happens during normal background startup.
     window_chrome::prepare(window_frame);
     let app = AppWindow::new()?;
-    #[cfg(system_symbols)]
-    {
-        look::apple::show(&app);
-        look::apple::serve(&app);
-        look::apple::follow(&app);
-    }
-    #[cfg(system_material)]
-    look::windows::follow(&app);
-    #[cfg(wallpaper_colors)]
-    if let Some(schemes) = platform::wallpaper_schemes() {
-        look::material::show(&app, schemes);
-    }
     app.global::<MailListNavigation>()
         .on_target(mail_navigation::target);
     app.global::<KeyboardKeys>().on_chord(keyboard_keys::chord);
@@ -2293,9 +2260,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     // reports only once the event loop runs.
     let _system_text_size = text_size::follow_system(&app);
     installed_fonts::connect(&app);
-    // The saved look may be one only this system offers.
-    look::offer(&app, &runtime);
-    // The first frame shows the saved look, language and mail list. Slint
+    // The first frame shows the saved theme, language and mail list. Slint
     // runs the changed handlers this sets off, such as the color scheme's,
     // before it draws.
     if let Some(settings) = startup_presentation.settings.take() {
@@ -2322,7 +2287,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         let query = query.to_string().trim().to_lowercase();
         query.is_empty() || haystack.to_string().to_lowercase().contains(&query)
     });
-    system_look::register(&app, look_choice_path);
     app.global::<ZoomApi>()
         .on_resolve(|action, current, minimum, maximum| {
             crate::preview_controls::zoom_or_invalid(&action, current, minimum, maximum)
@@ -9433,9 +9397,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
         notifications::core_closed();
     });
 
-    // iOS may keep the app waiting here before it runs it, with nothing
-    // guarded meanwhile (src/system_look.rs).
-    system_look::entering_event_loop();
     // On desktop the last window can close without ending the app, even
     // without a tray icon. The close and quit handlers end the loop.
     startup_metrics.emit("event_loop_entered", serde_json::Value::Null);
@@ -9446,7 +9407,6 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     };
     closing::finish();
     event_loop_result?;
-    look_start.ended();
     Ok(())
 }
 

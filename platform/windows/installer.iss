@@ -37,14 +37,6 @@ OutputDir=..\..\target
 OutputBaseFilename=flectar-mail-windows-{#Arch}-setup
 Compression=lzma2
 SolidCompression=yes
-; The library of the Windows-style look is the app built again, and most of
-; its bytes are the program's. The compressor finds them only while the
-; program's start is still in its dictionary, so the dictionary is larger
-; than either file. The Windows job checks that it still is. Setup then
-; takes this much memory while it installs, and the compiler, a 32-bit
-; program, compresses in a process of its own to have the memory.
-LZMADictionarySize=262144
-LZMAUseSeparateProcess=yes
 WizardStyle=modern
 CloseApplications=yes
 ; Tell Windows about the mail link handler below on install and uninstall.
@@ -84,6 +76,11 @@ Root: HKA; Subkey: "Software\Classes\CLSID\{{ED445996-CA23-4190-9817-4AABA269303
 ; picture's folder also holds the app's cache and a portable copy's picture, so
 ; the rest of it stays.
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Flectar.FlectarMail"; Flags: dontcreatekey uninsdeletekey
+
+; Earlier versions brought the Windows-style look as a library beside the
+; program. Nothing loads it any more.
+[InstallDelete]
+Type: files; Name: "{app}\flectar-mail-look.dll"
 
 [UninstallDelete]
 Type: files; Name: "{localappdata}\mymail\notification-icon-Flectar.FlectarMail.png"

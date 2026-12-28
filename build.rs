@@ -23,45 +23,6 @@ fn main() {
         // src/desktop.rs. Android loads the library into a host of its
         // own instead.
         app_executable: { any(desktop, target_os = "ios") },
-        // The build's look shows the system's own symbols as its icons:
-        // the Apple-style look, on iOS.
-        system_symbols: { all(feature = "look-apple", target_os = "ios") },
-        // The build's look has UIKit's menus, alerts and colors: the
-        // Apple-style look, on iOS.
-        uikit_look: { all(feature = "look-apple", target_os = "ios") },
-        // The build's look has the system's accent and stands on a material
-        // the system draws behind the window: the Windows-style look, on
-        // Windows.
-        system_material: { all(feature = "look-windows", target_os = "windows") },
-        // The build's look draws with the colors the system makes from the
-        // user's wallpaper: the Material look, on Android.
-        wallpaper_colors: { all(feature = "look-material", target_os = "android") },
-        // The build's look is Flectar Mail's own, ui/looks/flectar: no
-        // feature names another.
-        look_flectar: {
-            not(any(feature = "look-windows", feature = "look-material", feature = "look-apple"))
-        },
-        // The system the build is for has a look of its own, which its
-        // package holds beside Flectar Mail's (src/system_look.rs).
-        system_look_windows: { target_os = "windows" },
-        system_look_apple: { target_os = "ios" },
-        system_look_material: { target_os = "android" },
-        // The program can start in the look of its system, which ships
-        // beside it as a library: on Windows and iOS.
-        look_host: { all(look_flectar, any(system_look_windows, system_look_apple)) },
-        // The build is in the look of its system and can run as that
-        // library. cfg_aliases takes no comma after a list's last entry.
-        look_library: {
-            any(
-                all(feature = "look-windows", system_look_windows),
-                all(feature = "look-apple", system_look_apple)
-            )
-        },
-        // The system starts the app from a library, and the package holds
-        // one for each look. Its host loads the one to start in before any
-        // of the app runs, and tells the app what it found
-        // (platform/android).
-        look_package: { target_os = "android" },
     }
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
@@ -76,15 +37,6 @@ fn main() {
         ];
         let mut build = cc::Build::new();
         build.files(bridges).flag("-fobjc-arc");
-        // The app in the Apple-style look is a library that the app in
-        // Flectar Mail's own look loads (src/system_look.rs), so one process
-        // holds this code twice. The Objective-C runtime keeps one class
-        // under a name, so the look's build names its classes for itself.
-        if std::env::var_os("CARGO_FEATURE_LOOK_APPLE").is_some() {
-            for class in objc_classes(&bridges) {
-                build.define(&class, format!("{class}Look").as_str());
-            }
-        }
         build.compile("flectar_documents");
         println!("cargo:rustc-link-lib=framework=UIKit");
         println!("cargo:rustc-link-lib=framework=Foundation");
@@ -162,18 +114,10 @@ fn main() {
     for dependency in tray_dependencies {
         println!("cargo:rerun-if-changed={}", dependency.display());
     }
-    // The UI reaches the look it is drawn with, a folder in ui/looks, as the
-    // `look` library (docs/design-system.md, Looks). slint-project.json names
-    // the UI's main file, and Flectar Mail's own look for this build and for
-    // every tool. A build for another look names that one's folder here
-    // instead.
-    let config = match look() {
-        Some(look) => config.with_library_paths(std::collections::HashMap::from([(
-            "look".to_string(),
-            std::path::Path::new("ui/looks").join(look),
-        )])),
-        None => config,
-    };
+    // The UI reaches the look it is drawn with, the folder ui/looks/flectar,
+    // as the `look` library (docs/design-system.md, Looks).
+    // slint-project.json names the UI's main file and that folder, for this
+    // build and for every tool.
     slint_build::compile_with_config("slint-project.json", config)
         .expect("failed to compile Slint UI");
 }
@@ -220,49 +164,6 @@ fn git(args: &[&str]) -> Option<String> {
     let output = std::process::Command::new("git").args(args).output().ok()?;
     let text = String::from_utf8(output.stdout).ok()?;
     output.status.success().then(|| text.trim().to_owned())
-}
-
-/// The look this build is drawn with, when it isn't Flectar Mail's own. A
-/// build has one look, so the default one pays nothing for the others.
-fn look() -> Option<&'static str> {
-    let asked: Vec<&str> = ["windows", "material", "apple"]
-        .into_iter()
-        .filter(|look| {
-            let feature = format!("CARGO_FEATURE_LOOK_{}", look.to_uppercase());
-            std::env::var_os(feature).is_some()
-        })
-        .collect();
-    assert!(
-        asked.len() < 2,
-        "a build has one look, and its features ask for {}",
-        asked.join(" and ")
-    );
-    asked.first().copied()
-}
-
-/// The Objective-C classes that `sources` define. A category has no name
-/// to change, and would add its methods to the same class twice.
-fn objc_classes(sources: &[&str]) -> Vec<String> {
-    let mut classes = Vec::new();
-    for source in sources {
-        let text = std::fs::read_to_string(source)
-            .unwrap_or_else(|error| panic!("{source} can't be read: {error}"));
-        for line in text.lines() {
-            let Some(rest) = line.strip_prefix("@implementation ") else {
-                continue;
-            };
-            let name: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            assert!(
-                !name.is_empty() && !rest[name.len()..].trim_start().starts_with('('),
-                "{source} defines a category or a class without a name: {line}"
-            );
-            classes.push(name);
-        }
-    }
-    classes
 }
 
 /// The words of notifications and of the dates reminders give from every

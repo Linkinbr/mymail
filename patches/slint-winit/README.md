@@ -130,18 +130,17 @@ around the cursor from the application and reports the range as
 
 Windows 11 draws a material behind a window that asks for one, Mica for a
 window that stays open, and shows it where the window's own pixels are clear.
-The Windows-style look stands on it (`docs/design-system.md`, Choosing a
-look). Slint makes its windows on Windows transparent, and a GPU renderer
+Flectar Mail's Windows-style look stands on it, which this fork leaves out, so
+no build here turns the patch's feature on. Slint makes its windows on Windows transparent, and a GPU renderer
 presents their frames with their alpha, through a swap chain made for
 composition. In CPU mode a frame's clear pixels came out black: the window's
 own swap chain has no alpha, and neither have GDI's blits.
 
 ## AppKit's sidebar under a window on macOS
 
-macOS draws the material of a sidebar itself, in a view of AppKit's. The
-Apple-style look puts that view under what Slint draws in the window
-(`src/platform/system_sidebar.rs`) and leaves the window's background clear
-there. In CPU mode those clear pixels came out black, since a frame's alpha is
+macOS draws the material of a sidebar itself, in a view of AppKit's. Flectar
+Mail's Apple-style look, which this fork leaves out, puts that view under what
+Slint draws in the window and leaves the window's background clear there. In CPU mode those clear pixels came out black, since a frame's alpha is
 dropped, as softbuffer drops it. Slint also makes a window with such a
 background see-through, so the desktop showed through the sidebar. AppKit's own
 windows stay opaque under a sidebar: the material samples what is behind the
@@ -293,8 +292,7 @@ composition commit whose replacement range covers those bytes and the
 selection.
 
 `0013-windows-software-frames-with-their-alpha.patch` adds the Cargo feature
-`renderer-software-transparency`, which a build with the Windows-style look
-turns on and no other. With it a window whose background isn't opaque as the
+`renderer-software-transparency`, which no build of this fork turns on. With it a window whose background isn't opaque as the
 window is made presents its software frames through a swap chain made for
 composition, with premultiplied alpha, and DirectComposition shows that swap
 chain over the window. The background decides, as it does on macOS, because
@@ -345,8 +343,7 @@ processor has, and the pixels stay the same. A row with a translucent pixel, as
 only a transparent window has, is blended as before.
 
 `0019-macos-software-frames-with-their-alpha.patch` does on macOS what patch
-0013 does on Windows, behind the same feature, which a build with the
-Apple-style look turns on there. While a window's background isn't opaque, the
+0013 does on Windows, behind the same feature. While a window's background isn't opaque, the
 IOSurface presenter of patch 0011 copies the frame's own alpha, and the GPU
 renderer's Metal layer composites with it as before. A framed window stays
 opaque meanwhile. The background can turn clear and opaque again while the

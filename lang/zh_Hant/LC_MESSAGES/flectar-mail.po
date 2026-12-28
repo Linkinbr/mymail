@@ -1500,10 +1500,6 @@ msgid "Could not save the corners: {}"
 msgstr "無法儲存圓角設定：{}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "無法儲存外觀：{}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "無法儲存側邊欄：{}"
 
@@ -11553,11 +11549,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "訊息外觀"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "外觀"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "介面"
@@ -12021,38 +12012,6 @@ msgstr "關於"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "管理外觀、隱私與同步。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr "Omarchy 顯示系統佈景主題的顏色，採用直角邊角和單色側邊欄圖示。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr "此外觀無法啟動。請重新安裝 Flectar Mail 以修復。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr "Flectar Mail 上次未能以 {} 外觀完成啟動。請再次選擇它以重試。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "變更會在重新啟動 Flectar Mail 後生效。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows 以 Windows 11 的風格顯示應用程式。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material 以 Android 的風格顯示應用程式。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple 以 macOS 和 iOS 的風格顯示應用程式。"
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

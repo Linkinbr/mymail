@@ -342,10 +342,6 @@ fn register_desktop_events(app: &AppWindow) {
                     return EventResult::PreventDefault;
                 }
             }
-            #[cfg(system_material)]
-            winit::event::WindowEvent::CursorMoved { .. } => {
-                crate::look::windows::settings::pointer_moved(&app);
-            }
             winit::event::WindowEvent::Focused(focused) => {
                 let chrome = app.global::<WindowChrome>();
                 chrome.set_active(*focused);

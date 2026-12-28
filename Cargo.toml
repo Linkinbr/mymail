@@ -78,63 +78,6 @@ flatpak = []
 # Slint's documented iOS backend uses Skia. Keep it opt-in so desktop builds
 # retain the smaller software-rendered dependency set.
 ios = ["slint/renderer-skia"]
-# Draws the app in another look in place of Flectar Mail's own: the
-# Windows-style one, ui/looks/windows, the Material-style one,
-# ui/looks/material, or the Apple-style one, ui/looks/apple
-# (docs/design-system.md, Looks). A build has one look.
-look-material = []
-# On Windows 11 the Windows-style look's ground is the material Windows draws
-# behind the window, Mica (src/look/windows.rs). That needs the DWM call that
-# asks for it, with the system's version and its contrast theme
-# (src/platform/system_material.rs), and frames presented with their alpha,
-# which a patch adds to the software renderer of Slint's winit backend
-# (patches/slint-winit). No other build has any of it.
-look-windows = [
-    "dep:i-slint-backend-winit",
-    "i-slint-backend-winit/renderer-software-transparency",
-    "windows-sys/Wdk_System_SystemServices",
-    "windows-sys/Win32_UI_Accessibility",
-]
-# On iOS the Apple-style look's icons are the system's own symbols
-# (src/look/apple.rs), which the system draws at the size each one takes
-# (src/platform/system_symbols). That needs an image the app draws, which a
-# patch adds to Slint's core (patches/slint-core), and the UIKit and
-# CoreGraphics calls that draw a symbol. Its menus, questions and colors are
-# UIKit's own (src/look/apple). No other build has any of it.
-look-apple = [
-    "i-slint-core/drawn-images",
-    "dep:objc2-core-graphics",
-    "objc2-core-foundation/CFCGTypes",
-    "objc2-foundation/block2",
-    "objc2-foundation/NSNotification",
-    "objc2-foundation/NSOperation",
-    "objc2-foundation/NSProcessInfo",
-    "objc2-foundation/NSRunLoop",
-    "objc2-ui-kit/block2",
-    "objc2-ui-kit/objc2-core-foundation",
-    "objc2-ui-kit/objc2-core-graphics",
-    "objc2-ui-kit/UIAccessibility",
-    "objc2-ui-kit/UIAction",
-    "objc2-ui-kit/UIAlertController",
-    "objc2-ui-kit/UIBezierPath",
-    "objc2-ui-kit/UIButton",
-    "objc2-ui-kit/UIColor",
-    "objc2-ui-kit/UIContextMenuConfiguration",
-    "objc2-ui-kit/UIContextMenuInteraction",
-    "objc2-ui-kit/UIControl",
-    "objc2-ui-kit/UIGraphics",
-    "objc2-ui-kit/UIGraphicsImageRenderer",
-    "objc2-ui-kit/UIGraphicsRenderer",
-    "objc2-ui-kit/UIImage",
-    "objc2-ui-kit/UIImageConfiguration",
-    "objc2-ui-kit/UIImageSymbolConfiguration",
-    "objc2-ui-kit/UIMenu",
-    "objc2-ui-kit/UIMenuElement",
-    "objc2-ui-kit/UIScene",
-    "objc2-ui-kit/UITraitCollection",
-    "objc2-ui-kit/UIViewController",
-    "objc2-ui-kit/UIWindowScene",
-]
 
 [dependencies]
 pdfium-render = { version = "=0.9.4", default-features = false, features = ["pdfium_7881", "thread_safe"] }
@@ -280,11 +223,6 @@ windows-registry = "0.6"
 # `accessibility` serves the window's accessibility tree to screen readers
 # through UI Automation.
 slint = { version = "1.19.1", default-features = false, features = ["accessibility", "backend-winit", "unstable-winit-030"] }
-# Slint's winit backend, named here for the feature of it that the system's
-# look turns on, in a build with `look-windows` on Windows. This is
-# `system_material`; keep it in step with the alias in build.rs. It must stay
-# on the version `slint` uses.
-i-slint-backend-winit = { version = "=1.19.1", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -336,12 +274,8 @@ objc2-core-foundation = { version = "0.3", default-features = false, features = 
 objc2-core-text = { version = "0.3", default-features = false, features = ["std", "CTFont", "CTFontDescriptor"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSCalendar", "NSDictionary", "NSError", "NSObjCRuntime", "NSRange", "NSSet", "NSString", "NSTimeZone"] }
 objc2-security = { version = "0.3", default-features = false, features = ["std", "SecBase", "SecItem"] }
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "UIGeometry", "UIGestureRecognizer", "UIInterface", "UIPanGestureRecognizer", "UIResponder", "UIScreenEdgePanGestureRecognizer", "UIScrollView", "UITextChecker", "UITouch", "UIView", "UIWindow"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "UIGeometry", "UIGestureRecognizer", "UIInterface", "UIPanGestureRecognizer", "UIResponder", "UIScreenEdgePanGestureRecognizer", "UIScrollView", "UITextChecker", "UIView", "UIWindow"] }
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "bitflags", "block2", "UNNotification", "UNNotificationAction", "UNNotificationCategory", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter", "UNError"] }
-# The bitmap the system draws a symbol into for the Apple-style look, in a
-# build with `look-apple` alone. This is `system_symbols`; keep it in step
-# with the alias in build.rs.
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "objc2", "CGBitmapContext", "CGColorSpace", "CGContext", "CGImage"], optional = true }
 
 # This is `desktop`; keep it in step with the `mobile` alias in build.rs.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -374,12 +308,10 @@ auto_link_exclude_list = [
 # `slint-build`, iOS-only `cc`, and Windows-only `winresource` are consumed by build.rs.
 # Windows-only `windows-core` is named only by what `windows::core::implement`
 # expands to.
-# `i-slint-backend-winit`, for Windows, is named for a feature, and
-# its items are reached through `slint::winit_030`.
 # These do not appear as normal Rust paths on every host, so dependency
 # scanners need the explicit exceptions.
 [package.metadata.cargo-machete]
-ignored = ["fontique_0_12", "wayland-backend", "slint-build", "winresource", "cc", "cfg_aliases", "rspolib", "windows-core", "i-slint-backend-winit"]
+ignored = ["fontique_0_12", "wayland-backend", "slint-build", "winresource", "cc", "cfg_aliases", "rspolib", "windows-core"]
 
 # tests/text_fit.rs measures laid-out text through Slint's item tree, which
 # only the internal crate exposes. It must stay on the version `slint` uses.

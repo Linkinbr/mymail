@@ -1315,10 +1315,6 @@ msgid "Could not save the corners: {}"
 msgstr ""
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr ""
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr ""
 
@@ -6654,13 +6650,11 @@ msgstr ""
 
 #: ui/components/controls.slint
 #: ui/dialogs/settings-dialog.slint
-#: ui/looks/windows/settings-switch.slint
 msgid "On"
 msgstr ""
 
 #: ui/components/controls.slint
 #: ui/dialogs/settings-dialog.slint
-#: ui/looks/windows/settings-switch.slint
 msgid "Off"
 msgstr ""
 
@@ -10630,11 +10624,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr ""
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr ""
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr ""
@@ -11041,38 +11030,6 @@ msgstr ""
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr ""
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
 msgstr ""
 
 #: ui/dialogs/settings-dialog.slint

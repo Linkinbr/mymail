@@ -1531,10 +1531,6 @@ msgid "Could not save the corners: {}"
 msgstr "角丸の設定を保存できませんでした：{}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "外観を保存できませんでした：{}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "サイドバーを保存できませんでした: {}"
 
@@ -11919,11 +11915,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "メールの表示"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "外観"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "インターフェース"
@@ -12425,44 +12416,6 @@ msgstr "Flectar Mail について"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "外観、プライバシー、同期を管理します。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-"Omarchy はシステムのテーマの色を使用し、角は直角で、サイドバーのアイコンは単"
-"色になります。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr ""
-"この外観を起動できませんでした。修復するには Flectar Mail を再インストールし"
-"てください。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-"前回、Flectar Mail は {} の外観で起動を完了できませんでした。もう一度選択して"
-"再試行してください。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "変更は Flectar Mail の再起動後に有効になります。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows は Windows 11 のスタイルでアプリを表示します。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material は Android のスタイルでアプリを表示します。"
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple は macOS と iOS のスタイルでアプリを表示します。"
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

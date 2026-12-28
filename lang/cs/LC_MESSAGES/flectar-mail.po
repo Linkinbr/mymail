@@ -1559,10 +1559,6 @@ msgid "Could not save the corners: {}"
 msgstr "Rohy se nepodařilo uložit: {}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "Vzhled se nepodařilo uložit: {}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "Nepodařilo se uložit postranní panel: {}"
 
@@ -12118,11 +12114,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "Vzhled zpráv"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "Vzhled"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "Rozhraní"
@@ -12597,44 +12588,6 @@ msgstr "O aplikaci"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "Spravujte vzhled, soukromí a synchronizaci."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-"Omarchy zobrazuje barvy systémového motivu, s hranatými rohy a "
-"jednobarevnými ikonami postranního panelu."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr ""
-"Tento vzhled se nepodařilo spustit. Nainstalujte Flectar Mail znovu, abyste "
-"ho opravili."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-"Flectar Mail se minule nepodařilo spustit ve vzhledu {}. Zvolte ho znovu a "
-"zkuste to znovu."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "Změny se projeví po restartu aplikace Flectar Mail."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows zobrazuje aplikaci ve stylu Windows 11."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material zobrazuje aplikaci ve stylu Androidu."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple zobrazuje aplikaci ve stylu macOS a iOS."
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

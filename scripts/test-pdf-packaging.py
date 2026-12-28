@@ -163,7 +163,7 @@ class PackagingTests(unittest.TestCase):
             write(files)
             # This fixture only models load segments. JNI exports are exercised
             # with compiled shared libraries in test-android-jni.py.
-            with patch.object(native, "verify_app_libraries"):
+            with patch.object(native, "verify_jni_exports"):
                 native.verify_apk(apk)
             write({k: v for k, v in files.items() if not k.endswith("libpdfium.so")})
             with self.assertRaisesRegex(ValueError, "missing bundled PDFium"):

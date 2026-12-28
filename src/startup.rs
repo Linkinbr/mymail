@@ -1135,8 +1135,6 @@ pub(crate) enum SettingsChange {
     Restored,
     /// Deleting all local data reset the settings to their defaults.
     Reset,
-    /// A look chosen on this device takes over from the current palette.
-    LookChanged,
     /// Another device changed the choices that sync
     /// (`device_sync::SYNCED_PREFERENCES` in the core). Those that stay on
     /// each device, such as its window, notification and accessibility
@@ -1207,22 +1205,9 @@ pub(crate) fn apply_presentation(app: &AppWindow, settings: &Settings, change: S
         }
         .into(),
     );
-    apply_look(app, settings, change);
-}
-
-/// Show the saved theme, corners and sidebar icons under this device's look.
-pub(crate) fn apply_look(app: &AppWindow, settings: &Settings, change: SettingsChange) {
-    // The look stays on each device, where another device's choices show
-    // under the one in use.
-    let look = if change.includes_device_choices() {
-        settings.look
-    } else {
-        crate::look::shown(app)
-    };
     app.set_monochrome_sidebar_icons(settings.monochrome_sidebar_icons);
     crate::corners::apply(app, settings.corners);
     apply_theme(app, settings, change);
-    crate::look::apply(app, look);
 }
 
 /// Shows saved settings: at startup once the mail store opens, after a

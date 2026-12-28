@@ -1115,8 +1115,7 @@ output.write_text(json.dumps({
             root = Path(directory)
             layout = root / "package/windows"
             (layout / "LICENSES").mkdir(parents=True)
-            names = ("flectar-mail.exe", "flectar-mail-look.dll", "pdfium.dll", "LICENSE", "LICENSES/MIT.txt")
-            for name in names:
+            for name in ("flectar-mail.exe", "pdfium.dll", "LICENSE", "LICENSES/MIT.txt"):
                 (layout / name).write_text(name)
             # Stand-ins for the Windows SDK tools record their arguments and
             # keep what they would have packaged.
@@ -1171,7 +1170,6 @@ else:
                 self.assertIn("placeholder identity", result.stdout)
                 packaged = keep / f"flectar-mail-{arch}.msix"
                 self.assertEqual((packaged / "flectar-mail.exe").read_text(), "flectar-mail.exe")
-                self.assertEqual((packaged / "flectar-mail-look.dll").read_text(), "flectar-mail-look.dll")
                 self.assertTrue((packaged / "LICENSES/MIT.txt").is_file())
                 manifest = ET.parse(packaged / "AppxManifest.xml").getroot()
                 ns = {
@@ -1473,32 +1471,6 @@ for name in {ios_release.LICENSE_FILES!r}:
             self.assertIn(f"ditto -c -k --sequesterRsrc --keepParent {root}/out/FlectarMail.xcarchive "
                           f"{root}/out/flectar-mail-ios-archive.zip", log)
             self.assertTrue((root / "out/flectar-mail-ios-archive.zip").exists())
-
-            # A release builds the app and its Apple-style look in two jobs
-            # at once. One stops at the archive, and a third job packages it,
-            # without building again, into the same IPA.
-            result = subprocess.run(
-                ["bash", "scripts/package-ios.sh", "built", "--archive-only"], cwd=root, env=environment,
-                capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((root / "built/FlectarMail.xcarchive/Products/Applications/FlectarMail.app").is_dir())
-            self.assertFalse((root / "built/flectar-mail-ios-arm64.ipa").exists())
-            builds = calls.read_text().count("xcodebuild ")
-            result = subprocess.run(
-                ["bash", "scripts/package-ios.sh", "packaged", "--archive", "built/FlectarMail.xcarchive"],
-                cwd=root, env=environment, capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(calls.read_text().count("xcodebuild "), builds)
-            self.assertEqual((root / "packaged/flectar-mail-ios-arm64.ipa").read_bytes(),
-                             (root / "out/flectar-mail-ios-arm64.ipa").read_bytes())
-            result = subprocess.run(
-                ["bash", "scripts/package-ios.sh", "missing", "--archive", "nowhere.xcarchive"],
-                cwd=root, env=environment, capture_output=True, text=True,
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("holds no FlectarMail.app", result.stderr)
 
             result = subprocess.run(
                 ["bash", "scripts/package-ios.sh", "signed"], cwd=root,

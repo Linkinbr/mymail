@@ -1517,10 +1517,6 @@ msgid "Could not save the corners: {}"
 msgstr "모서리 둥글기를 저장하지 못했습니다. {}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "모양을 저장하지 못했습니다: {}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "사이드바 설정을 저장하지 못했습니다. {}"
 
@@ -11803,11 +11799,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "메일 본문 색상"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "모양"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "화면 구성"
@@ -12275,43 +12266,6 @@ msgstr "앱 정보"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "화면 표시, 개인정보 보호, 동기화를 설정합니다."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-"Omarchy는 시스템 테마의 색상을 표시하며, 모서리가 직각이고 사이드바 아이콘이 "
-"단일 색상입니다."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr ""
-"이 모양을 시작하지 못했습니다. Flectar Mail을 다시 설치하여 복구하십시오."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-"지난번에 Flectar Mail이 {} 모양으로 시작을 완료하지 못했습니다. 다시 선택하"
-"여 재시도하십시오."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "Flectar Mail을 다시 시작하면 변경 사항을 적용합니다."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows는 앱을 Windows 11 스타일로 표시합니다."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material은 앱을 Android 스타일로 표시합니다."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple은 앱을 macOS 및 iOS 스타일로 표시합니다."
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

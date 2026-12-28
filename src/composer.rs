@@ -752,11 +752,6 @@ fn new_window(app: &AppWindow) -> Option<Host> {
     window
         .global::<crate::KeyboardKeys>()
         .on_chord(crate::keyboard_keys::chord);
-    #[cfg(system_symbols)]
-    {
-        crate::look::apple::show(&window);
-        crate::look::apple::serve(&window);
-    }
     crate::date_fields_ui::install(&window, crate::date_format::current);
     crate::date_fields_ui::set_today(&window, chrono::Local::now().date_naive());
     crate::installed_fonts::connect(&window);
@@ -877,8 +872,6 @@ fn copy_preferences(from: &AccountMailPreferences<'_>, to: &AccountMailPreferenc
 #[cfg(desktop)]
 fn copy_appearance(app: &AppWindow, window: &ComposerWindow) {
     crate::theme::copy_look(app, window);
-    #[cfg(system_material)]
-    crate::look::windows::settings::copy(app, window);
     #[cfg(target_os = "windows")]
     crate::window_chrome::follow_theme(window.window());
     window.set_theme(app.get_theme_mode());
@@ -2182,12 +2175,6 @@ impl ComposeSession {
                     }
                 }
                 _ => {}
-            }
-            #[cfg(system_material)]
-            if let WindowEvent::CursorMoved { .. } = event
-                && let Some(window) = help.upgrade()
-            {
-                crate::look::windows::settings::pointer_moved(&window);
             }
             if matches!(event, WindowEvent::Resized(_))
                 && let Some(window) = help.upgrade()

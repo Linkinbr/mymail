@@ -1533,10 +1533,6 @@ msgid "Could not save the corners: {}"
 msgstr "Kunne ikke gemme hjørnerne: {}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "Kunne ikke gemme udseendet: {}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "Kunne ikke gemme sidebjælken: {}"
 
@@ -11984,11 +11980,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "Beskedudseende"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "Udseende"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "Grænseflade"
@@ -12462,44 +12453,6 @@ msgstr "Om"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "Administrér udseende, privatliv og synkronisering."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-"Omarchy viser farverne fra systemets tema med firkantede hjørner og ikoner i "
-"én farve i sidebjælken."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr ""
-"Dette udseende kunne ikke starte. Geninstaller Flectar Mail for at reparere "
-"det."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-"Flectar Mail blev sidst ikke færdig med at starte i udseendet {}. Vælg det "
-"igen for at prøve igen."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "Ændringer træder i kraft, efter at Flectar Mail er genstartet."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows viser appen i stil med Windows 11."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material viser appen i stil med Android."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple viser appen i stil med macOS og iOS."
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

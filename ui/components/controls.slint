@@ -940,24 +940,3 @@ export component ToolbarIconButton inherits IconButton {
     // Primary actions still use IconButton's primary branch.
     ghost: true;
 }
-
-// A toolbar's button in a look's slot, where the look draws a head of its own
-// around a view's toolbar (ui/look-parts.slint). The slot hands on what the
-// view said of the button, so its name for tests and what it tells of its
-// badge are said here, by the control, as every button's are.
-export component SlotToolbarButton inherits ToolbarIconButton {
-    in property <string> id;
-    in property <string> description;
-
-    accessible-id: root.id;
-    accessible-description: root.description;
-}
-
-// A destination's button in a look's slot, where the look shows the rail's
-// destinations in a place of its own (ui/look-parts.slint). It says that it
-// is the open one, as the rail's button does.
-export component SlotDestinationButton inherits IconButton {
-    in property <bool> current;
-
-    accessible-checked: root.current;
-}

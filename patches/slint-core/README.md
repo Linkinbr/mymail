@@ -30,7 +30,8 @@ without Copy.
 
 Slint 1.19 shows an image from a file, from pixels of a fixed size or from an
 SVG it renders itself. An image that the application draws at the size it is
-shown, as Qt's icon engines do, has no way in. The Apple-style look needs one.
+shown, as Qt's icon engines do, has no way in. Flectar Mail's Apple-style look,
+which this fork leaves out, needs one.
 Apple licenses its SF Symbols to an app for the system it runs on, and the
 system gives them out as drawings of a point size. So the only symbols that are
 both lawful and sharp at every scale are the ones the system draws at the
@@ -132,7 +133,7 @@ enables the input method. Other platforms are unchanged. The Android backend's
 updates, so the two patches go together.
 
 `0007-drawn-images.patch` adds `Image::from_drawn()` behind the `drawn-images`
-feature, which the app turns on with `look-apple` alone. The image holds a
+feature, which no build of this fork turns on. The image holds a
 natural size and a closure, and a renderer that asks it for pixels at a size
 gets what the closure draws at exactly that size. It rides on the image kind
 Slint already renders on demand, an SVG. With the feature, `graphics/image.rs`

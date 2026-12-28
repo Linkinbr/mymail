@@ -722,7 +722,6 @@ fn core_opened(runtime: &tokio::runtime::Handle, core: &Arc<Core>) {
 #[cfg(background_checks)]
 pub(crate) fn app_became_active() {
     flectar_mail_core::foreground::set_in_front(true);
-    crate::system_look::came_to_front();
     FORGET_WHEN_THE_WINDOW_OPENS.store(true, Ordering::Relaxed);
     let ready = ERRANDS
         .lock()
@@ -739,7 +738,6 @@ pub(crate) fn app_became_active() {
 #[cfg(background_checks)]
 pub(crate) fn app_left_the_front() {
     flectar_mail_core::foreground::set_in_front(false);
-    crate::system_look::left_the_front();
 }
 
 /// The app came to the front before the window's store opened.

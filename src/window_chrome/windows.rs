@@ -48,8 +48,6 @@ use windows_sys::Win32::UI::Shell::{
     ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETAUTOHIDEBAREX, ABM_GETSTATE, ABS_AUTOHIDE,
     APPBARDATA, DefSubclassProc, RemoveWindowSubclass, SHAppBarMessage, SetWindowSubclass,
 };
-#[cfg(system_material)]
-use windows_sys::Win32::UI::WindowsAndMessaging::WM_SYSCOLORCHANGE;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GWL_STYLE, GetClassNameW, GetClientRect, GetWindowLongW, GetWindowRect,
     HCBT_CREATEWND, HHOOK, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT,
@@ -211,8 +209,6 @@ pub(super) fn rearm() {
         if !state.hwnd.get().is_null() || state.expected.get() {
             return;
         }
-        #[cfg(system_material)]
-        crate::look::windows::window_expected();
         state.recreating.set(true);
         state.expected.set(true);
         hook(state);
@@ -447,15 +443,6 @@ unsafe extern "system" fn subclass_proc(
     let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
     if message == WM_CREATE || message == WM_SETTINGCHANGE {
         keep_theme(hwnd);
-    }
-    // winit sets the window's material as it handles the first of these, so
-    // the look's comes after. The second also tells of a contrast theme, and
-    // the third of its colors.
-    #[cfg(system_material)]
-    if message == WM_CREATE {
-        crate::look::windows::window_created(hwnd);
-    } else if message == WM_SETTINGCHANGE || message == WM_SYSCOLORCHANGE {
-        crate::look::windows::settings_changed(hwnd);
     }
     result
 }

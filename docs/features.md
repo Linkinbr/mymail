@@ -869,26 +869,6 @@ zoom and the text size of new messages stay separate.
 rows follow it together, while avatars, switches and dots stay round. It follows
 you to your other devices, like the theme.
 
-On Omarchy, **Look** in Settings → General → Appearance offers **Omarchy**
-beside Flectar Mail's own look. It shows the colors of the theme Omarchy shows,
-light or dark as that theme is, with square corners and sidebar icons of one
-color, and follows the theme as soon as you change it. Your own theme, corners
-and icon style stay saved and show again with **Default**, and each device
-keeps its own look. It needs Omarchy 3.3 or later, whose themes name their
-colors, and the Flatpak, which can't read them, doesn't offer it.
-
-On Windows, **Look** offers **Windows** beside **Default**. It shows the app
-in the style of Windows 11, with the system's font, its icons, its accent
-color and its material behind the window. On an iPhone or iPad it offers
-**Apple**, in the style of iOS, with the system's font, its symbols and its
-accent color. On Android it offers **Material**, in the style of Android. Such a look is a second build
-of the app that comes with the download, so it starts the next time Flectar
-Mail does, and each device keeps its own choice. On Android that is once you
-have closed the app, with Back or from the recent apps, and opened it again,
-and on an iPhone or iPad once you have closed it from the app switcher. Should
-Flectar Mail not finish starting in such a look, it opens in its own look the
-next time and **Look** says so. Choosing the look again tries it again.
-
 **Message list density**, also there, makes the list's rows **Compact** to fit
 more messages on the screen, and **Message preview** shows up to three lines of
 each message's text below its subject. With **None**, a row is the sender and

@@ -1533,10 +1533,6 @@ msgid "Could not save the corners: {}"
 msgstr "Köşeler kaydedilemedi: {}"
 
 #: ui/app.slint
-msgid "Could not save the look: {}"
-msgstr "Görünüm kaydedilemedi: {}"
-
-#: ui/app.slint
 msgid "Could not save the sidebar: {}"
 msgstr "Kenar çubuğu kaydedilemedi: {}"
 
@@ -11973,11 +11969,6 @@ msgstr ""
 msgid "Message appearance"
 msgstr "İleti görünümü"
 
-#. A setting's name: the design the app is drawn in.
-#: ui/dialogs/settings-dialog.slint
-msgid "Look"
-msgstr "Görünüm"
-
 #: ui/dialogs/settings-dialog.slint
 msgid "Interface"
 msgstr "Arayüz"
@@ -12453,42 +12444,6 @@ msgstr "Hakkında"
 #: ui/dialogs/settings-dialog.slint
 msgid "Manage appearance, privacy, and synchronization."
 msgstr "Görünüm, gizlilik ve eşitlemeyi yönetin."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Omarchy shows the colors of the system's theme, with square corners and "
-"sidebar icons of one color."
-msgstr ""
-"Omarchy, sistem temasının renklerini köşeli köşelerle ve tek renkli kenar "
-"çubuğu simgeleriyle gösterir."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "This look couldn't start. Install Flectar Mail again to repair it."
-msgstr "Bu görünüm başlatılamadı. Onarmak için Flectar Mail'i yeniden yükle."
-
-#: ui/dialogs/settings-dialog.slint
-msgid ""
-"Flectar Mail didn't finish starting in the {} look last time. Choose it "
-"again to retry."
-msgstr ""
-"Flectar Mail geçen sefer {} görünümünde başlamayı tamamlayamadı. Yeniden "
-"denemek için onu tekrar seç."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Changes take effect after restarting Flectar Mail."
-msgstr "Değişiklikler Flectar Mail yeniden başlatıldığında etkili olur."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Windows shows the app in the style of Windows 11."
-msgstr "Windows, uygulamayı Windows 11 tarzında gösterir."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Material shows the app in the style of Android."
-msgstr "Material, uygulamayı Android tarzında gösterir."
-
-#: ui/dialogs/settings-dialog.slint
-msgid "Apple shows the app in the style of macOS and iOS."
-msgstr "Apple, uygulamayı macOS ve iOS tarzında gösterir."
 
 #: ui/dialogs/settings-dialog.slint
 msgid "Choose the background and text colors used to read messages."

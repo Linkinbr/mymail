@@ -29,15 +29,6 @@ these aliases with [`cfg_aliases`](https://crates.io/crates/cfg_aliases):
 | `background_checks` | The system suspends the app in the background and wakes it to check for new mail (iOS, Android). |
 | `background_engine` | The system may start the app without its window, for a check for new mail or a button on a notification (Android). |
 | `app_executable` | The system starts the app by running the `flectar-mail` binary, `src/desktop.rs` (desktop, iOS). Android loads the library into a host of its own. |
-| `system_symbols` | The build's look shows the system's own symbols as its icons: the Apple-style look, `look-apple`, on iOS. |
-| `uikit_look` | The build's look has UIKit's menus and alerts: the Apple-style look, `look-apple`, on iOS. |
-| `system_material` | The build's look stands on a material the system draws behind the window: the Windows-style look, `look-windows`, on Windows. |
-| `wallpaper_colors` | The build's look draws with the colors the system makes from the user's wallpaper: the Material-style look, `look-material`, on Android. |
-| `look_flectar` | The build's look is Flectar Mail's own, `ui/looks/flectar`: no `look-*` feature names another. |
-| `system_look_windows`, `system_look_apple`, `system_look_material` | The system the build is for has a look of its own, which its package holds beside Flectar Mail's, `src/system_look.rs`: the Windows-style look on Windows, the Apple-style look on iOS, the Material-style look on Android. |
-| `look_host` | The program can start in the look of its system, which ships beside it as a library (Windows, iOS). |
-| `look_library` | The build is in the look of its system and can be that library: `look-windows` on Windows, `look-apple` on iOS. |
-| `look_package` | The system starts the app from a library, and the package holds one for each look. Its host loads the one to start in and tells the app what it found (Android). |
 | `rename_noreplace` | Core only: kernels with an atomic no-replace directory rename. |
 | `secret_service` | Core only: desktops that keep secrets in the freedesktop Secret Service (Linux, FreeBSD and OpenBSD). |
 
@@ -109,17 +100,7 @@ provides these crate-internal items, which shared code calls without a `cfg`:
 | `CHECKS_SPELLING` / `spell_checker()` | Whether the app checks spelling itself on this host and the checker it uses. Android uses its system spelling host; iOS uses UITextChecker. |
 
 Hosts that launch through `src/desktop.rs` (`app_executable`: desktop and
-iOS) also provide `platform::launch_context()`. A mobile one whose program
-can start in its system's look (`look_host`: iOS) provides
-`platform::sandbox_paths()` as well, the folders of that context with
-nothing created or started, since the program reads the look to start in
-before the app starts.
-
-A mobile host that the system wakes for a check for mail, and that has no
-engine apart from the window's (`background_checks` without
-`background_engine`: iOS), provides `platform::in_background()`: whether the
-app runs with nobody to see its window. The guard of a start in the system's
-look asks it as the event loop starts (`src/system_look.rs`).
+iOS) also provide `platform::launch_context()`.
 
 Hosts that receive mail links on another thread can pass them to
 `flectar_mail::open_external_links`; links wait until the app and its

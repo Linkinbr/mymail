@@ -23,11 +23,8 @@ on:
       - "rust-toolchain.toml"
       - "clippy.toml"
       - ".github/workflows/apple-lints.yml"
-      # The host layer that picks each system's module, and the system symbols
-      # of the Apple-style look with the check of their names.
+      # The host layer that picks each system's module.
       - "src/platform/mod.rs"
-      - "src/platform/system_symbols/**"
-      - "scripts/check-system-symbols.swift"
       # Folders and files named for an Apple system, the Apple hosts among
       # them, and the fonts' Core Text backend.
       - "**/apple"
@@ -112,16 +109,3 @@ jobs:
             echo "::error::Use a runtime check instead of @available in platform/ios; rustc doesn't link compiler-rt."
             exit 1
           fi
-      # scripts/check-looks.py holds the look's table of symbols to its form.
-      # Whether a name is a symbol only an Apple system can say, and an icon
-      # whose name the system doesn't know shows nothing.
-      - name: Check the names of the Apple-style look's symbols
-        if: success() || failure()
-        run: swift scripts/check-system-symbols.swift ui/looks/apple/symbols.tsv
-      - name: Lint the Apple-style look on iOS
-        if: success() || failure()
-        env:
-          IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-        run: >-
-          cargo clippy --locked --target aarch64-apple-ios --bin flectar-mail
-          --no-default-features --features remote-content,ios,look-apple -- -D warnings

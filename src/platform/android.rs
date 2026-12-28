@@ -273,34 +273,6 @@ pub(crate) fn watch_edge_swipes(app: &crate::AppWindow) {
         .on_end_has_buttons(|| NAVIGATION_BUTTONS.get().is_some_and(|shown| shown()));
 }
 
-/// The schemes Android makes from the wallpaper, a light one and a dark one.
-#[cfg(wallpaper_colors)]
-type WallpaperSchemes = [[u32; crate::look::material::ROLES]; 2];
-
-#[cfg(wallpaper_colors)]
-static WALLPAPER_SCHEMES: std::sync::Mutex<Option<WallpaperSchemes>> = std::sync::Mutex::new(None);
-
-/// Supply `WallpaperColors.roles` as the activity starts, for the window it
-/// opens. Android before version 12 has none.
-#[cfg(wallpaper_colors)]
-pub fn set_wallpaper_colors(roles: &[i32]) {
-    let schemes = match roles.as_chunks::<{ crate::look::material::ROLES }>() {
-        ([light, dark], []) => Some([light, dark].map(|roles| roles.map(i32::cast_unsigned))),
-        _ => None,
-    };
-    *WALLPAPER_SCHEMES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = schemes;
-}
-
-/// The schemes the window that opens now draws with, where Android has them.
-#[cfg(wallpaper_colors)]
-pub(crate) fn wallpaper_schemes() -> Option<WallpaperSchemes> {
-    *WALLPAPER_SCHEMES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
 /// What the host reports and opens about the app's work in the background.
 pub struct BackgroundBridge {
     /// Whether Android lets the app check for mail in the background now.
